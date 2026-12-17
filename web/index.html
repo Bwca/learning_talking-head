@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>just a talking head</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <section class="stage">
+      <svg id="avatar" viewBox="0 0 400 480" aria-label="Talking avatar">
+        <defs>
+          <clipPath id="mouth-clip"><path id="mouth-clip-path"/></clipPath>
+          <clipPath id="eye-l-clip"><path id="eye-l-clip-path"/></clipPath>
+          <clipPath id="eye-r-clip"><path id="eye-r-clip-path"/></clipPath>
+        </defs>
+
+        <g id="body">
+          <rect x="178" y="330" width="44" height="70" rx="12" fill="var(--skin-shade)"/>
+          <path d="M40 480 C52 412 112 392 172 386 L200 438 L228 386 C288 392 348 412 360 480 Z" fill="var(--blazer)"/>
+          <path d="M172 386 L200 438 L228 386 L214 384 L200 404 L186 384 Z" fill="var(--shirt)"/>
+          <path d="M172 386 L190 440 L160 418 Z M228 386 L210 440 L240 418 Z" fill="var(--blazer-lapel)"/>
+        </g>
+
+        <g id="head">
+          <path id="hair-back" fill="var(--hair)"
+                d="M104 332 C86 250 90 118 200 106 C310 118 314 250 296 332 C282 348 262 344 256 334 L144 334 C138 344 118 348 104 332 Z"/>
+          <ellipse cx="113" cy="252" rx="10" ry="18" fill="var(--skin-shade)"/>
+          <ellipse cx="287" cy="252" rx="10" ry="18" fill="var(--skin-shade)"/>
+          <path id="face" fill="var(--skin)"
+                d="M112 235 C112 120 288 120 288 235 C288 305 248 362 200 364 C152 362 112 305 112 235 Z"/>
+          <ellipse cx="150" cy="292" rx="16" ry="9" fill="var(--blush)"/>
+          <ellipse cx="250" cy="292" rx="16" ry="9" fill="var(--blush)"/>
+
+          <!-- eyes: outline paths are generated per frame -->
+          <g id="eye-l">
+            <path class="eye-white"/>
+            <g clip-path="url(#eye-l-clip)">
+              <g class="iris"><circle r="9.5" fill="var(--iris)"/><circle r="4.6" fill="#111"/><circle cx="3" cy="-3.5" r="2.2" fill="#fff"/></g>
+            </g>
+            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+          <g id="eye-r">
+            <path class="eye-white"/>
+            <g clip-path="url(#eye-r-clip)">
+              <g class="iris"><circle r="9.5" fill="var(--iris)"/><circle r="4.6" fill="#111"/><circle cx="3" cy="-3.5" r="2.2" fill="#fff"/></g>
+            </g>
+            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+
+          <path id="brow-l" d="M146 213 Q165 203 184 210" fill="none" stroke="var(--hair)" stroke-width="5" stroke-linecap="round"/>
+          <path id="brow-r" d="M216 210 Q235 203 254 213" fill="none" stroke="var(--hair)" stroke-width="5" stroke-linecap="round"/>
+
+          <path d="M199 258 Q193 284 199 290 Q205 292 209 287" fill="none" stroke="var(--skin-line)" stroke-width="2.4" stroke-linecap="round"/>
+
+          <g id="mouth">
+            <path id="mouth-inside" fill="var(--mouth)"/>
+            <g clip-path="url(#mouth-clip)">
+              <ellipse id="tongue" cx="200" rx="15" ry="9" fill="var(--tongue)"/>
+              <rect id="teeth-top" x="170" width="60" rx="2" fill="#fff"/>
+              <rect id="teeth-bottom" x="172" width="56" rx="2" fill="#f2f0ec"/>
+            </g>
+            <path id="lips" fill="none" stroke="var(--lips)" stroke-linejoin="round" stroke-linecap="round"/>
+          </g>
+
+          <path id="fringe" fill="var(--hair)"
+                d="M110 238 C104 140 160 116 206 118 C256 120 296 150 290 236 C282 192 266 170 236 160 C206 182 160 182 140 170 C124 186 114 208 110 238 Z"/>
+        </g>
+      </svg>
+      <div id="debug" hidden></div>
+    </section>
+
+    <section class="controls">
+      <h1>just a talking head</h1>
+      <textarea id="text" rows="4">Hi there, and thanks for joining us today. My name is Ada, and I'll be running your interview. Before we start, could you tell me a little about yourself?</textarea>
+      <div class="presets" id="presets"></div>
+      <div class="row">
+        <button id="speak">Speak</button>
+        <label>Speed <input id="speed" type="range" min="0.7" max="1.4" step="0.05" value="1"></label>
+        <label><input id="show-debug" type="checkbox"> debug</label>
+      </div>
+      <p id="status">Ready.</p>
+    </section>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
