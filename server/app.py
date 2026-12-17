@@ -1,0 +1,77 @@
+"""Talking-head demo server: text -> Piper TTS audio + timed viseme cues."""
+
+from __future__ import annotations
+
+import base64
+import io
+import os
+import threading
+import time
+import wave
+from pathlib import Path
+
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from piper_tts import PiperVoice, SynthesisConfig
+
+from .visemes import alignments_to_cues
+
+ROOT = Path(__file__).resolve().parent.parent
+VOICE = os.environ.get("VOICE", "en_US-ljspeech-high")
+SENTENCE_PAUSE = 0.3  # seconds of silence between sentences
+
+voice = PiperVoice.load(str(ROOT / "voices" / f"{VOICE}.onnx"), include_alignments=True)
+voice_lock = threading.Lock()  # onnxruntime session is shared; serialise requests
+
+app = FastAPI(title="just-a-talking-head")
+
+
+class SayRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+@app.post("/api/say")
+def say(req: SayRequest):
+    t0 = time.perf_counter()
+    cfg = SynthesisConfig(length_scale=1.0 / req.speed)
+    rate = voice.config.sample_rate
+    pause = np.zeros(int(SENTENCE_PAUSE * rate), dtype=np.float32)
+
+    pieces: list[np.ndarray] = []
+    cues: list[dict] = []
+    offset = 0.0
+    with voice_lock:
+        for chunk in voice.synthesize(req.text, syn_config=cfg, include_alignments=True):
+            if pieces:
+                pieces.append(pause)
+                offset += SENTENCE_PAUSE
+            audio = chunk.audio_float_array.astype(np.float32)
+            if chunk.phoneme_alignments:
+                cues += alignments_to_cues(chunk.phoneme_alignments, rate, offset)
+            pieces.append(audio)
+            offset += len(audio) / rate
+
+    if not pieces:
+        raise HTTPException(400, "Nothing to say")
+
+    pcm = (np.clip(np.concatenate(pieces), -1, 1) * 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm.tobytes())
+
+    return {
+        "text": req.text,
+        "duration": round(len(pcm) / rate, 3),
+        "cues": cues,
+        "audio": base64.b64encode(buf.getvalue()).decode("ascii"),
+        "synth_ms": round((time.perf_counter() - t0) * 1000),
+    }
+
+
+app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
