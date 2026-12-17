@@ -3,6 +3,9 @@ import { Avatar } from './avatar.js';
 const avatar = new Avatar(document.getElementById('avatar'));
 const $ = (id) => document.getElementById(id);
 
+// ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
+avatar.pose = new URLSearchParams(location.search).get('pose');
+
 const PRESETS = [
   "Hi there, and thanks for joining us today. My name is Ada, and I'll be running your interview. Before we start, could you tell me a little about yourself?",
   "Can you walk me through a project you're especially proud of?",

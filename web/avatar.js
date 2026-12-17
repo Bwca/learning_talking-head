@@ -15,7 +15,7 @@ const VISEMES = {
   C: { open: 0.5,  width: 0.66, round: 0.0, press: 0, teethTop: 0.8, teethBot: 0.3, tongue: 0.3 },
   D: { open: 0.9,  width: 0.6,  round: 0.1, press: 0, teethTop: 0.7, teethBot: 0.2, tongue: 0.4 },
   E: { open: 0.45, width: 0.4,  round: 0.55, press: 0, teethTop: 0.5, teethBot: 0,  tongue: 0.2 },
-  F: { open: 0.24, width: 0.12, round: 1.0, press: 0, teethTop: 0,   teethBot: 0,   tongue: 0 },
+  F: { open: 0.34, width: 0.12, round: 1.0, press: 0, teethTop: 0,   teethBot: 0,   tongue: 0 },
   G: { open: 0.12, width: 0.58, round: 0.0, press: 0, teethTop: 1.4, teethBot: 0,   tongue: 0 },
   H: { open: 0.45, width: 0.62, round: 0.0, press: 0, teethTop: 0.7, teethBot: 0.2, tongue: 1.0 },
 };
@@ -136,7 +136,10 @@ export class Avatar {
     let target = VISEMES.X;
     let browTarget = 0;
     let dbg = '';
-    if (this.speech) {
+    if (this.pose) {
+      target = VISEMES[this.pose] || VISEMES.X; // static pose for tuning (?pose=D)
+      dbg = this.pose;
+    } else if (this.speech) {
       const st = this.speechTime() + 0.03; // slight anticipation, mouths lead sound
       const { cues } = this.speech;
       while (this.speech.idx < cues.length - 1 && cues[this.speech.idx].end <= st) this.speech.idx++;
@@ -153,7 +156,7 @@ export class Avatar {
     if (this.debug) this.debug.textContent = dbg || '·';
 
     // ---- expression ----
-    s.smile = approach(s.smile, this.speech ? 0.3 : 0.7, 3, dt);
+    s.smile = approach(s.smile, this.speech || this.pose ? 0.3 : 0.7, 3, dt);
     s.brow = approach(s.brow, browTarget + s.level * 0.25 * s.speakAmt, 6, dt);
 
     // ---- blinking ----
@@ -238,11 +241,11 @@ export class Avatar {
     const m = this.mouth;
     const cx = 200, cy = 323;
     const levelBoost = this.speech ? 0.75 + 0.5 * s.level : 1;
-    const H = m.open * 30 * levelBoost;
-    const W = 19 + 15 * m.width - 7 * m.round - 2 * m.press;
+    const H = m.open * 36 * levelBoost;
+    const W = 21 + 16 * m.width - 8 * m.round - 2 * m.press;
     const corner = cy - s.smile * 4.5 * (1 - m.round);
-    const yTop = cy - H * 0.32;
-    const yBot = cy + H * 0.68;
+    const yTop = cy - H * 0.42;
+    const yBot = cy + H * 0.58;
     const k = 0.55 + 0.3 * m.round;
     const ctl = (y) => ((y - 0.25 * corner) / 0.75).toFixed(2); // cubic control for mid-point y
     const d = `M${cx - W} ${corner} C${cx - W * k} ${ctl(yTop)} ${cx + W * k} ${ctl(yTop)} ${cx + W} ${corner}` +
@@ -251,13 +254,13 @@ export class Avatar {
     this.el.mouthInside.setAttribute('d', d);
     this.el.mouthClip.setAttribute('d', d);
     this.el.lips.setAttribute('d', d);
-    this.el.lips.setAttribute('stroke-width', (3.6 + 3 * m.round + 1.8 * m.press).toFixed(2));
+    this.el.lips.setAttribute('stroke-width', (3.4 + 1.4 * m.round + 1.8 * m.press).toFixed(2));
 
     this.el.teethTop.setAttribute('y', (yTop - 4).toFixed(2));
     this.el.teethTop.setAttribute('height', (4 + 6 * m.teethTop).toFixed(2));
     this.el.teethBot.setAttribute('y', (yBot - 6 * m.teethBot).toFixed(2));
     this.el.teethBot.setAttribute('height', '12');
-    this.el.tongue.setAttribute('cy', (yBot - 3 - m.tongue * H * 0.45).toFixed(2));
+    this.el.tongue.setAttribute('cy', (yBot + 2 - m.tongue * H * 0.4).toFixed(2));
   }
 }
 
