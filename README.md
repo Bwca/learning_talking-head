@@ -7,7 +7,7 @@ No LLM yet, that's the next step.
 ## Run
 
 ```bash
-scripts/setup.sh          # venv, deps, voice model, Rhubarb (optional fallback)
+scripts/setup.sh          # venv, deps, voice model
 scripts/run.sh            # http://127.0.0.1:8000
 HOST=0.0.0.0 scripts/run.sh   # reach it from the VM host's browser (audio is easier there)
 ```
@@ -40,5 +40,4 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
 | Voice `en_US-ljspeech-high` (LJ Speech dataset) | public domain data |
 | onnx / onnxruntime | Apache-2.0 / MIT |
 | FastAPI / uvicorn | MIT / BSD-3 |
-| [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) (downloaded by setup, not used yet; fallback for audio without alignments) | MIT |
 | Avatar art and code in this repo | yours |
