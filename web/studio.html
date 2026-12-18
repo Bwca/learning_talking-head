@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar studio: landmarks</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #e9edf2; color: #1f2430; }
+    main { display: flex; gap: 24px; padding: 20px; align-items: flex-start; flex-wrap: wrap; }
+    #stage { position: relative; background: #fff; box-shadow: 0 2px 12px #0002; }
+    canvas { display: block; cursor: crosshair; max-width: min(90vw, 768px); height: auto; }
+    aside { max-width: 360px; }
+    h1 { font-size: 1.2rem; margin: 0 0 12px; }
+    ol { padding-left: 1.2em; }
+    li.current { font-weight: 600; }
+    li.done { color: #5a6; }
+    button, select { font: inherit; padding: 4px 10px; }
+    .row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    #msg { min-height: 1.4em; }
+    .err { color: #b33; }
+    .legend span { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 10px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+<main>
+  <div id="stage"><canvas id="cv" width="768" height="768"></canvas></div>
+  <aside>
+    <h1>Avatar studio: landmarks and crop</h1>
+    <div class="row">
+      <label>Avatar <select id="avatar"></select></label>
+    </div>
+    <p>Click on the <b>base</b> image:</p>
+    <ol id="steps">
+      <li data-k="eye_left">centre of the eye on the left of the image</li>
+      <li data-k="eye_right">centre of the eye on the right</li>
+      <li data-k="mouth">centre of the closed mouth</li>
+      <li data-k="crop0">top-left corner of the area to show (optional)</li>
+      <li data-k="crop1">bottom-right corner of that area</li>
+    </ol>
+    <p class="legend">Regions used for each role:
+      <span style="background:#ff3c3c"></span>mouth
+      <span style="background:#28a0ff"></span>eyes
+      <span style="background:#3cc85a"></span>brows</p>
+    <p>The ellipses should cover the whole mouth and eyes with a small margin.
+      Click a step to redo it.</p>
+    <div class="row">
+      <button id="save">Save</button>
+      <button id="reset">Start over</button>
+      <a id="view" href="#">open avatar</a>
+    </div>
+    <p id="msg"></p>
+  </aside>
+</main>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const ORDER = ['eye_left', 'eye_right', 'mouth', 'crop0', 'crop1'];
+let folder = null, img = null, pts = {}, step = 0;
+
+function msg(text, err = false) { $('#msg').textContent = text; $('#msg').className = err ? 'err' : ''; }
+
+// same geometry as avatarkit/imaging.py FaceGeometry.ellipses
+function ellipses() {
+  const { eye_left: l, eye_right: r, mouth: m } = pts;
+  if (!l || !r || !m) return [];
+  const k = Math.hypot(r[0] - l[0], r[1] - l[1]) / 115;
+  return [
+    ['#ff3c3c', m[0], m[1] + 6 * k, 38 * k, 30 * k],
+    ['#28a0ff', l[0], l[1], 42 * k, 32 * k], ['#28a0ff', r[0], r[1], 42 * k, 32 * k],
+    ['#3cc85a', l[0], l[1] - 34 * k, 42 * k, 20 * k], ['#3cc85a', r[0], r[1] - 34 * k, 42 * k, 20 * k],
+  ];
+}
+
+function draw() {
+  if (!img) return;
+  ctx.drawImage(img, 0, 0);
+  const lw = Math.max(2, img.width / 384);
+  ctx.lineWidth = lw;
+  for (const [c, x, y, rx, ry] of ellipses()) {
+    ctx.strokeStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI); ctx.stroke();
+  }
+  if (pts.crop0 && pts.crop1) {
+    const [x0, y0] = pts.crop0, [x1, y1] = pts.crop1;
+    ctx.fillStyle = '#0006';
+    ctx.beginPath(); ctx.rect(0, 0, img.width, img.height);
+    ctx.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    ctx.fill('evenodd');
+  }
+  for (const k of ['eye_left', 'eye_right', 'mouth', 'crop0', 'crop1']) {
+    const p = pts[k]; if (!p) continue;
+    ctx.strokeStyle = '#000'; ctx.beginPath();
+    ctx.moveTo(p[0] - 8, p[1]); ctx.lineTo(p[0] + 8, p[1]); ctx.moveTo(p[0], p[1] - 8); ctx.lineTo(p[0], p[1] + 8);
+    ctx.stroke();
+  }
+  document.querySelectorAll('#steps li').forEach((li, i) => {
+    li.className = i === step ? 'current' : (pts[li.dataset.k] ? 'done' : '');
+  });
+}
+
+cv.addEventListener('click', (e) => {
+  if (!img || step >= ORDER.length) return;
+  const r = cv.getBoundingClientRect();
+  pts[ORDER[step]] = [Math.round((e.clientX - r.left) * cv.width / r.width),
+                      Math.round((e.clientY - r.top) * cv.height / r.height)];
+  // after a redo, jump to the first missing step
+  step = ORDER.findIndex((k) => !pts[k]);
+  if (step < 0) step = ORDER.length;
+  draw();
+});
+document.querySelectorAll('#steps li').forEach((li, i) => li.addEventListener('click', () => { step = i; draw(); }));
+$('#reset').onclick = () => { pts = {}; step = 0; draw(); msg(''); };
+
+$('#save').onclick = async () => {
+  const body = { eye_left: pts.eye_left, eye_right: pts.eye_right, mouth: pts.mouth };
+  if (!body.eye_left || !body.eye_right || !body.mouth) return msg('Mark both eyes and the mouth first.', true);
+  if (pts.crop0 && pts.crop1) body.crop = [...pts.crop0, ...pts.crop1];
+  const r = await fetch(`/api/studio/${encodeURIComponent(folder)}/landmarks`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) return msg(d.detail?.[0]?.msg || d.detail || 'Saving failed', true);
+  msg(`Saved to ${folder}/avatar.json. Rebuild with: python -m avatarkit build ${folder}`);
+};
+
+async function load(f) {
+  folder = f;
+  const cfg = await (await fetch(`/api/studio/${encodeURIComponent(f)}`)).json();
+  $('#view').href = `/?avatar=${encodeURIComponent(cfg.name)}`;
+  pts = {};
+  if (cfg.landmarks) Object.assign(pts, cfg.landmarks);
+  if (cfg.crop) { pts.crop0 = cfg.crop.slice(0, 2); pts.crop1 = cfg.crop.slice(2); }
+  step = ORDER.findIndex((k) => !pts[k]); if (step < 0) step = ORDER.length;
+  img = new Image();
+  img.onload = () => { cv.width = img.width; cv.height = img.height; draw(); };
+  img.src = `/api/studio/${encodeURIComponent(f)}/image/${encodeURIComponent(cfg.base)}`;
+  history.replaceState(null, '', `?folder=${encodeURIComponent(f)}`);
+  msg('');
+}
+
+const list = await (await fetch('/api/studio/avatars')).json();
+if (!list.length) msg('No project folder has an avatar.json yet. Run: python -m avatarkit init DIR --name N --base FILE', true);
+for (const a of list) $('#avatar').add(new Option(`${a.folder} (${a.name})`, a.folder));
+const want = new URLSearchParams(location.search).get('folder');
+if (want && list.some((a) => a.folder === want)) $('#avatar').value = want;
+$('#avatar').onchange = () => load($('#avatar').value);
+if (list.length) load($('#avatar').value);
+</script>
+</body>
+</html>

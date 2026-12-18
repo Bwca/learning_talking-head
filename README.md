@@ -79,7 +79,8 @@ mouth shape). The avatar is described by an `avatar.json` next to the images:
 .venv/bin/python -m avatarkit build elf              # writes web/sprites/elf/
 ```
 
-The full workflow, the roles and the checks are described in
+Eye and mouth positions are set by clicking on the base image at
+`http://localhost:8000/studio.html`. The full workflow, the roles and the checks are described in
 [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
 `expr_<name>` images become expressions. Their eyes and brows stay while she talks, and

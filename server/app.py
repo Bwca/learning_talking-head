@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from piper_tts import PiperVoice, SynthesisConfig
 
+from .studio import router as studio_router
 from .visemes import alignments_to_cues
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,5 +74,7 @@ def say(req: SayRequest):
         "synth_ms": round((time.perf_counter() - t0) * 1000),
     }
 
+
+app.include_router(studio_router)
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

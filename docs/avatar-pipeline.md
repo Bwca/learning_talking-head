@@ -75,6 +75,12 @@ A=elf                                                 # folder with the images
 .venv/bin/python -m avatarkit sheet $A /tmp/sheet.png # every layer composited, for review
 ```
 
+Instead of typing coordinates, open **`http://localhost:8000/studio.html`** while the
+server runs. Click the two eyes and the mouth on the base (and optionally two corners of
+the area to show), check that the drawn regions cover the features, and save. This
+writes `landmarks` and `crop` into `avatar.json`. The studio lists every folder directly
+inside the project that has an `avatar.json`, and it can't write anything else.
+
 Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
 open `http://localhost:8000/?avatar=elf`.
 

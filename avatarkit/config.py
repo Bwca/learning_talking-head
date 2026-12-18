@@ -87,4 +87,16 @@ class AvatarConfig:
         return out
 
     def save(self) -> None:
-        self.path.write_text(json.dumps(self.to_json(), indent=2, ensure_ascii=False) + "\n")
+        self.path.write_text(_dumps(self.to_json()) + "\n")
+
+
+def _dumps(v, indent: int = 0) -> str:
+    """JSON with short lists and objects kept on one line, so avatar.json stays readable."""
+    flat = json.dumps(v, ensure_ascii=False)
+    if not isinstance(v, (dict, list)) or len(flat) + indent <= 88:
+        return flat
+    pad, inner = " " * indent, " " * (indent + 2)
+    if isinstance(v, list):
+        return "[\n" + ",\n".join(inner + _dumps(x, indent + 2) for x in v) + "\n" + pad + "]"
+    items = (inner + json.dumps(k, ensure_ascii=False) + ": " + _dumps(x, indent + 2) for k, x in v.items())
+    return "{\n" + ",\n".join(items) + "\n" + pad + "}"
