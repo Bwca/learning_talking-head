@@ -66,21 +66,21 @@ in the **Avatar** dropdown, or open `/?avatar=<name>`.
 ### Images generated separately (not inpainted)
 
 If each image was generated on its own, hair, jewellery and clothes won't match, so the
-images can't be diffed directly. `scripts/align_set.py` handles this. It aligns each image's
-face to the base (scale and shift), copies only the mouth, eyes or expression region onto
-the base, colour-matches the skin and feathers the edge. You pass it the eye and mouth
-centres on the base, in pixels. The result goes through `make_sprites.py` as usual:
+images can't be diffed directly. The `avatarkit` package handles this. It aligns each
+image's face to the base, copies only the mouth, eyes or expression region onto the base,
+colour-matches the skin and feathers the edge. It also checks every candidate and rejects
+images that would look broken (hands over the face, a different face size, the wrong
+mouth shape). The avatar is described by an `avatar.json` next to the images:
 
 ```sh
-.venv/bin/python scripts/align_set.py elf /tmp/elfset --base neutral.jpeg \
-    --eyes 320,272,435,275 --mouth 377,360 \
-    --map mouth_B=mouth_B.jpeg --map mouth_C=mouth_C.jpeg --map mouth_D=mouth_D.jpeg \
-    --map mouth_E=mouth_E.jpeg --map mouth_F=mouth_F.jpeg --map mouth_G=mouth_G-1.jpeg \
-    --map "eyes_closed=eyes closed.jpeg" --map eyes_half=eyes_half-1.jpeg \
-    --map expr_smile=grin.jpeg --map expr_sad=sad.jpeg \
-    --map expr_surprised=surprised.jpeg --map expr_angry=angry.jpeg
-.venv/bin/python scripts/make_sprites.py /tmp/elfset elf --crop 120,0,648,490
+.venv/bin/python -m avatarkit status elf             # what's assigned, missing, unused
+.venv/bin/python -m avatarkit check elf mouth_D mouth_D.jpeg --preview /tmp/c.png
+.venv/bin/python -m avatarkit assign elf mouth_D mouth_D.jpeg
+.venv/bin/python -m avatarkit build elf              # writes web/sprites/elf/
 ```
+
+The full workflow, the roles and the checks are described in
+[docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
 `expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
 their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,

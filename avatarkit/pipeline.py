@@ -1,0 +1,193 @@
+"""High-level operations on an avatar config: check one candidate, build the set, previews.
+
+Transplants are cached in .cache/avatars/<name>/ keyed by the source file contents and
+the settings, so rebuilding after changing one role only redoes that role.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from . import checks, sprites
+from .config import AvatarConfig
+from .imaging import FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment
+from .roles import role as lookup_role
+
+ROOT = Path(__file__).resolve().parent.parent
+CACHE = ROOT / ".cache" / "avatars"
+VERSION = 2  # bump when the transplant algorithm changes, to invalidate the cache
+
+
+def _digest(*parts) -> str:
+    h = hashlib.sha1()
+    for p in parts:
+        h.update(p if isinstance(p, bytes) else json.dumps(p, sort_keys=True).encode())
+    return h.hexdigest()[:16]
+
+
+def _require_landmarks(cfg: AvatarConfig) -> FaceGeometry:
+    if not cfg.landmarks:
+        raise SystemExit("avatar.json has no landmarks yet; mark them with the landmark page "
+                         "(/landmarks.html) or `python -m avatarkit landmarks`")
+    return FaceGeometry(cfg.landmarks)
+
+
+def outputs_for(role_name: str) -> list[tuple[str, str]]:
+    """(sprite layer key, region) pairs a role produces. Expressions split in two so the
+    talking mouth can take over while the eyes and brows keep the expression."""
+    r = lookup_role(role_name)
+    if r.region == "expr":
+        name = role_name.split("_", 1)[1]
+        return [(f"expr_{name}", "upper"), (f"exprm_{name}", "mouth")]
+    return [(role_name, r.region)]
+
+
+def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cache: bool = True) -> dict:
+    """Align `file` for `role_name` and transplant its region(s). Returns
+    {layers: {key: path}, metrics, verdict, aligned: path}."""
+    geo = _require_landmarks(cfg)
+    r = lookup_role(role_name)
+    src = cfg.file(file)
+    if not src.exists():
+        raise SystemExit(f"no such file: {src}")
+    base_path = cfg.file(cfg.base)
+    key = _digest(VERSION, src.read_bytes(), base_path.read_bytes(), cfg.to_json().get("landmarks"),
+                  role_name, list(nudge))
+    cdir = CACHE / cfg.name
+    meta_path = cdir / f"{role_name}.{key}.json"
+    if use_cache and meta_path.exists():
+        result = json.loads(meta_path.read_text())
+        # thresholds may have changed since the measurement: judge again
+        main_key, main_region = outputs_for(role_name)[0]
+        result["verdict"] = checks.evaluate(role_name, main_region, result["all_metrics"][main_key])
+        return result
+
+    cdir.mkdir(parents=True, exist_ok=True)
+    base = Image.open(base_path).convert("RGB")
+    var = Image.open(src).convert("RGB")
+    if var.size != base.size:
+        var = var.resize(base.size, Image.LANCZOS)
+
+    outs = outputs_for(role_name)
+    # one alignment per source image, shared by its outputs
+    ignore = ellipse_mask(base.size, geo.ellipses("mouth" if r.region == "expr" else r.region))
+    alignment = align(base, var, geo, ignore)
+    layers, metrics_all = {}, {}
+    aligned_path = cdir / f"{role_name}.{key}.aligned.png"
+    for layer_key, region in outs:
+        t = transplant(base, var, geo, region, alignment=alignment, nudge=nudge)
+        p = cdir / f"{layer_key}.{key}.png"
+        t.image.save(p)
+        layers[layer_key] = str(p)
+        metrics_all[layer_key] = t.metrics
+        t.aligned.save(aligned_path)
+    # judge on the part that defines the role (expressions: the upper face)
+    main_key, main_region = outs[0]
+    verdict = checks.evaluate(role_name, main_region, metrics_all[main_key])
+    result = {"role": role_name, "file": file, "layers": layers, "metrics": metrics_all[main_key],
+              "all_metrics": metrics_all, "verdict": verdict, "aligned": str(aligned_path)}
+    meta_path.write_text(json.dumps(result, indent=2))
+    return result
+
+
+def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = None, nudge=(0, 0)) -> dict:
+    res = process(cfg, role_name, file, nudge=nudge)
+    out = {"role": role_name, "file": file, "ok": res["verdict"]["ok"],
+           "problems": res["verdict"]["problems"], "metrics": res["metrics"]}
+    if preview:
+        candidate_preview(cfg, res, preview)
+        out["preview"] = str(preview)
+    return out
+
+
+def candidate_preview(cfg: AvatarConfig, res: dict, path: Path, size: int = 220) -> None:
+    """Side by side, around the role's region: base | candidate as drawn | composite."""
+    geo = _require_landmarks(cfg)
+    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    region = lookup_role(res["role"]).region
+    box = region_box(geo, "expr" if region in ("expr", "upper") else region, base.size)
+    first_layer = next(iter(res["layers"].values()))
+    tiles = [("base", base), ("candidate", Image.open(res["aligned"])), ("result", Image.open(first_layer))]
+    if len(res["layers"]) > 1:  # expressions: show the mouth half too
+        tiles.append(("result (mouth)", Image.open(list(res["layers"].values())[1])))
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    sc = size / max(bw, bh)
+    tw, th = int(bw * sc), int(bh * sc)
+    sheet = Image.new("RGB", (tw * len(tiles), th + 18), "white")
+    d = ImageDraw.Draw(sheet)
+    for i, (label, im) in enumerate(tiles):
+        sheet.paste(im.crop(box).resize((tw, th), Image.LANCZOS), (i * tw, 18))
+        d.text((i * tw + 4, 3), label, fill="black")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+
+
+def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
+    """Process every role in the config and write web/sprites/<name>/."""
+    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    layers, report = {}, {}
+    for role_name, spec in cfg.roles.items():
+        if not spec.get("file"):
+            continue
+        res = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))
+        report[role_name] = {"ok": res["verdict"]["ok"], "problems": res["verdict"]["problems"]}
+        if not res["verdict"]["ok"] and not spec.get("force"):
+            report[role_name]["skipped"] = True
+            continue
+        for k, p in res["layers"].items():
+            layers[k] = Image.open(p)
+    manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root)
+    return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,
+            "path": str((out_root / cfg.name).relative_to(ROOT)) if out_root.is_relative_to(ROOT) else str(out_root / cfg.name)}
+
+
+def sheet(cfg: AvatarConfig, path: Path, tile: int = 200) -> dict:
+    """Contact sheet of every built role's face (composited), for review."""
+    geo = _require_landmarks(cfg)
+    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    box = region_box(geo, "expr", base.size, pad=1.25)
+    items = [("base", base)]
+    for role_name, spec in cfg.roles.items():
+        if not spec.get("file"):
+            continue
+        res = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))
+        for k, p in res["layers"].items():
+            items.append((k, Image.open(p)))
+    cols = 5
+    rows = (len(items) + cols - 1) // cols
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    th = int(tile * bh / bw)
+    out = Image.new("RGB", (cols * tile, rows * (th + 16)), "white")
+    d = ImageDraw.Draw(out)
+    for i, (label, im) in enumerate(items):
+        x, y = (i % cols) * tile, (i // cols) * (th + 16)
+        out.paste(im.crop(box).resize((tile, th), Image.LANCZOS), (x, y + 16))
+        d.text((x + 3, y + 2), label, fill="black")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
+    return {"sheet": str(path), "tiles": [k for k, _ in items]}
+
+
+def landmark_preview(cfg: AvatarConfig, path: Path) -> dict:
+    """The base image with the landmarks and role regions drawn on, to verify them."""
+    geo = _require_landmarks(cfg)
+    im = Image.open(cfg.file(cfg.base)).convert("RGB")
+    d = ImageDraw.Draw(im)
+    colours = {"mouth": (255, 60, 60), "eyes": (40, 160, 255), "brows": (60, 200, 90)}
+    for region, col in colours.items():
+        for cx, cy, rx, ry in geo.ellipses(region):
+            d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], outline=col, width=2)
+    for x, y in (cfg.landmarks.eye_left, cfg.landmarks.eye_right, cfg.landmarks.mouth):
+        d.line([x - 6, y, x + 6, y], fill="black", width=2)
+        d.line([x, y - 6, x, y + 6], fill="black", width=2)
+    x0, y0, x1, y1 = geo.face_box
+    d.rectangle([x0, y0, x1, y1], outline=(255, 200, 0), width=1)
+    if cfg.crop:
+        d.rectangle(list(cfg.crop), outline=(150, 150, 150), width=2)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return {"preview": str(path)}

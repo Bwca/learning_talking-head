@@ -1,0 +1,49 @@
+"""The images an avatar is made of.
+
+Each role is one image of the character that differs from the base only in one region.
+`region` says which part of the face the role replaces; `prompt` is what an image
+generator (or a person) should be asked for; `visemes` lists the speech sounds it is
+shown for. The pipeline, the checks, the agent and the docs all read this table.
+"""
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Role:
+    name: str
+    region: str            # "mouth", "eyes", "brows" or "expr" (upper face + mouth)
+    prompt: str            # what the image should show (generation prompt fragment)
+    required: bool = False
+    visemes: tuple[str, ...] = field(default_factory=tuple)
+
+
+ROLES: dict[str, Role] = {r.name: r for r in [
+    Role("mouth_B", "mouth", "lips slightly parted, teeth together, as when saying 'ee' or 's'",
+         required=True, visemes=("B",)),
+    Role("mouth_C", "mouth", "mouth half open, as when saying 'eh'", required=True, visemes=("C", "H")),
+    Role("mouth_D", "mouth", "mouth wide open, as when saying 'ah'", required=True, visemes=("D",)),
+    Role("mouth_E", "mouth", "rounded mouth, medium open, as when saying 'oh'", visemes=("E",)),
+    Role("mouth_F", "mouth", "small puckered rounded lips, as when saying 'oo'", required=True, visemes=("F",)),
+    Role("mouth_G", "mouth", "upper teeth resting on the lower lip, as when saying 'f' or 'v'", visemes=("G",)),
+    Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
+    Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
+    Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged"),
+    Role("expr_smile", "expr", "friendly smile, closed or slightly open mouth, happy eyes"),
+    Role("expr_sad", "expr", "sad, sympathetic expression, brows tilted up in the middle"),
+    Role("expr_surprised", "expr", "pleasantly surprised, brows raised, small open mouth"),
+    Role("expr_thinking", "expr", "thinking, eyes looking up and to the side, lips pressed"),
+    Role("expr_angry", "expr", "annoyed, brows lowered, mouth tight"),
+]}
+
+
+def role(name: str) -> Role:
+    """Look up a role; unknown expr_<name> roles are allowed (custom expressions)."""
+    if name in ROLES:
+        return ROLES[name]
+    kind = name.split("_", 1)[0]
+    if kind == "expr" and "_" in name:
+        return Role(name, "expr", f"{name.split('_', 1)[1]} expression")
+    if kind in ("mouth", "eyes", "brows") and "_" in name:
+        return Role(name, kind, f"{name} (custom {kind} variant)")
+    raise KeyError(f"unknown role {name!r}; known: {', '.join(ROLES)} (or expr_<anything>)")

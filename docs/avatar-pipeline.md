@@ -1,0 +1,149 @@
+# Avatar pipeline (`avatarkit`)
+
+`avatarkit` turns a folder of face images into a sprite avatar for the web renderer
+(`web/sprites/<name>/`). The images can be generated separately: the hair, earrings and
+clothes don't have to match. Only the mouth, eye or expression region of each image is
+used, and it is aligned and blended onto one **base** image.
+
+It is a plain command line tool. Every command prints JSON, so people and the
+[agent](agent.md) can drive it the same way.
+
+```sh
+.venv/bin/python -m avatarkit <command> ...     # from the project root
+```
+
+## Concepts
+
+**Base.** A neutral face: eyes open, mouth closed, looking at the camera. Every other
+image is transplanted onto it, so this is what the avatar's hair, outfit and framing will
+look like.
+
+**Landmarks.** The pixel centres of the left eye, the right eye and the mouth on the base.
+All regions are derived from them: the scale is the eye distance divided by 115 px.
+
+**Roles.** What each layer is for. `python -m avatarkit roles` prints the catalogue,
+with a prompt describing each one.
+
+| role | region | required | used for |
+|---|---|---|---|
+| `mouth_B` | mouth | yes | lips apart, teeth together (s, t, ee) |
+| `mouth_C` | mouth | yes | half open (eh, uh) |
+| `mouth_D` | mouth | yes | wide open (ah) |
+| `mouth_F` | mouth | yes | small rounded "oo" |
+| `eyes_closed` | eyes | yes | blinks |
+| `mouth_E`, `mouth_G` | mouth | no | "oh"; f/v (top teeth on the lip) |
+| `eyes_half` | eyes | no | smoother blinks |
+| `brows_up` | brows | no | questions |
+| `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
+
+An `expr_*` image produces two layers: `expr_<name>` (eyes and brows, kept while talking)
+and `exprm_<name>` (its mouth, shown only while silent).
+
+**`avatar.json`.** The avatar's configuration, next to the images:
+
+```json
+{
+  "name": "elf",
+  "base": "neutral.jpeg",
+  "landmarks": {"eye_left": [320, 272], "eye_right": [435, 275], "mouth": [377, 360]},
+  "crop": [120, 0, 648, 490],
+  "style": "anime elf, platinum hair, ...",
+  "roles": {
+    "mouth_B": {"file": "mouth_B.jpeg"},
+    "mouth_G": {"file": "mouth_G-1.jpeg", "nudge": [0, 1], "note": "..."},
+    "expr_scared": {"file": "scared.jpeg", "force": true}
+  }
+}
+```
+
+- `crop`: the part of the image the browser shows, as `x0,y0,x1,y1`.
+- `nudge`: a manual shift in pixels, applied after alignment.
+- `force`: build the role even though its check fails.
+
+## Workflow
+
+```sh
+A=elf                                                 # folder with the images
+.venv/bin/python -m avatarkit init $A --name elf --base neutral.jpeg
+.venv/bin/python -m avatarkit landmarks $A --eye-left 320,272 --eye-right 435,275 \
+    --mouth 377,360 --preview /tmp/lm.png            # look at /tmp/lm.png
+.venv/bin/python -m avatarkit status $A               # assigned / missing / unused images
+.venv/bin/python -m avatarkit check $A mouth_D mouth_D.jpeg --preview /tmp/c.png
+.venv/bin/python -m avatarkit assign $A mouth_D mouth_D.jpeg
+...                                                   # repeat for each role
+.venv/bin/python -m avatarkit build $A                # writes web/sprites/elf/
+.venv/bin/python -m avatarkit sheet $A /tmp/sheet.png # every layer composited, for review
+```
+
+Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
+open `http://localhost:8000/?avatar=elf`.
+
+`check --preview` writes three tiles: the base, the candidate after alignment, and the
+result. `mask ROLE OUT.png` writes the inpainting mask for a role, for when you'd rather
+redraw the region with an image generator than generate whole new images.
+
+## How a candidate is processed
+
+1. **Align.** Search over scale (0.90–1.12) and shift (±24 px) for the best match of edge
+   maps inside the face box. The role's own region is ignored, because it is supposed to
+   differ. A sub-pixel search refines the result.
+2. **Transplant.** Cut the role's region (ellipses around the landmarks) out of the aligned
+   image. Only pixels that really changed are kept, then the mask is median-filtered,
+   grown and feathered. This avoids grey halos.
+3. **Match colours.** Shift the patch's colours towards the skin colour of a ring around
+   the region on the base.
+4. **Centre mouths.** Shift the mouth horizontally so the centre of its line work sits on
+   the base mouth. Separately generated mouths often drift by a few pixels, which looks
+   like the mouth jumping during speech.
+5. **Diff and pack.** `build` diffs each composited layer against the base and writes it as
+   a feathered RGBA PNG, cropped to the changed area, plus `manifest.json`.
+
+Results are cached in `.cache/avatars/<name>/`, keyed by the image contents, landmarks,
+role and nudge, so re-checking and rebuilding are fast. Changing a threshold doesn't
+invalidate the cache: verdicts are recomputed from the stored metrics.
+
+## Checks
+
+`check` returns `{ok, problems: [{level, code, message}], metrics}`. An **error** means the
+layer would look broken; a **warn** means it's usable but worth a look. The thresholds are
+in `avatarkit/checks.py`. They were tuned on the elf set (768 px images, about 115 px
+between the eyes).
+
+| code | catches | metric |
+|---|---|---|
+| `scale` | face drawn at a very different size (alignment hit the search limit) | `scale_at_limit` |
+| `alignment` | different head pose or proportions; ghosting | `align_error` (error above 1150, warn above 1000) |
+| `no_change` | the image shows the base again | `change_ratio` (below 0.04) |
+| `tone` | different skin tone or lighting | `tone_shift` (warn above 18, error above 28) |
+| `leak` | hands or hair over the face, a different pose | `leak` (warn above 0.45, error above 0.65) |
+| `mouth_offset` | mouth drawn off-centre (corrected automatically) | `mouth_offset_px` |
+| `content` | the image doesn't show what the role says | see below |
+
+The **content** checks are colour heuristics, not image understanding:
+
+- `eye_open_ratio`: how much eye white and iris is visible, relative to the base.
+  `eyes_closed` must be below 0.25. `eyes_half` must be at most 0.88 (warn above 0.7).
+- `mouth_open`: the share of the mouth region that isn't skin (the base is about 0.07).
+  Each mouth role has its own range in `MOUTH_OPEN`. For example, `mouth_D` must be at
+  least 0.25, and `mouth_F` at most 0.28.
+- `teeth`: bright, unsaturated pixels in the mouth. `mouth_B` and `mouth_G` warn when
+  there are none.
+
+On the elf set, the checks pass every good image and reject these:
+
+- the two images with hands over the face (`tone`, `leak`)
+- the oversized "scared" face (`scale`)
+- the neutral image offered as `mouth_D` (`no_change`, `content`)
+- `mouth_D.jpeg` offered as `eyes_closed` (`content`)
+- `mouth_B.jpeg` offered as `mouth_D` (`content`)
+- `mouth_D.jpeg` offered as `mouth_F` (`content`)
+
+They are heuristics for one art style. A vision model in the agent is the second opinion
+for anything subtler: wrong expression, artefacts, an extra tooth.
+
+## Older scripts
+
+- `scripts/make_sprites.py` still works for **consistent** sets: images that are
+  pixel-identical apart from the changed part (inpainted variants). It diffs them
+  directly with no alignment.
+- `scripts/align_set.py` has been replaced by `avatarkit`.
