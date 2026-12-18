@@ -1,0 +1,103 @@
+{
+  "name": "elf-gen",
+  "width": 528,
+  "height": 490,
+  "base": "base.png",
+  "layers": {
+    "expr_angry": {
+      "file": "expr_angry.png",
+      "x": 148,
+      "y": 206,
+      "w": 223,
+      "h": 104
+    },
+    "expr_sad": {
+      "file": "expr_sad.png",
+      "x": 149,
+      "y": 210,
+      "w": 224,
+      "h": 100
+    },
+    "exprm_angry": {
+      "file": "exprm_angry.png",
+      "x": 227,
+      "y": 350,
+      "w": 63,
+      "h": 38
+    },
+    "exprm_sad": {
+      "file": "exprm_sad.png",
+      "x": 213,
+      "y": 349,
+      "w": 75,
+      "h": 60
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.png",
+      "x": 149,
+      "y": 228,
+      "w": 222,
+      "h": 82
+    },
+    "eyes_half": {
+      "file": "eyes_half.png",
+      "x": 150,
+      "y": 230,
+      "w": 219,
+      "h": 80
+    },
+    "mouth_B": {
+      "file": "mouth_B.png",
+      "x": 225,
+      "y": 344,
+      "w": 67,
+      "h": 46
+    },
+    "mouth_C": {
+      "file": "mouth_C.png",
+      "x": 219,
+      "y": 344,
+      "w": 69,
+      "h": 58
+    },
+    "mouth_D": {
+      "file": "mouth_D.png",
+      "x": 221,
+      "y": 336,
+      "w": 67,
+      "h": 65
+    },
+    "mouth_E": {
+      "file": "mouth_E.png",
+      "x": 221,
+      "y": 344,
+      "w": 65,
+      "h": 58
+    },
+    "mouth_F": {
+      "file": "mouth_F.png",
+      "x": 233,
+      "y": 345,
+      "w": 51,
+      "h": 45
+    },
+    "mouth_G": {
+      "file": "mouth_G.png",
+      "x": 224,
+      "y": 345,
+      "w": 70,
+      "h": 44
+    }
+  },
+  "persona": {
+    "name": "Sylwen",
+    "lines": [
+      "Well met, traveller. I am Sylwen, warden of the Silverwood. Few find this glade by chance, so tell me, what brings you beneath these old trees?",
+      "Welcome! It has been a hundred winters since a human walked these paths. Thank you for treading so lightly.",
+      "Oh! You carry a lantern of starlight. Impressive. I have not seen one since the old kingdom fell.",
+      "Sadly, the river spirits have gone quiet this season, and the willows weep for them. I am sorry you cannot hear their songs.",
+      "How dare the hunters set fire to the eastern grove! Enough! We ride at dawn.",
+      "Rest now. The stars will keep watch tonight, and so will I. Safe travels, friend."
+    ]
+  }
+}

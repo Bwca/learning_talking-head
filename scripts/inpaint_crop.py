@@ -32,12 +32,12 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 SKETCHES = {
     "mouth_B": (0.40, 0.08, "teeth"),
     "mouth_C": (0.28, 0.12, None),
-    "mouth_D": (0.33, 0.34, None),
+    "mouth_D": (0.31, 0.30, None),
     "mouth_E": (0.26, 0.19, None),
     "mouth_F": (0.16, 0.12, None),
     "mouth_G": (0.40, 0.08, "teeth"),
 }
-INSIDE, LINE, TEETH = (92, 38, 44), (70, 34, 38), (244, 238, 232)
+INSIDE, LINE, TEETH, LIP = (92, 38, 44), (70, 34, 38), (244, 238, 232), (226, 150, 140)
 
 
 def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
@@ -53,7 +53,7 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
     # colour around them; otherwise the model keeps the old shadow and draws the
     # new lower lip on top of it (it then shows as a second shadow).
     k = eye / 115
-    zone = (mx - 27 * k, my - 8 * k, mx + 27 * k, my + 28 * k)
+    zone = (mx - 33 * k, my - 8 * k, mx + 33 * k, my + 28 * k)   # wider than the lips: their corners
     ring = Image.new("L", base.size, 0)
     ImageDraw.Draw(ring).ellipse((zone[0] - 8 * k, zone[1] - 6 * k, zone[2] + 8 * k, zone[3] + 6 * k), fill=255)
     ImageDraw.Draw(ring).ellipse(zone, fill=0)
@@ -63,7 +63,10 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
     im.paste(Image.new("RGB", base.size, skin), (0, 0), patch.filter(ImageFilter.GaussianBlur(3 * k)))
     top = my - h * 0.35          # the opening grows mostly downwards from the lip line
     box = (mx - w / 2, top, mx + w / 2, top + h)
-    d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=max(1, round(eye / 60)))
+    line = max(1, round(eye / 60))
+    if teeth:                    # lips around the teeth, or the model draws a bare grimace
+        d.ellipse((box[0] + w * 0.1, box[1] - h * 0.15, box[2] - w * 0.1, box[3] + h * 0.5), fill=LIP)
+    d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=line)
     if not teeth:                # a hint of the upper teeth, as the hand-made set has
         d.chord((mx - w * 0.36, top + 1, mx + w * 0.36, top + h * 0.45), 180, 360, fill=TEETH)
     return im.filter(ImageFilter.GaussianBlur(0.8))
