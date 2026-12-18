@@ -56,6 +56,11 @@ Open **Mouth test** under the controls. It lists sounds with an example word
 The sound-to-shape mapping comes from the server (`GET /api/visemes`), so the test
 shows exactly what speech uses. The face stays in view while you scroll.
 
+Timing is checked by `scripts/check_sync.py`. It correlates mouth openness with the
+audio's loudness and reports how far the cues are off. Piper's alignments ran a
+constant ~35 ms behind its audio; the server moves cues earlier by that much
+(`CUE_LEAD`), so they are now within ±10 ms. After changing the voice, run it again.
+
 The speed slider (0.5–1.6×) changes how fast Piper speaks, not just playback. Moving it
 mid-sentence says the sentence again at the new speed.
 

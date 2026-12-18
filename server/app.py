@@ -22,6 +22,11 @@ from .visemes import NEUTRAL, PHONEME_TO_VISEME, SOFTER, alignments_to_cues
 ROOT = Path(__file__).resolve().parent.parent
 VOICE = os.environ.get("VOICE", "en_US-ljspeech-high")
 SENTENCE_PAUSE = 0.3  # seconds of silence between sentences
+# Piper's phoneme alignments run behind its audio by a constant ~35 ms (measured by
+# correlating mouth openness with the audio envelope over 8 sentences: 25-55 ms,
+# median 35, no drift within a sentence). Cues are moved earlier by this much; the
+# page then adds its own small lead, as animators do.
+CUE_LEAD = 0.035
 
 voice = PiperVoice.load(str(ROOT / "voices" / f"{VOICE}.onnx"), include_alignments=True)
 voice_lock = threading.Lock()  # onnxruntime session is shared; serialise requests
@@ -57,12 +62,15 @@ def say(req: SayRequest):
                 offset += SENTENCE_PAUSE
             audio = chunk.audio_float_array.astype(np.float32)
             if chunk.phoneme_alignments:
-                cues += alignments_to_cues(chunk.phoneme_alignments, rate, offset)
+                cues += alignments_to_cues(chunk.phoneme_alignments, rate, offset - CUE_LEAD)
             pieces.append(audio)
             offset += len(audio) / rate
 
     if not pieces:
         raise HTTPException(400, "Nothing to say")
+    cues = [c for c in cues if c["end"] > 0]  # the lead can push the first one before 0
+    if cues:
+        cues[0]["start"] = max(0.0, cues[0]["start"])
 
     pcm = (np.clip(np.concatenate(pieces), -1, 1) * 32767).astype(np.int16)
     buf = io.BytesIO()
