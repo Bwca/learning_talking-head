@@ -145,6 +145,21 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             "path": str((out_root / cfg.name).relative_to(ROOT)) if out_root.is_relative_to(ROOT) else str(out_root / cfg.name)}
 
 
+def _grid(items: list[tuple[str, Image.Image]], box, path: Path, tile: int, cols: int = 5) -> None:
+    """Labelled grid of the same box cut from each image."""
+    rows = (len(items) + cols - 1) // cols
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    th = int(tile * bh / bw)
+    out = Image.new("RGB", (min(cols, len(items)) * tile, rows * (th + 16)), "white")
+    d = ImageDraw.Draw(out)
+    for i, (label, im) in enumerate(items):
+        x, y = (i % cols) * tile, (i // cols) * (th + 16)
+        out.paste(im.crop(box).resize((tile, th), Image.LANCZOS), (x, y + 16))
+        d.text((x + 3, y + 2), label, fill="black")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    out.save(path)
+
+
 def sheet(cfg: AvatarConfig, path: Path, tile: int = 200) -> dict:
     """Contact sheet of every built role's face (composited), for review."""
     geo = _require_landmarks(cfg)
@@ -157,19 +172,24 @@ def sheet(cfg: AvatarConfig, path: Path, tile: int = 200) -> dict:
         res = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))
         for k, p in res["layers"].items():
             items.append((k, Image.open(p)))
-    cols = 5
-    rows = (len(items) + cols - 1) // cols
-    bw, bh = box[2] - box[0], box[3] - box[1]
-    th = int(tile * bh / bw)
-    out = Image.new("RGB", (cols * tile, rows * (th + 16)), "white")
-    d = ImageDraw.Draw(out)
-    for i, (label, im) in enumerate(items):
-        x, y = (i % cols) * tile, (i // cols) * (th + 16)
-        out.paste(im.crop(box).resize((tile, th), Image.LANCZOS), (x, y + 16))
-        d.text((x + 3, y + 2), label, fill="black")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    out.save(path)
+    _grid(items, box, path, tile)
     return {"sheet": str(path), "tiles": [k for k, _ in items]}
+
+
+def thumbs(cfg: AvatarConfig, files: list[str], path: Path, tile: int = 180) -> dict:
+    """The faces of candidate images, as drawn (not aligned), labelled with their file names."""
+    geo = _require_landmarks(cfg)
+    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    box = region_box(geo, "expr", base.size, pad=1.25)
+    items = [("BASE " + cfg.base, base)]
+    for f in files:
+        src = cfg.file(f)
+        if not src.exists():
+            raise SystemExit(f"no such file: {f}")
+        im = Image.open(src).convert("RGB")
+        items.append((f, im if im.size == base.size else im.resize(base.size, Image.LANCZOS)))
+    _grid(items, box, path, tile)
+    return {"thumbs": str(path), "tiles": [k for k, _ in items]}
 
 
 def landmark_preview(cfg: AvatarConfig, path: Path) -> dict:

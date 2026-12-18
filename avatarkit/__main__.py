@@ -5,10 +5,12 @@
   status CONFIG                         what is assigned, missing, and unused in the folder
   landmarks CONFIG --eye-left X,Y --eye-right X,Y --mouth X,Y [--preview PNG]
   check CONFIG ROLE FILE [--preview PNG] [--nudge DX,DY]
-  assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT]
-  unassign CONFIG ROLE
+  assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT] [--force]
+  skip CONFIG ROLE --reason TEXT        record that a role has no usable image (build ignores it)
+  unassign CONFIG ROLE                  forget an assignment or a skip
   build CONFIG                          write web/sprites/<name>/
   sheet CONFIG OUT.png                  contact sheet of all built roles
+  thumbs CONFIG OUT.png FILE...         contact sheet of candidate images' faces
   mask CONFIG ROLE OUT.png              inpainting mask for a role's region
 
 CONFIG is an avatar.json file or the folder containing it.
@@ -58,13 +60,16 @@ def cmd_status(a):
     images = sorted(p.name for p in cfg.dir.iterdir() if p.suffix.lower() in IMAGE_EXTS)
     used = {cfg.base, *(s.get("file") for s in cfg.roles.values())}
     assigned = {n: s for n, s in cfg.roles.items() if s.get("file")}
+    skipped = {n: s["skipped"] for n, s in cfg.roles.items() if not s.get("file") and s.get("skipped")}
+    done = assigned.keys() | skipped.keys()
     return {
         "name": cfg.name,
         "base": cfg.base,
         "landmarks": cfg.to_json().get("landmarks"),
         "assigned": assigned,
-        "missing_required": [n for n, r in ROLES.items() if r.required and n not in assigned],
-        "missing_optional": [n for n, r in ROLES.items() if not r.required and n not in assigned],
+        "skipped": skipped,
+        "missing_required": [n for n, r in ROLES.items() if r.required and n not in done],
+        "missing_optional": [n for n, r in ROLES.items() if not r.required and n not in done],
         "unused_images": [i for i in images if i not in used],
     }
 
@@ -96,9 +101,23 @@ def cmd_assign(a):
         spec["nudge"] = list(point(a.nudge))
     if a.note:
         spec["note"] = a.note
+    if a.force:
+        spec["force"] = True
     cfg.roles[a.role] = spec
     cfg.save()
     return {"assigned": {a.role: spec}}
+
+
+def cmd_skip(a):
+    cfg = AvatarConfig.load(a.config)
+    lookup_role(a.role)
+    cfg.roles[a.role] = {"skipped": a.reason}
+    cfg.save()
+    return {"skipped": {a.role: a.reason}}
+
+
+def cmd_thumbs(a):
+    return pipeline.thumbs(AvatarConfig.load(a.config), a.files, Path(a.out))
 
 
 def cmd_unassign(a):
@@ -149,13 +168,18 @@ def main(argv=None):
 
     p = sub.add_parser("assign"); p.set_defaults(fn=cmd_assign)
     p.add_argument("config"); p.add_argument("role"); p.add_argument("file")
-    p.add_argument("--nudge"); p.add_argument("--note")
+    p.add_argument("--nudge"); p.add_argument("--note"); p.add_argument("--force", action="store_true")
+
+    p = sub.add_parser("skip"); p.set_defaults(fn=cmd_skip)
+    p.add_argument("config"); p.add_argument("role"); p.add_argument("--reason", required=True)
 
     p = sub.add_parser("unassign"); p.set_defaults(fn=cmd_unassign)
     p.add_argument("config"); p.add_argument("role")
 
     p = sub.add_parser("build"); p.set_defaults(fn=cmd_build); p.add_argument("config")
     p = sub.add_parser("sheet"); p.set_defaults(fn=cmd_sheet); p.add_argument("config"); p.add_argument("out")
+    p = sub.add_parser("thumbs"); p.set_defaults(fn=cmd_thumbs)
+    p.add_argument("config"); p.add_argument("out"); p.add_argument("files", nargs="+")
     p = sub.add_parser("mask"); p.set_defaults(fn=cmd_mask)
     p.add_argument("config"); p.add_argument("role"); p.add_argument("out")
 

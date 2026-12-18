@@ -84,6 +84,16 @@ inside the project that has an `avatar.json`, and it can't write anything else.
 Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
 open `http://localhost:8000/?avatar=elf`.
 
+Other commands:
+
+- `skip ROLE --reason TEXT` records that no usable image exists for a role. `status`
+  lists it under `skipped` instead of `missing_*`, and `build` ignores it.
+- `unassign ROLE` forgets an assignment or a skip.
+- `assign ... --force` builds the role even if its check fails.
+- `thumbs OUT.png FILE...` writes a contact sheet of candidate faces, as drawn, with
+  their file names. It's handy for picking candidates by eye, and the agent shows it to
+  vision models.
+
 `check --preview` writes three tiles: the base, the candidate after alignment, and the
 result. `mask ROLE OUT.png` writes the inpainting mask for a role, for when you'd rather
 redraw the region with an image generator than generate whole new images.
