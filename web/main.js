@@ -7,21 +7,32 @@ const $ = (id) => document.getElementById(id);
 // ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
 avatar.pose = new URLSearchParams(location.search).get('pose');
 
-const PRESETS = [
-  "Hi there, and thanks for joining us today. My name is Ada, and I'll be running your interview. Before we start, could you tell me a little about yourself?",
-  "Can you walk me through a project you're especially proud of?",
-  "Tell me about a time you disagreed with a colleague. How did you handle it?",
-  "Where do you see yourself in five years?",
-  "Brilliant. That's all from me for now. Do you have any questions for us?",
-];
+// What the page offers to say. A sprite avatar can bring its own persona
+// ("persona" in its avatar.json, copied into manifest.json); the vector face
+// and avatars without one get the interviewer.
+const DEFAULT_PERSONA = {
+  name: 'Ada',
+  lines: [
+    "Hi there, and thanks for joining us today. My name is Ada, and I'll be running your interview. Before we start, could you tell me a little about yourself?",
+    "Can you walk me through a project you're especially proud of?",
+    "Tell me about a time you disagreed with a colleague. How did you handle it?",
+    "Where do you see yourself in five years?",
+    "Brilliant. That's all from me for now. Do you have any questions for us?",
+  ],
+};
 
-for (const p of PRESETS) {
-  const b = document.createElement('button');
-  b.textContent = p.length > 34 ? p.slice(0, 32) + '…' : p;
-  b.title = p;
-  b.onclick = () => { $('text').value = p; speak(); };
-  $('presets').append(b);
+function showPersona(persona) {
+  const lines = persona?.lines?.length ? persona.lines : DEFAULT_PERSONA.lines;
+  $('presets').replaceChildren(...lines.map((p) => {
+    const b = document.createElement('button');
+    b.textContent = p.length > 34 ? p.slice(0, 32) + '…' : p;
+    b.title = p;
+    b.onclick = () => { $('text').value = p; speak(); };
+    return b;
+  }));
+  $('text').value = lines[0];
 }
+showPersona(null);
 
 $('show-debug').onchange = (e) => {
   $('debug').hidden = !e.target.checked;
@@ -69,7 +80,9 @@ $('speak').onclick = speak;
 const EXPR_RULES = [
   ['smile', /\b(thanks?|thank you|brilliant|great|glad|welcome|wonderful|nice|excellent|pleasure|congrat\w*)\b/i],
   ['sad', /\b(sorry|unfortunately|regret|sadly)\b/i],
-  ['surprised', /\b(wow|really\?|oh!|impressive)\b/i],
+  // (no \b after ! or ?: there is no word boundary between "!" and a space)
+  ['surprised', /\b(wow|impressive|amazing)\b|\b(really\?|oh!)/i],
+  ['angry', /\b(how dare|outrageous|furious)\b|\benough!/i],
 ];
 function guessExpression(text) {
   const have = avatar.renderer?.expressions || [];
@@ -110,6 +123,7 @@ async function useAvatar(name) {
     }
   }
   fillExpressions();
+  showPersona(avatar.renderer?.m?.persona);
   const url = new URL(location);
   if (name) url.searchParams.set('avatar', name); else url.searchParams.delete('avatar');
   history.replaceState(null, '', url);

@@ -10,6 +10,7 @@ Lives next to the images (e.g. elf/avatar.json). Paths inside are relative to it
       },
       "crop": [120, 0, 648, 490],            # optional: x0, y0, x1, y1 of the shown area
       "style": "anime illustration, ...",    # optional: prompt prefix for generators
+      "persona": {"name": "...", "lines": ["...", ...]},  # optional: lines the page offers
       "roles": {
         "mouth_D": {"file": "mouth_D.jpeg"},
         "mouth_C": {"file": "mouth_C.jpeg", "nudge": [0, -2]},
@@ -42,6 +43,7 @@ class AvatarConfig:
     landmarks: Landmarks | None = None
     crop: tuple[int, int, int, int] | None = None
     style: str = ""
+    persona: dict | None = None      # {"name": ..., "lines": [...]}: what the web page offers to say
     roles: dict[str, dict] = field(default_factory=dict)
     extra: dict = field(default_factory=dict)   # unknown keys, preserved on save
 
@@ -67,6 +69,7 @@ class AvatarConfig:
             landmarks=Landmarks(**{k: tuple(v) for k, v in lm.items()}) if lm else None,
             crop=tuple(data.pop("crop")) if data.get("crop") else data.pop("crop", None),
             style=data.pop("style", ""),
+            persona=data.pop("persona", None),
             roles=data.pop("roles", {}),
         )
         cfg.extra = data
@@ -82,6 +85,8 @@ class AvatarConfig:
             out["crop"] = list(self.crop)
         if self.style:
             out["style"] = self.style
+        if self.persona:
+            out["persona"] = self.persona
         out["roles"] = self.roles
         out.update(self.extra)
         return out

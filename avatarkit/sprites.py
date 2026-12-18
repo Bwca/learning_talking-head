@@ -30,7 +30,7 @@ def diff_mask(base: Image.Image, var: Image.Image, threshold: int = 22, grow: in
 
 
 def pack(name: str, base: Image.Image, layers: dict[str, Image.Image], crop=None, scale: float = 1.0,
-         out_root: Path = SPRITES) -> dict:
+         out_root: Path = SPRITES, persona: dict | None = None) -> dict:
     """Write the sprite set; returns the manifest."""
     def prep(im: Image.Image) -> Image.Image:
         im = im.convert("RGB")
@@ -47,6 +47,8 @@ def pack(name: str, base: Image.Image, layers: dict[str, Image.Image], crop=None
         old.unlink()
     base.save(out / "base.png", optimize=True)
     manifest = {"name": name, "width": base.width, "height": base.height, "base": "base.png", "layers": {}}
+    if persona:
+        manifest["persona"] = persona
     for key in sorted(layers):
         var = prep(layers[key])
         mask = diff_mask(base, var)

@@ -140,7 +140,7 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             continue
         for k, p in res["layers"].items():
             layers[k] = Image.open(p)
-    manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root)
+    manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona)
     return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,
             "path": str((out_root / cfg.name).relative_to(ROOT)) if out_root.is_relative_to(ROOT) else str(out_root / cfg.name)}
 
