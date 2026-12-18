@@ -30,7 +30,7 @@ test("rules provider fills roles, builds and reviews", { skip: !available && "el
       onEvent: (e) => events.push(e),
     });
     assert.deepEqual(summary.outcomes.mouth_D, { status: "accepted", file: "mouth_D.jpeg", reason: "passed every check with no warnings" });
-    assert.equal(summary.outcomes.eyes_closed.file, "eyes closed.jpeg");
+    assert.equal(summary.outcomes.eyes_closed.file, "eyes_closed.jpeg");
     assert.equal(summary.outcomes.expr_thinking.status, "skipped");
     assert.deepEqual(summary.layers, ["eyes_closed", "mouth_B", "mouth_D"]);
     assert.ok(existsSync(join(tmp, "sprites", "ittest", "manifest.json")));

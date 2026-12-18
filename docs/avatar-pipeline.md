@@ -50,7 +50,7 @@ and `exprm_<name>` (its mouth, shown only while silent).
   "style": "anime elf, platinum hair, ...",
   "roles": {
     "mouth_B": {"file": "mouth_B.jpeg"},
-    "mouth_G": {"file": "mouth_G-1.jpeg", "nudge": [0, 1], "note": "..."},
+    "mouth_G": {"file": "mouth_G.jpeg", "nudge": [0, 1], "note": "..."},
     "expr_scared": {"file": "scared.jpeg", "force": true}
   }
 }

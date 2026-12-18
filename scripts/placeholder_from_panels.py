@@ -8,6 +8,7 @@ open mouth. Rough, but enough to exercise the sprite pipeline until a proper
 inpainted set exists.
 
 Usage: placeholder_from_panels.py REFERENCE.jpg OUT_DIR
+  e.g. placeholder_from_panels.py references/two-panel-reference.jpeg web/sprites/placeholder
 """
 
 import sys
