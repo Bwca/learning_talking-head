@@ -30,6 +30,28 @@ MOUTH_OPEN = {             # role: (error below, warn below, warn above, error a
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
 
+# Typical (mouth_open, mouth_w_ratio, teeth) of each mouth shape, measured on the elf set.
+# A candidate whose measurements are closer to another shape gets a "shape" warning,
+# e.g. a round "oh" offered as the half-open "eh". B and G look alike, so they count as one.
+MOUTH_SHAPES = {
+    "mouth_B": (0.135, 1.28, 0.045),
+    "mouth_C": (0.22, 1.00, 0.02),
+    "mouth_D": (0.54, 1.10, 0.10),
+    "mouth_E": (0.33, 0.93, 0.03),
+    "mouth_F": (0.10, 1.02, 0.0),
+    "mouth_G": (0.125, 1.30, 0.05),
+}
+SHAPE_SCALE = (0.08, 0.15, 0.04)   # how much each measure may differ before it counts
+SHAPE_FAMILY = {"mouth_G": "mouth_B"}
+
+
+def closest_mouth(metrics: dict) -> tuple[str, dict[str, float]]:
+    """The mouth shape whose typical measurements are nearest, and the distance to each."""
+    v = (metrics["mouth_open"], metrics.get("mouth_w_ratio", 1.0), metrics.get("teeth", 0.0))
+    dist = {r: round(sum(((a - b) / sc) ** 2 for a, b, sc in zip(v, p, SHAPE_SCALE)) ** 0.5, 2)
+            for r, p in MOUTH_SHAPES.items()}
+    return min(dist, key=dist.get), dist
+
 
 def evaluate(role_name: str, region: str, metrics: dict) -> dict:
     problems: list[dict] = []
@@ -92,6 +114,11 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")
+        if role_name in MOUTH_SHAPES and "mouth_w_ratio" in metrics:
+            best, dist = closest_mouth(metrics)
+            if SHAPE_FAMILY.get(best, best) != SHAPE_FAMILY.get(role_name, role_name) and dist[best] < dist[role_name] - 0.3:
+                add("warn", "shape", f"the mouth looks more like {best} than {role_name} "
+                                     f"(openness {mo:.2f}, width x{metrics['mouth_w_ratio']:.2f} of the base)")
 
     ok = not any(p["level"] == "error" for p in problems)
     return {"ok": ok, "problems": problems}

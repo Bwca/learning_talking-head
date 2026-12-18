@@ -172,6 +172,7 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     eye_open:   share of the eye region that is eye white or iris colour
     mouth_open: share of the mouth region that clearly isn't skin (opening, teeth, lips)
     teeth:      share of the mouth region that is bright, unsaturated (teeth)
+    mouth_w:    width of the mouth's line work, in eye-distance/115 units
     """
     a = np.asarray(im.convert("RGB"), dtype=np.float32)
     hsv = np.asarray(im.convert("HSV"), dtype=np.float32)
@@ -185,10 +186,13 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     ring = (ellipse_mask(im.size, [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~mouth
     skin = np.median(a[ring], axis=0)
     not_skin = np.abs(a - skin).max(axis=2) > 60
+    xs = np.nonzero(mouth & not_skin)[1]
+    width = float(np.percentile(xs, 97) - np.percentile(xs, 3)) / k if len(xs) >= 10 else 0.0
     return {
         "eye_open": round(float((eyes & (white | iris)).sum() / eyes.sum()), 3),
         "mouth_open": round(float((mouth & not_skin).sum() / mouth.sum()), 3),
         "teeth": round(float((mouth & (v > 225) & (s < 35)).sum() / mouth.sum()), 3),
+        "mouth_w": round(width, 1),
     }
 
 
@@ -263,6 +267,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         "mouth_open": f_var["mouth_open"],
         "mouth_open_base": f_base["mouth_open"],
         "teeth": f_var["teeth"],
+        "mouth_w_ratio": round(f_var["mouth_w"] / max(f_base["mouth_w"], 1.0), 2),
     }
     return Transplant(Image.fromarray(out.astype(np.uint8)), Image.fromarray(al.astype(np.uint8)), metrics)
 

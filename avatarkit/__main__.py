@@ -8,10 +8,11 @@
   assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT] [--force]
   skip CONFIG ROLE --reason TEXT        record that a role has no usable image (build ignores it)
   unassign CONFIG ROLE                  forget an assignment or a skip
-  build CONFIG                          write web/sprites/<name>/
+  build CONFIG [--out-root DIR]         write web/sprites/<name>/ (or DIR/<name>/)
   sheet CONFIG OUT.png                  contact sheet of all built roles
   thumbs CONFIG OUT.png FILE...         contact sheet of candidate images' faces
   mask CONFIG ROLE OUT.png              inpainting mask for a role's region
+  size CONFIG                           width and height of the base image
 
 CONFIG is an avatar.json file or the folder containing it.
 """
@@ -66,6 +67,7 @@ def cmd_status(a):
         "name": cfg.name,
         "base": cfg.base,
         "landmarks": cfg.to_json().get("landmarks"),
+        "style": cfg.style,
         "assigned": assigned,
         "skipped": skipped,
         "missing_required": [n for n, r in ROLES.items() if r.required and n not in done],
@@ -120,6 +122,12 @@ def cmd_thumbs(a):
     return pipeline.thumbs(AvatarConfig.load(a.config), a.files, Path(a.out))
 
 
+def cmd_size(a):
+    cfg = AvatarConfig.load(a.config)
+    w, h = Image.open(cfg.file(cfg.base)).size
+    return {"width": w, "height": h}
+
+
 def cmd_unassign(a):
     cfg = AvatarConfig.load(a.config)
     removed = cfg.roles.pop(a.role, None)
@@ -128,7 +136,8 @@ def cmd_unassign(a):
 
 
 def cmd_build(a):
-    return pipeline.build(AvatarConfig.load(a.config))
+    cfg = AvatarConfig.load(a.config)
+    return pipeline.build(cfg, Path(a.out_root)) if a.out_root else pipeline.build(cfg)
 
 
 def cmd_sheet(a):
@@ -177,9 +186,11 @@ def main(argv=None):
     p.add_argument("config"); p.add_argument("role")
 
     p = sub.add_parser("build"); p.set_defaults(fn=cmd_build); p.add_argument("config")
+    p.add_argument("--out-root", help="sprite sets folder (default web/sprites)")
     p = sub.add_parser("sheet"); p.set_defaults(fn=cmd_sheet); p.add_argument("config"); p.add_argument("out")
     p = sub.add_parser("thumbs"); p.set_defaults(fn=cmd_thumbs)
     p.add_argument("config"); p.add_argument("out"); p.add_argument("files", nargs="+")
+    p = sub.add_parser("size"); p.set_defaults(fn=cmd_size); p.add_argument("config")
     p = sub.add_parser("mask"); p.set_defaults(fn=cmd_mask)
     p.add_argument("config"); p.add_argument("role"); p.add_argument("out")
 

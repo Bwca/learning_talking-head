@@ -90,6 +90,8 @@ Other commands:
   lists it under `skipped` instead of `missing_*`, and `build` ignores it.
 - `unassign ROLE` forgets an assignment or a skip.
 - `assign ... --force` builds the role even if its check fails.
+- `size` prints the base image's width and height.
+- `build --out-root DIR` writes `DIR/<name>/` instead of `web/sprites/<name>/`.
 - `thumbs OUT.png FILE...` writes a contact sheet of candidate faces, as drawn, with
   their file names. It's handy for picking candidates by eye, and the agent shows it to
   vision models.
@@ -142,6 +144,10 @@ The **content** checks are colour heuristics, not image understanding:
 - `mouth_open`: the share of the mouth region that isn't skin (the base is about 0.07).
   Each mouth role has its own range in `MOUTH_OPEN`. For example, `mouth_D` must be at
   least 0.25, and `mouth_F` at most 0.28.
+- `mouth_w_ratio`: width of the mouth's line work relative to the base. With
+  `mouth_open` and `teeth`, it places a mouth near one of the typical shapes in
+  `MOUTH_SHAPES`. A candidate closer to another shape gets a `shape` warning, for
+  example a round "oh" offered as the half-open "eh". B and G count as one shape.
 - `teeth`: bright, unsaturated pixels in the mouth. `mouth_B` and `mouth_G` warn when
   there are none.
 
