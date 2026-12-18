@@ -1,0 +1,24 @@
+{
+  "name": "avatar-agent",
+  "version": "0.1.0",
+  "description": "Provider-agnostic agent that turns a folder of face images into a sprite avatar",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.js",
+  "bin": {
+    "avatar-agent": "bin/avatar-agent.js"
+  },
+  "scripts": {
+    "agent": "node bin/avatar-agent.js",
+    "test": "node --test",
+    "typecheck": "tsc",
+    "check": "tsc && node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}

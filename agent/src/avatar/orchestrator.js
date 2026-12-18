@@ -1,0 +1,194 @@
+// @ts-check
+/**
+ * The flow, in code: which roles to fill, in what order, how often to retry,
+ * when to build and review. The model only makes the judgement calls inside
+ * each step (which image, accept or skip, what looks broken), through tools.
+ *
+ *   status ──> for each missing role: role task (fresh agent, own budget, retried if unfinished)
+ *          ──> build ──> review task ──> redo flagged roles without the rejected image ──> rebuild
+ *
+ * Every decision is written to avatar.json by the tools, so an interrupted run
+ * loses nothing and a second run only does what's left.
+ */
+
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { createAgent } from "../factory.js";
+import { kit, ROOT } from "./avatarkit.js";
+import { REVIEW_SYSTEM, REVIEW_TASK, ROLE_SYSTEM, roleTask } from "./prompts.js";
+import { avatarPolicy } from "./rules-policy.js";
+import { reviewTools, roleTools } from "./tools.js";
+
+/**
+ * @typedef {import("./tools.js").RoleInfo} RoleInfo
+ * @typedef {import("./tools.js").Generator} Generator
+ * @typedef {{ type: string, role?: string, [key: string]: unknown }} AgentEvent
+ * @typedef {{ status: "accepted" | "skipped" | "unfinished", file?: string, reason?: string }} RoleOutcome
+ *
+ * @typedef {object} BuildOptions
+ * @property {string} config           avatar folder (or its avatar.json)
+ * @property {string} provider
+ * @property {string} [model]
+ * @property {Record<string, unknown>} [settings]  provider settings (baseURL, temperature, ...)
+ * @property {boolean} [vision]        send previews to the model (default: on for model providers)
+ * @property {string[]} [roles]        only these roles (default: every missing one)
+ * @property {boolean} [redo]          with roles: forget their current assignment first
+ * @property {boolean} [optional]      also fill missing optional roles (default true)
+ * @property {{ checks: number, generations: number }} [budget]  per role
+ * @property {number} [maxTurns]       per agent run (default: enough for the budget)
+ * @property {number} [attempts]       runs per role when the agent doesn't finish
+ * @property {boolean} [review]        review the built avatar (default true)
+ * @property {number} [reviewRounds]
+ * @property {boolean} [build]         build web/sprites/<name>/ (default true)
+ * @property {string} [spritesDir]     build into this folder instead of web/sprites
+ * @property {Generator} [generator]
+ * @property {(question: string) => Promise<string>} [askUser]
+ * @property {(event: AgentEvent) => void} [onEvent]
+ * @property {string} [logFile]        append every event as JSON lines
+ */
+
+/**
+ * @param {BuildOptions} options
+ */
+export async function buildAvatar(options) {
+  const {
+    provider,
+    model,
+    vision = !["rules", "mock"].includes(options.provider),
+    optional = true,
+    budget = { checks: 6, generations: 2 },
+    attempts = 2,
+    review = true,
+    reviewRounds = 1,
+    build = true,
+    generator,
+    askUser,
+  } = options;
+  // one check or generation per turn, plus listing, deciding and some slack
+  const maxTurns = options.maxTurns ?? Math.max(12, budget.checks + 2 * budget.generations + 6);
+  const config = resolve(options.config).replace(/\/avatar\.json$/, "");
+  const buildArgs = options.spritesDir ? ["--out-root", resolve(options.spritesDir)] : [];
+  const settings = { ...(provider === "rules" && { policy: avatarPolicy }), ...options.settings };
+
+  /** @param {AgentEvent} event */
+  const emit = (event) => {
+    options.onEvent?.(event);
+    if (options.logFile) {
+      mkdirSync(dirname(options.logFile), { recursive: true });
+      appendFileSync(options.logFile, JSON.stringify({ time: new Date().toISOString(), ...event }) + "\n");
+    }
+  };
+
+  let status = await kit(["status", config]);
+  if (!status.landmarks) {
+    throw new Error(`landmarks are not set for ${config}. Open http://localhost:8000/studio.html, or run: python -m avatarkit landmarks ...`);
+  }
+  const workDir = join(ROOT, ".cache", "avatars", status.name, "agent");
+  /** @type {Record<string, RoleInfo>} */
+  const catalogue = await kit(["roles"]);
+  /** @param {string} role @returns {RoleInfo} */
+  const info = (role) =>
+    catalogue[role] ?? {
+      region: role.startsWith("expr_") ? "expr" : role.split("_")[0],
+      prompt: role.startsWith("expr_") ? `a ${role.slice(5)} facial expression` : role.replace(/_/g, " "),
+      required: false,
+    };
+
+  /** @type {string[]} */
+  let plan;
+  if (options.roles?.length) {
+    plan = options.roles;
+    for (const role of plan) {
+      if (options.redo) await kit(["unassign", config, role]);
+      else if (status.assigned[role] || status.skipped?.[role]) emit({ type: "note", role, text: "already done; use --redo to redo it" });
+    }
+    if (!options.redo) plan = plan.filter((r) => !status.assigned[r] && !status.skipped?.[r]);
+  } else {
+    plan = [...status.missing_required, ...(optional ? status.missing_optional : [])];
+  }
+  emit({ type: "plan", roles: plan, provider, model: model ?? null });
+
+  /** @type {Record<string, RoleOutcome>} */
+  const outcomes = {};
+
+  /**
+   * One role, with retries when the agent runs out of turns without deciding.
+   * @param {string} role
+   * @param {{ file: string, reason: string }[]} rejected
+   * @returns {Promise<RoleOutcome>}
+   */
+  async function fillRole(role, rejected = []) {
+    const roleInfo = info(role);
+    let task = roleTask(role, roleInfo, { rejected, budget, canGenerate: !!generator });
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      emit({ type: "role_start", role, attempt });
+      const tools = roleTools({
+        config, workDir, role, info: roleInfo, style: status.style ?? "", budget, generator, askUser, vision,
+        exclude: rejected.map((r) => r.file),
+      });
+      const agent = createAgent(provider, { model, tools, system: ROLE_SYSTEM, maxTurns, vision, settings });
+      const res = await agent.run(task, {
+        onTurn: (turn) => turn.text.trim() && emit({ type: "say", role, text: turn.text.trim() }),
+        onToolCall: (call, result) =>
+          emit({ type: "tool", role, name: call.name, args: call.arguments, ok: !result.isError, content: result.content }),
+      });
+      const data = /** @type {{ decision?: string, file?: string, reason?: string } | undefined} */ (res.final?.data);
+      if (data?.decision === "accept") return { status: "accepted", file: data.file, reason: data.reason };
+      if (data?.decision === "skip") return { status: "skipped", reason: data.reason };
+      emit({ type: "role_unfinished", role, attempt, reason: res.reason, text: res.text });
+      task += "\nA previous attempt ended without a decision. Be decisive: check at most a few files, then accept or skip.";
+    }
+    return { status: "unfinished", reason: `no decision after ${attempts} attempt(s)` };
+  }
+
+  for (const role of plan) {
+    outcomes[role] = await fillRole(role);
+    emit({ type: "role_done", role, ...outcomes[role] });
+  }
+
+  /** @type {any} */
+  let built = null;
+  /** @type {Record<string, string>} */
+  let flaggedAll = {};
+  if (build) {
+    built = await kit(["build", config, ...buildArgs]);
+    emit({ type: "build", layers: built.layers, path: built.path });
+
+    for (let round = 1; review && round <= reviewRounds; round++) {
+      const roles = Object.keys((await kit(["status", config])).assigned);
+      if (!roles.length) break;
+      const { tools, flagged } = reviewTools({ config, workDir, roles, askUser, vision });
+      const agent = createAgent(provider, { model, tools, system: REVIEW_SYSTEM, maxTurns, vision, settings });
+      emit({ type: "review_start", round });
+      const res = await agent.run(REVIEW_TASK, {
+        onTurn: (turn) => turn.text.trim() && emit({ type: "say", role: "review", text: turn.text.trim() }),
+        onToolCall: (call, result) =>
+          emit({ type: "tool", role: "review", name: call.name, args: call.arguments, ok: !result.isError, content: result.content }),
+      });
+      emit({ type: "review_done", round, reason: res.reason, flagged: Object.fromEntries(flagged) });
+      if (!flagged.size) break;
+      flaggedAll = { ...flaggedAll, ...Object.fromEntries(flagged) };
+      const assigned = (await kit(["status", config])).assigned;
+      for (const [role, reason] of flagged) {
+        const file = assigned[role]?.file;
+        await kit(["unassign", config, role]);
+        outcomes[role] = await fillRole(role, file ? [{ file, reason }] : []);
+        emit({ type: "role_done", role, redo: true, ...outcomes[role] });
+      }
+      built = await kit(["build", config, ...buildArgs]);
+      emit({ type: "build", layers: built.layers, path: built.path });
+    }
+  }
+
+  status = await kit(["status", config]);
+  const summary = {
+    name: status.name,
+    outcomes,
+    flagged: flaggedAll,
+    layers: built?.layers ?? null,
+    missing_required: status.missing_required,
+    complete: status.missing_required.length === 0,
+  };
+  emit({ type: "done", ...summary });
+  return summary;
+}

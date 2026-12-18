@@ -92,6 +92,21 @@ are best left out.
 `placeholder` is a rough set cut from a two-panel reference image by
 `scripts/placeholder_from_panels.py`, just to exercise the pipeline.
 
+## The avatar agent
+
+`agent/` automates the image-picking work. For every role it finds candidate images,
+runs the checks, compares them, accepts one or skips the role, then builds and reviews
+the avatar. It retries whatever looks wrong. It's provider-agnostic: an offline rules
+provider (the default) or any local OpenAI-compatible server, such as Ollama with a FOSS
+vision model.
+
+```sh
+node agent/bin/avatar-agent.js elf                         # offline
+node agent/bin/avatar-agent.js elf --provider ollama       # with a local vision model
+```
+
+See [docs/agent.md](docs/agent.md).
+
 ## Components and licences (all FOSS)
 
 | Part | Licence |
@@ -101,4 +116,5 @@ are best left out.
 | onnx / onnxruntime | Apache-2.0 / MIT |
 | FastAPI / uvicorn | MIT / BSD-3 |
 | Pillow (sprite tooling) | MIT-CMU |
+| Node.js (avatar agent; no npm dependencies at runtime) | MIT |
 | Avatar art and code in this repo | yours |

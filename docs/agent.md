@@ -1,0 +1,266 @@
+# Avatar agent
+
+`agent/` is a provider-agnostic agent that turns a folder of face images into a sprite
+avatar. It does the back-and-forth a person would otherwise do with
+[`avatarkit`](avatar-pipeline.md):
+
+- for each role, find a candidate image and check it
+- compare the candidates, accept one or give up
+- build the avatar, look at the result, redo whatever looks wrong
+
+Every step goes through the same tools, whether the "model" is an offline rule set or a
+local vision LLM.
+
+```sh
+node agent/bin/avatar-agent.js elf                         # offline, no model needed
+node agent/bin/avatar-agent.js elf --provider ollama       # local vision model
+```
+
+Node 22+, no npm dependencies. It calls `python -m avatarkit` for all image work, so the
+project's `.venv` must exist (see the README).
+
+## What it does
+
+```
+status ─┬─> role task for each missing role ──> build ──> review ──> redo flagged roles ──> rebuild
+        │   (fresh agent, own budget,                     (agent looks    (without the rejected
+        │    retried if it doesn't decide)                 at the sheet)    image)
+        └─ landmarks missing? stop: set them in studio.html first
+```
+
+The **flow is code** (`src/avatar/orchestrator.js`). It decides:
+
+- which roles to fill: by default every missing required role, then the optional ones
+- the budgets, retries and order
+- when to build and review
+
+The **model makes the judgement calls**, through tools: which image to try, whether a
+result looks right, and whether to accept or give up. This split keeps small local
+models on track. Each role is a short, separate task with a few tools, not one long
+conversation.
+
+Each role task gets a fresh agent with these tools:
+
+| tool | what it does |
+|---|---|
+| `list_candidates` | images in the folder, most likely first (by file name), plus a contact sheet of their faces |
+| `check_candidate` | align, cut out, run the checks; returns PASSED/FAILED, problems, measurements and a preview (base, candidate, result) |
+| `generate_candidate` | only with `--gen-cmd`: redraw the role's region of the base with an image generator |
+| `ask_user` | only with `--ask`: ask you a question in the terminal |
+| `accept_candidate` | **final**: use a checked image that passed. Written to `avatar.json` with the reason. |
+| `skip_role` | **final**: nothing usable. Optional roles are recorded as skipped. Required ones stay missing, so the next run tries again. |
+
+The review task gets `view_sheet`, `flag_role` and `finish_review` (**final**). Flagged
+roles are unassigned and redone once, without the flagged image. The reviewer's reason
+is passed on to the redo.
+
+### Guard rails (in code, not left to the model)
+
+- **Budgets.** `--checks` (default 6) and `--generations` (default 2) per role. When one
+  runs out, the tool tells the model to decide.
+- **Only checked, passing images can be accepted.** `accept_candidate` refuses anything
+  else, and the model is told why.
+- **Terminal tools.** A role task ends only when the model calls `accept_candidate` or
+  `skip_role`. A text reply instead gets up to two reminders. If the turn limit runs
+  out, the role is retried once with a "be decisive" note (`attempts`), then reported
+  as unfinished.
+- **Tool errors are returned to the model**, never thrown, so it can correct itself:
+  a wrong file name, an over-budget call or bad JSON arguments.
+- **Persistent state.** Every decision is in `avatar.json`, so a second run only does
+  what's left. To redo a role, use `--roles mouth_C --redo`.
+
+### Output
+
+```
+[mouth_D] start
+[mouth_D] list_candidates({}) -> Candidates for mouth_D:
+[mouth_D] check_candidate({"file":"mouth_D.jpeg"}) -> mouth_D.jpeg for mouth_D: PASSED with no warnings
+[mouth_D] accept_candidate({"file":"mouth_D.jpeg","reason":"..."}) -> Accepted mouth_D.jpeg for mouth_D.
+...
+Built web/sprites/elf: 16 layers
+Review: nothing flagged
+Avatar is complete.
+```
+
+Every event is also written to `.cache/agent-logs/<time>.jsonl`. Previews the model saw
+are in `.cache/avatars/<name>/agent/`.
+
+## Providers
+
+The agent core is the same as in a plain tool-calling agent. An abstract `Agent`
+(`src/core/agent.js`) runs the loop. Each provider subclass implements three hooks that
+translate to and from its API:
+
+- `addUserMessage(text, images)`
+- `callModel()`
+- `addToolResults(results)`
+
+`src/factory.js` maps provider names to classes.
+
+| provider | what it is |
+|---|---|
+| `rules` (default) | An offline policy in code (`src/avatar/rules-policy.js`). No model, no network. |
+| `ollama` | Ollama's OpenAI-compatible API, by default at `http://localhost:11434/v1` (`OLLAMA_BASE_URL`). |
+| `openai-compatible` | Any chat-completions server: llama.cpp `llama-server`, vLLM, LocalAI, ... Needs `--base-url` (or `AGENT_BASE_URL`), plus `AGENT_API_KEY` if the server wants one. |
+| `mock` | A scripted replay, for tests. |
+
+### The rules provider
+
+The rules provider works through the same loop and tools, reading the structured check
+results instead of images:
+
+1. It checks likely candidates first and accepts the first one that passes with no
+   warnings.
+2. If every pass had warnings, it takes the one with the fewest warnings.
+3. For mouth and eye roles it also tries unnamed images. Their content can be measured
+   (how open the eyes are; how open and wide the mouth is, and whether teeth show).
+4. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
+   because rules can't tell a smile from a frown.
+
+On the elf images, the rules provider reproduces the hand-picked set. With all files
+renamed to `img00.jpeg` … `img17.jpeg`, it still fills all eight mouth and eye roles
+correctly, in about 40 s on CPU.
+
+### Vision models
+
+A vision model adds the judgement that measurements can't give:
+
+- matching expressions without name hints
+- noticing artefacts
+- reviewing the finished sheet
+
+Images are sent as data URLs. Images returned by tools go in a user message right after
+the tool results, because the chat-completions format has no images in tool messages.
+Only the newest two image messages are kept (`settings.keepImages`), since each image
+costs a lot of prompt time on CPU.
+
+FOSS vision models that work with this (check the licence of the exact model and size
+you download; it can differ between sizes of the same family):
+
+| model | licence | Ollama tag |
+|---|---|---|
+| Qwen2.5-VL 7B Instruct (default for `ollama`) | Apache-2.0 | `qwen2.5vl:7b` |
+| Qwen3-VL 8B Instruct | Apache-2.0 | `qwen3-vl:8b` |
+
+On a CPU-only machine, expect tens of seconds to minutes per turn with images. `rules`
+is the fast path; a vision model is worth it for expressions and the final review.
+
+Small models sometimes write a tool call as JSON text instead of using the tool API. The
+provider recognises `{"name": ..., "arguments": ...}` replies and treats them as calls.
+Invalid argument JSON becomes `{}`, which produces a readable tool error.
+
+Text-only models work with `--no-vision`. They then judge only from the check text and
+measurements, much like the rules provider.
+
+## Generating missing images
+
+With `--gen-cmd`, a role with no usable image can get new candidates from any inpainting
+tool. The agent writes a mask of the role's region and runs your command. The
+placeholders are:
+
+| placeholder | value |
+|---|---|
+| `{base}` | the base image |
+| `{mask}` | white where the role's region should be redrawn |
+| `{prompt}` | the avatar's `style` plus the model's description of the region |
+| `{out}` | the PNG to write, in the avatar folder (`gen_<role>_....png`) |
+| `{seed}`, `{width}`, `{height}`, `{role}` | the obvious |
+
+The command runs **without a shell**, so nothing in a prompt can run commands. Quote
+arguments in the template as you would in a shell. Inpainting keeps hair, clothes and
+framing identical to the base, so generated candidates align much better than
+separately generated images.
+
+Example with [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)
+(MIT) and FLUX.1-schnell (Apache-2.0), with its VAE (`ae.safetensors`, from the
+schnell repository), CLIP-L (MIT) and T5-XXL (Apache-2.0) text encoders. This is a
+sketch, not yet tested on this machine; the binary name and flags depend on your
+stable-diffusion.cpp version:
+
+```sh
+node agent/bin/avatar-agent.js elf --roles mouth_E --redo --generations 3 \
+  --gen-cmd 'sd --diffusion-model models/flux1-schnell-q4_0.gguf --vae models/ae.safetensors
+             --clip_l models/clip_l.safetensors --t5xxl models/t5xxl_fp16.safetensors
+             --cfg-scale 1.0 --sampling-method euler --steps 4
+             -i {base} --mask {mask} -p "{prompt}" -o {out} -s {seed} -W {width} -H {height}'
+```
+
+Generated files are checked like any other candidate before they can be accepted.
+
+## Command line
+
+```
+node agent/bin/avatar-agent.js FOLDER [options]
+
+  --provider NAME     rules | ollama | openai-compatible (default rules)
+  --model NAME        model for the provider
+  --base-url URL      server URL
+  --no-vision         don't send images
+  --roles A,B         only these roles (default: every missing role)
+  --redo              with --roles: redo them even if already assigned
+  --required-only     skip missing optional roles
+  --checks N          check budget per role (default 6)
+  --generations N     generation budget per role (default 2; needs --gen-cmd)
+  --gen-cmd CMD       generator command template
+  --no-review         skip the final review
+  --no-build          only fill roles
+  --sprites-dir DIR   build into DIR/<name>/ instead of web/sprites/
+  --max-turns N       per agent run (default: budget + 6, at least 12)
+  --temperature T
+  --ask               let the agent ask you questions
+  --quiet / --json    less output / summary as JSON
+```
+
+Typical sessions:
+
+```sh
+# a new character
+.venv/bin/python -m avatarkit init mychar --name mychar --base neutral.png
+# open http://localhost:8000/studio.html and click the eyes and mouth
+node agent/bin/avatar-agent.js mychar
+
+# the mouth looks off: redo it with a vision model, allowing more checks
+node agent/bin/avatar-agent.js mychar --roles mouth_C --redo --provider ollama --checks 10
+```
+
+## Code layout
+
+```
+agent/
+  bin/avatar-agent.js          command line
+  src/core/                    Agent loop, types (images, terminal tools), image reading
+  src/providers/               rules, mock, openai-compatible (+ ollama preset)
+  src/factory.js               provider name -> Agent
+  src/avatar/
+    avatarkit.js               runs python -m avatarkit, parses its JSON
+    tools.js                   role and review tools, budgets
+    hints.js                   file-name hints
+    rules-policy.js            the offline policy
+    prompts.js                 system prompts and task texts
+    generators.js              --gen-cmd
+    orchestrator.js            the flow
+  test/                        node --test
+```
+
+**Adding a provider.** Write an `Agent` subclass in `src/providers/` that implements
+the three hooks, and register it in `src/factory.js`. Nothing else changes.
+
+**Adding a tool.** Add an object with `name`, `description`, `parameters` (JSON Schema)
+and `run` to `src/avatar/tools.js`. `run` returns text, or `{text, images, data}`. Set
+`terminal: true` if a successful call should end the task.
+
+## Tests
+
+```sh
+cd agent && node --test
+```
+
+The tests cover:
+
+- the loop: terminal tools, reminders, tool errors, budgets
+- the OpenAI-compatible wire format, including images, against a fake local server
+- the rules policy
+- an end-to-end run on a copy of the elf images. It is skipped when those or `.venv`
+  are missing.
+
+`npm run typecheck` needs `npm install` first, for `typescript` and `@types/node`.

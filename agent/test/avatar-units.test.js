@@ -1,0 +1,75 @@
+// @ts-check
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { hintScore } from "../src/avatar/hints.js";
+import { splitWords } from "../src/avatar/generators.js";
+import { avatarPolicy } from "../src/avatar/rules-policy.js";
+
+test("file names hint at roles", () => {
+  assert.equal(hintScore("mouth_D", "mouth_D.jpeg"), 3);
+  assert.equal(hintScore("eyes_closed", "eyes closed.png"), 3);
+  assert.equal(hintScore("expr_smile", "grin.webp"), 1);
+  assert.equal(hintScore("expr_scared", "Scared-2.png"), 1);
+  assert.equal(hintScore("mouth_D", "mouth_B.jpeg"), 0);
+  assert.equal(hintScore("eyes_closed", "neutral.jpeg"), 0);
+});
+
+test("generator templates split like a shell, without running one", () => {
+  assert.deepEqual(splitWords(`sd -p "{prompt}" --x 'a b' ""`), ["sd", "-p", "{prompt}", "--x", "a b", ""]);
+  assert.throws(() => splitWords(`sd "oops`), /unbalanced/);
+});
+
+// --- rules policy, fed with fake tool results -------------------------------
+
+const roleTools = new Map(["list_candidates", "check_candidate", "accept_candidate", "skip_role"].map((n) => [n, /** @type {any} */ ({})]));
+
+/** @param {string} role @param {{file: string, hint: number, assigned_to?: string}[]} candidates @param {any[]} checks @param {any[]} extra */
+function history(role, candidates, checks = [], extra = []) {
+  const results = [
+    { name: "list_candidates", isError: false, content: "", data: { role, required: true, prompt: "p", candidates } },
+    ...checks.map((c) => ({ name: "check_candidate", isError: false, content: "", data: c })),
+    ...extra,
+  ];
+  return /** @type {any} */ ([{ role: "user", text: "task" }, ...results.map((r) => ({ role: "tool", results: [r] }))]);
+}
+const check = (/** @type {string} */ file, ok = true, warns = 0, align = 500) => ({
+  file, ok, metrics: { align_error: align },
+  problems: [...Array(warns)].map(() => ({ level: "warn", code: "tone", message: "" })).concat(ok ? [] : [{ level: "error", code: "leak", message: "" }]),
+});
+const decide = (/** @type {any} */ messages, tools = roleTools) => avatarPolicy({ messages, tools })?.calls?.[0];
+
+test("rules: list first, then check likely candidates first", () => {
+  assert.equal(decide([{ role: "user", text: "t" }])?.name, "list_candidates");
+  const c = [{ file: "b.png", hint: 3 }, { file: "a.png", hint: 0 }];
+  assert.deepEqual(decide(history("mouth_D", c)), { name: "check_candidate", arguments: { file: "b.png" } });
+});
+
+test("rules: accept a clean pass at once", () => {
+  const c = [{ file: "b.png", hint: 3 }, { file: "a.png", hint: 0 }];
+  assert.deepEqual(decide(history("mouth_D", c, [check("b.png")]))?.arguments.file, "b.png");
+});
+
+test("rules: with only warned passes, keep checking, then take the best", () => {
+  const c = [{ file: "a.png", hint: 1 }, { file: "b.png", hint: 1 }, { file: "c.png", hint: 1 }];
+  assert.equal(decide(history("mouth_D", c, [check("a.png", true, 2)]))?.arguments.file, "b.png");
+  const all = [check("a.png", true, 2), check("b.png", true, 1, 900), check("c.png", false)];
+  assert.deepEqual(decide(history("mouth_D", c, all)), { name: "accept_candidate", arguments: { file: "b.png", reason: "best of 3 checked; warnings: tone" } });
+});
+
+test("rules: unnamed images are checked for mouths but not for expressions", () => {
+  const c = [{ file: "img1.png", hint: 0 }, { file: "img2.png", hint: 0, assigned_to: "mouth_C" }];
+  assert.equal(decide(history("mouth_E", c))?.arguments.file, "img1.png");
+  assert.equal(decide(history("expr_smile", c))?.name, "skip_role");
+});
+
+test("rules: generate when nothing passed and a generator exists; stop at the budget", () => {
+  const tools = new Map([...roleTools, ["generate_candidate", /** @type {any} */ ({})]]);
+  const c = [{ file: "a.png", hint: 1 }];
+  assert.equal(decide(history("mouth_D", c, [check("a.png", false)]), tools)?.name, "generate_candidate");
+  const gen = { name: "generate_candidate", isError: false, content: "", data: { generated: "gen1.png" } };
+  assert.deepEqual(decide(history("mouth_D", c, [check("a.png", false)], [gen]), tools)?.arguments, { file: "gen1.png" });
+  const out = { name: "check_candidate", isError: true, content: "Error: check budget used up (1)." };
+  const d = decide(history("mouth_D", c, [check("a.png", false)], [out]), tools);
+  assert.equal(d?.name, "skip_role");
+  assert.match(String(d?.arguments.reason), /a\.png \(leak\)/);
+});

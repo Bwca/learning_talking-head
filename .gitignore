@@ -4,3 +4,4 @@ __pycache__/
 voices/
 tools/
 .cache/
+node_modules/
