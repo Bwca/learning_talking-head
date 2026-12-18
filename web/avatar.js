@@ -230,11 +230,23 @@ export class Avatar {
       e.g.querySelector('.eye-white').setAttribute('d', outline);
 
       // thick upper lash line with a small flick at the outer corner
-      const flick = `${ox + outer * 5} ${oy - 3}`;
-      const upper = outer < 0
+      const flick = `${ox + outer * 2} ${oy}`;
+      const upper = (outer < 0
         ? `M${flick} L${lx} ${ly} Q${cx} ${f(cTop)} ${rx + 1} ${ry + 1}`
-        : `M${lx - 1} ${ly + 1} Q${cx} ${f(cTop)} ${rx} ${ry} L${flick}`;
+        : `M${lx - 1} ${ly + 1} Q${cx} ${f(cTop)} ${rx} ${ry} L${flick}`);
+      // solid lash wing at the outer corner, anchored on the lid curve
+      const wing = (() => {
+          const P = (u) => {
+            const t = outer < 0 ? u : 1 - u;
+            return [(1 - t) ** 2 * lx + 2 * t * (1 - t) * cx + t * t * rx,
+                    (1 - t) ** 2 * ly + 2 * t * (1 - t) * cTop + t * t * ry];
+          };
+          const [x0, y0] = P(0.02), [x1, y1] = P(0.3);
+          const tx = x0 + outer * 8, ty = y0 - 6 * open - 3;
+          return ` M${f(x0)} ${f(y0)} L${f(tx)} ${f(ty)} Q${f((tx + x1) / 2)} ${f(Math.min(ty, y1) - 2)} ${f(x1)} ${f(y1)} Z`;
+        })();
       e.g.querySelector('.lid').setAttribute('d', upper);
+      e.g.querySelector('.lash-wing').setAttribute('d', wing);
       e.g.querySelector('.lid-shadow').setAttribute('d', `M${lx} ${ly + 3} Q${cx} ${f(cTop + 4)} ${rx} ${ry + 3}`);
 
       // short lower lash along the outer part of the bottom curve
