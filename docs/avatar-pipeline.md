@@ -48,6 +48,7 @@ and `exprm_<name>` (its mouth, shown only while silent).
   "landmarks": {"eye_left": [320, 272], "eye_right": [435, 275], "mouth": [377, 360]},
   "crop": [120, 0, 648, 490],
   "style": "anime elf, platinum hair, ...",
+  "persona": {"name": "Sylwen", "lines": ["Well met, traveller. ...", "..."]},
   "roles": {
     "mouth_B": {"file": "mouth_B.jpeg"},
     "mouth_G": {"file": "mouth_G.jpeg", "nudge": [0, 1], "note": "..."},
@@ -59,6 +60,11 @@ and `exprm_<name>` (its mouth, shown only while silent).
 - `crop`: the part of the image the browser shows, as `x0,y0,x1,y1`.
 - `nudge`: a manual shift in pixels, applied after alignment.
 - `force`: build the role even though its check fails.
+- `persona` (optional): a name and the lines the web page offers as buttons for this
+  avatar. `build` copies it into `manifest.json`. Avatars without one, and the vector
+  face, get the job interviewer. The page picks an expression from keywords in the text
+  ("thank you" smiles, "sadly" looks sad, "Oh!" looks surprised, "How dare" looks angry),
+  so give each expression the avatar has a line that uses it.
 
 ## Workflow
 
@@ -107,7 +113,13 @@ redraw the region with an image generator than generate whole new images.
    differ. A sub-pixel search refines the result.
 2. **Transplant.** Cut the role's region (ellipses around the landmarks) out of the aligned
    image. Only pixels that really changed are kept, then the mask is median-filtered,
-   grown and feathered. This avoids grey halos.
+   grown and feathered. This avoids grey halos. Mouth regions get two more rules:
+   - The lips and the shadow under the lower lip are always replaced in full. Blending
+     them by "how much changed" left the base's lip shadow half visible under an open
+     mouth, like a second shadow.
+   - Nothing above a line just under the nostrils is taken. The grown edge of the mask
+     used to reach the nose, and a variant's slightly shifted nostrils showed as a
+     second pair while that mouth was on screen.
 3. **Match colours.** Shift the patch's colours towards the skin colour of a ring around
    the region on the base.
 4. **Centre mouths.** Shift the mouth horizontally so the centre of its line work sits on

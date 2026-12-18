@@ -49,6 +49,18 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
     w, h = w * eye, h * eye
     im = base.copy()
     d = ImageDraw.Draw(im)
+    # Paint out the closed lips and the shadow under them first, with the skin
+    # colour around them; otherwise the model keeps the old shadow and draws the
+    # new lower lip on top of it (it then shows as a second shadow).
+    k = eye / 115
+    zone = (mx - 27 * k, my - 8 * k, mx + 27 * k, my + 28 * k)
+    ring = Image.new("L", base.size, 0)
+    ImageDraw.Draw(ring).ellipse((zone[0] - 8 * k, zone[1] - 6 * k, zone[2] + 8 * k, zone[3] + 6 * k), fill=255)
+    ImageDraw.Draw(ring).ellipse(zone, fill=0)
+    skin = tuple(int(v) for v in ImageStat.Stat(base, ring).median)
+    patch = Image.new("L", base.size, 0)
+    ImageDraw.Draw(patch).ellipse(zone, fill=255)
+    im.paste(Image.new("RGB", base.size, skin), (0, 0), patch.filter(ImageFilter.GaussianBlur(3 * k)))
     top = my - h * 0.35          # the opening grows mostly downwards from the lip line
     box = (mx - w / 2, top, mx + w / 2, top + h)
     d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=max(1, round(eye / 60)))

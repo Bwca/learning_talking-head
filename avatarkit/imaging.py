@@ -205,6 +205,28 @@ class Transplant:
     metrics: dict
 
 
+def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """Two fixes for mouth layers, on top of the 'what changed' mask `m`.
+
+    Solid core: the lips and the shadow under the lower lip are replaced outright.
+    Blending them by how much changed left the base's lip shadow half visible
+    under an open mouth (a second shadow, or one overlapping the lower lip).
+
+    Nose guard: nothing above a line just under the nostrils (26 k above the
+    mouth on the elf) comes from the variant. The dilated, feathered edge of `m`
+    used to reach the nose, and a variant's slightly shifted nostrils showed
+    as a second pair whenever that mouth was on screen.
+    """
+    k = geo.k
+    mx, my = geo.lm.mouth
+    h, w = m.shape
+    core = feather(ellipse_mask((w, h), [(mx, my + 8 * k, 27 * k, 20 * k)]), 2.5 * k)
+    m = np.maximum(m, core)
+    yy = np.arange(h, dtype=np.float32)[:, None]
+    guard = np.clip((yy - (my - 20 * k)) / (4 * k), 0.0, 1.0)
+    return m * guard
+
+
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
                feather_r: float = 5.0) -> Transplant:
@@ -241,7 +263,10 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     changed_im = Image.fromarray(((diff > 28) * 255).astype(np.uint8))
     changed_im = changed_im.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(int(9 * k) | 1))
     changed = np.asarray(changed_im, dtype=np.float32) / 255.0
-    m = feather(region_m * changed, feather_r * k)[..., None]
+    m = feather(region_m * changed, feather_r * k)
+    if region == "mouth":
+        m = mouth_layer_mask(m, geo)
+    m = m[..., None]
     out = base_np * (1 - m) + al * m
 
     # leak: changes inside the face box but outside every role region (for inpainted

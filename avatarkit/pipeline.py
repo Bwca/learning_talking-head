@@ -19,7 +19,7 @@ from .roles import role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 3  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 4  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
