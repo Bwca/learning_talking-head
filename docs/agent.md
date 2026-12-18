@@ -295,6 +295,12 @@ sad left), the agent (`rules` provider, `--generations 2`) generated, checked an
 accepted all six mouth shapes on the first try, each with no warnings. It took
 33 minutes and the result was a complete avatar.
 
+Checking each sound by eye (the page's mouth test) caught one wrong shape. The sketch
+for `mouth_G` (f, v) was the same as `mouth_B`'s, so FLUX drew a grin. It now sketches
+only the upper teeth, resting on a lower lip pushed up over them. avatarkit's shape
+check, calibrated on the hand-made elf's wider G, calls the result "more like C" (a
+warning only).
+
 Used memory rises by about 4.5 GB while generating. The weights are memory-mapped, so
 they sit in the page cache.
 

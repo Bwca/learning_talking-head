@@ -36,13 +36,13 @@
       "file": "gen_mouth_F_mxtcfo7h_1.png",
       "note": "agent: passed every check with no warnings"
     },
-    "mouth_G": {
-      "file": "gen_mouth_G_mxtcndtn_1.png",
-      "note": "agent: passed every check with no warnings"
-    },
     "mouth_B": {
       "file": "gen_mouth_B_mxtcv9eq_1.png",
       "note": "agent: passed every check with no warnings"
+    },
+    "mouth_G": {
+      "file": "gen_mouth_G_mxtml2fv_1.png",
+      "note": "agent: best of 2 checked; warnings: shape"
     }
   }
 }

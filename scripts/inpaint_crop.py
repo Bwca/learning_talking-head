@@ -35,7 +35,7 @@ SKETCHES = {
     "mouth_D": (0.31, 0.30, None),
     "mouth_E": (0.26, 0.19, None),
     "mouth_F": (0.16, 0.12, None),
-    "mouth_G": (0.40, 0.08, "teeth"),
+    "mouth_G": (0.36, 0.08, "upper"),
 }
 INSIDE, LINE, TEETH, LIP = (92, 38, 44), (70, 34, 38), (244, 238, 232), (226, 150, 140)
 
@@ -64,6 +64,11 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
     top = my - h * 0.35          # the opening grows mostly downwards from the lip line
     box = (mx - w / 2, top, mx + w / 2, top + h)
     line = max(1, round(eye / 60))
+    if teeth == "upper":         # f/v: upper teeth resting on the lower lip, which is
+        # pushed up over where the lower teeth would be; no dark opening
+        d.chord((box[0], top - h * 0.6, box[2], top + h * 1.6), 180, 360, fill=TEETH, outline=LINE, width=line)
+        d.ellipse((box[0] + w * 0.06, top + h * 0.45, box[2] - w * 0.06, top + h * 1.5), fill=LIP)
+        return im.filter(ImageFilter.GaussianBlur(0.8))
     if teeth:                    # lips around the teeth, or the model draws a bare grimace
         d.ellipse((box[0] + w * 0.1, box[1] - h * 0.15, box[2] - w * 0.1, box[3] + h * 0.5), fill=LIP)
     d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=line)
