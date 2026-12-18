@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { hintScore } from "../src/avatar/hints.js";
 import { splitWords } from "../src/avatar/generators.js";
 import { avatarPolicy } from "../src/avatar/rules-policy.js";
-import { resolveFile } from "../src/avatar/tools.js";
+import { imagePrompt, resolveFile } from "../src/avatar/tools.js";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,4 +86,11 @@ test("resolveFile forgives spaces, underscores and case, and suggests close name
   assert.equal(resolveFile(dir, "Mouth-d.JPEG"), "mouth_D.jpeg");
   assert.throws(() => resolveFile(dir, "mouth_X.jpeg"), /Closest: "mouth_[BD].jpeg"/);
   assert.throws(() => resolveFile(dir, "notes.txt"), /no image called/);
+});
+
+test("imagePrompt removes sounds and quoted words that image models would draw as text", () => {
+  assert.equal(imagePrompt("rounded mouth, medium open, as when saying 'oh'"), "rounded mouth, medium open");
+  assert.equal(imagePrompt("upper teeth resting on the lower lip, as when saying 'f' or 'v'"), "upper teeth resting on the lower lip");
+  assert.equal(imagePrompt('small round mouth "O" shape, no teeth'), "small round mouth shape, no teeth");
+  assert.equal(imagePrompt("eyes fully closed, relaxed"), "eyes fully closed, relaxed");
 });

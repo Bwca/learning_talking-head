@@ -198,7 +198,7 @@ export function roleTools(ctx) {
       name: "generate_candidate",
       description:
         `Generate a new image for this role with ${gen.name}: the base image with only the ${ctx.info.region} region redrawn. ` +
-        `Describe what that region should show. Budget: ${ctx.budget.generations} generations. Check the result before accepting it.`,
+        `Describe how that region should look (shape, size, what shows), not the sound: quoted words get drawn as text. Budget: ${ctx.budget.generations} generations. Check the result before accepting it.`,
       parameters: {
         type: "object",
         properties: { prompt: { type: "string", description: `what the ${ctx.info.region} should look like` } },
@@ -208,7 +208,7 @@ export function roleTools(ctx) {
       async run({ prompt }) {
         if (generations >= ctx.budget.generations) throw new Error(`generation budget used up (${ctx.budget.generations}).`);
         generations++;
-        const full = [ctx.style, String(prompt || ctx.info.prompt)].filter(Boolean).join(", ");
+        const full = [ctx.style, imagePrompt(String(prompt || ctx.info.prompt))].filter(Boolean).join(", ");
         const file = await gen.generate({ role: ctx.role, region: ctx.info.region, prompt: full, config: ctx.config, outDir: ctx.config, index: generations });
         return { text: `Generated ${file}. Check it with check_candidate.`, data: { generated: file } };
       },
@@ -216,6 +216,22 @@ export function roleTools(ctx) {
   }
   if (ctx.askUser) tools.push(askUserTool(ctx.askUser));
   return tools;
+}
+
+/**
+ * Make a description safe for an image model. Role descriptions name sounds
+ * ("as when saying 'oh'"), and image models such as FLUX draw quoted words as
+ * text inside the picture; so drop "as when saying ..." clauses and quoted words.
+ * @param {string} text
+ */
+export function imagePrompt(text) {
+  return text
+    .replace(/,?\s*as (?:when|if) (?:saying|pronouncing)[^,;.]*/gi, "")
+    .replace(/(["'‘’“”])[^"'‘’“”]{0,30}\1/g, "")
+    .replace(/\s+([,.;])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(/[,;\s]+$/, "")
+    .trim();
 }
 
 /**

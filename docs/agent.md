@@ -219,19 +219,67 @@ arguments in the template as you would in a shell. Inpainting keeps hair, clothe
 framing identical to the base, so generated candidates align much better than
 separately generated images.
 
-Example with [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)
-(MIT) and FLUX.1-schnell (Apache-2.0), with its VAE (`ae.safetensors`, from the
-schnell repository), CLIP-L (MIT) and T5-XXL (Apache-2.0) text encoders. This is a
-sketch, not yet tested on this machine; the binary name and flags depend on your
-stable-diffusion.cpp version:
+The role descriptions name sounds ("as when saying 'oh'"). Image models draw quoted
+words as text in the picture: the first test produced a mouth with "oh." written in
+it. So `generate_candidate` drops "as when saying ..." clauses and quoted words before
+building `{prompt}` (`imagePrompt` in `src/avatar/tools.js`).
+
+### Tested setup: stable-diffusion.cpp + FLUX.1-schnell
+
+Everything here is FOSS:
+
+- [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT), built
+  from source; the binary is `sd-cli`.
+- FLUX.1-schnell (Apache-2.0), 10.4 GB in total. Compare each file's sha256 with its
+  Hugging Face page.
+
+| file | from | size |
+|---|---|---|
+| `flux1-schnell-q4_0.gguf` | `leejet/FLUX.1-schnell-gguf` | 6.9 GB |
+| `t5-v1_1-xxl-encoder-Q4_K_M.gguf` | `city96/t5-v1_1-xxl-encoder-gguf` | 2.9 GB |
+| `clip_l.safetensors` | `comfyanonymous/flux_text_encoders` | 0.25 GB |
+| `ae.safetensors` | `Comfy-Org/Lumina_Image_2.0_Repackaged` (`split_files/vae/`)\* | 0.34 GB |
+
+\* This copy is byte-identical (same sha256) to the one in `black-forest-labs/FLUX.1-schnell`,
+which needs a Hugging Face login.
 
 ```sh
-node agent/bin/avatar-agent.js elf --roles mouth_E --redo --generations 3 \
-  --gen-cmd 'sd --diffusion-model models/flux1-schnell-q4_0.gguf --vae models/ae.safetensors
-             --clip_l models/clip_l.safetensors --t5xxl models/t5xxl_fp16.safetensors
-             --cfg-scale 1.0 --sampling-method euler --steps 4
-             -i {base} --mask {mask} -p "{prompt}" -o {out} -s {seed} -W {width} -H {height}'
+git clone --depth 1 --recursive https://github.com/leejet/stable-diffusion.cpp ~/tools/stable-diffusion.cpp
+cd ~/tools/stable-diffusion.cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target sd-cli -j6     # not with a model server running: RAM
+# put the four files in ~/models/flux1-schnell/
 ```
+
+`scripts/inpaint_crop.py` wraps `sd-cli` for the agent. Inpainting the whole 768×768
+image took 20 minutes and gave a smudge, because the mouth is a tiny part of the
+picture. The wrapper instead:
+
+1. crops a square around the mask and scales it to 512×512
+2. inpaints that
+3. shifts its colour to match the base in a ring around the mask (the model drifts,
+   which shows as a pale square)
+4. pastes it back through a feathered mask
+
+The memory cap (`systemd-run ... MemoryMax`) makes a runaway run get killed instead of
+freezing the machine.
+
+```sh
+node agent/bin/avatar-agent.js elf --roles mouth_E --redo --generations 2 \
+  --gen-cmd "systemd-run --user --scope -q -p MemoryMax=14G -p MemorySwapMax=0
+             $PWD/.venv/bin/python $PWD/scripts/inpaint_crop.py --base {base} --mask {mask}
+             --out {out} --prompt {prompt} --seed {seed} --pad 2.2 --strength 0.7"
+```
+
+What to expect on the development VM (8 cores, CPU only):
+
+- **Time:** about 8.5 minutes per image. Used memory rose by about 4.5 GB; the weights are
+  memory-mapped, so they sit in the page cache.
+- **Quality:** usable as a last resort, not a replacement for a proper set of images.
+  FLUX-schnell is not an inpainting model and leans towards glossy, realistic lips. At
+  strength 1.0 it drew a correct but far too big open mouth. At 0.8 it drew pouty,
+  glossy lips that passed every measurement check but don't match the art style.
+- **Judgement:** the measurement checks catch wrong shapes, but style needs eyes. Use a
+  vision model with generation, or look at the preview before accepting.
 
 Generated files are checked like any other candidate before they can be accepted.
 
