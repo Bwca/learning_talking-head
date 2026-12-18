@@ -10,6 +10,9 @@ Input directory (all images same size and framing; only the named part differs):
     eyes_half.png   eyes half closed                             (optional)
     eyes_closed.png eyes closed                                  (optional)
     brows_up.png    eyebrows raised                              (optional)
+    mouth_E/G.png   "oh" / "f,v" mouths                          (optional)
+    expr_<n>.png    expression, upper face (brows + eyes)        (optional)
+    exprm_<n>.png   that expression's mouth                      (optional)
 Any of .png/.jpg/.jpeg/.webp works.
 
 Each variant is diffed against the base; the changed region becomes a feathered
@@ -29,7 +32,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-LAYERS = ["mouth_B", "mouth_C", "mouth_D", "mouth_F", "eyes_half", "eyes_closed", "brows_up"]
+PREFIXES = ("mouth", "eyes", "brows", "expr", "exprm")  # layer files: <prefix>_<anything>
 EXTS = [".png", ".webp", ".jpg", ".jpeg"]
 
 
@@ -82,10 +85,10 @@ def main() -> None:
     base.save(out / "base.png", optimize=True)
     manifest = {"name": args.name, "width": base.width, "height": base.height, "base": "base.png", "layers": {}}
 
-    for stem in LAYERS:
+    stems = sorted({p.stem for p in args.input_dir.iterdir()
+                    if p.suffix.lower() in EXTS and p.stem.split("_", 1)[0] in PREFIXES and "_" in p.stem})
+    for stem in stems:
         p = find(args.input_dir, stem)
-        if not p:
-            continue
         var = load(p, args.crop, args.scale)
         if var.size != base.size:
             raise SystemExit(f"{p.name} is {var.size}, base is {base.size}")

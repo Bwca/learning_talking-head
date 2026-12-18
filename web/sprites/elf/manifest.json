@@ -1,0 +1,120 @@
+{
+  "name": "elf",
+  "width": 528,
+  "height": 490,
+  "base": "base.png",
+  "layers": {
+    "expr_angry": {
+      "file": "expr_angry.png",
+      "x": 148,
+      "y": 206,
+      "w": 223,
+      "h": 104
+    },
+    "expr_sad": {
+      "file": "expr_sad.png",
+      "x": 149,
+      "y": 210,
+      "w": 224,
+      "h": 100
+    },
+    "expr_smile": {
+      "file": "expr_smile.png",
+      "x": 149,
+      "y": 208,
+      "w": 220,
+      "h": 102
+    },
+    "expr_surprised": {
+      "file": "expr_surprised.png",
+      "x": 149,
+      "y": 210,
+      "w": 222,
+      "h": 101
+    },
+    "exprm_angry": {
+      "file": "exprm_angry.png",
+      "x": 244,
+      "y": 325,
+      "w": 47,
+      "h": 61
+    },
+    "exprm_sad": {
+      "file": "exprm_sad.png",
+      "x": 232,
+      "y": 349,
+      "w": 63,
+      "h": 59
+    },
+    "exprm_smile": {
+      "file": "exprm_smile.png",
+      "x": 214,
+      "y": 337,
+      "w": 91,
+      "h": 69
+    },
+    "exprm_surprised": {
+      "file": "exprm_surprised.png",
+      "x": 232,
+      "y": 339,
+      "w": 55,
+      "h": 70
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.png",
+      "x": 149,
+      "y": 228,
+      "w": 222,
+      "h": 82
+    },
+    "eyes_half": {
+      "file": "eyes_half.png",
+      "x": 150,
+      "y": 230,
+      "w": 219,
+      "h": 80
+    },
+    "mouth_B": {
+      "file": "mouth_B.png",
+      "x": 228,
+      "y": 343,
+      "w": 63,
+      "h": 45
+    },
+    "mouth_C": {
+      "file": "mouth_C.png",
+      "x": 233,
+      "y": 344,
+      "w": 60,
+      "h": 64
+    },
+    "mouth_D": {
+      "file": "mouth_D.png",
+      "x": 214,
+      "y": 338,
+      "w": 81,
+      "h": 74
+    },
+    "mouth_E": {
+      "file": "mouth_E.png",
+      "x": 231,
+      "y": 338,
+      "w": 56,
+      "h": 57
+    },
+    "mouth_F": {
+      "file": "mouth_F.png",
+      "x": 236,
+      "y": 347,
+      "w": 53,
+      "h": 59
+    },
+    "mouth_G": {
+      "file": "mouth_G.png",
+      "x": 228,
+      "y": 346,
+      "w": 64,
+      "h": 44
+    }
+  }
+}

@@ -51,7 +51,10 @@ async function speak() {
     const data = await res.json();
     $('status').textContent = `Speaking (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
     $('speak').disabled = false;
+    const auto = $('expr-select').value === 'auto';
+    if (auto) avatar.expression = guessExpression(text);
     await avatar.speak(b64ToBytes(data.audio), data.cues);
+    if (auto) setTimeout(() => { if ($('expr-select').value === 'auto') avatar.expression = null; }, 1200);
     $('status').textContent = 'Ready.';
   } catch (err) {
     $('status').textContent = `Error: ${err.message}`;
@@ -60,6 +63,34 @@ async function speak() {
 }
 
 $('speak').onclick = speak;
+
+// ---- expressions (sprite sets only) ----
+// Until an LLM picks expressions, "auto" guesses one from keywords in the text.
+const EXPR_RULES = [
+  ['smile', /\b(thanks?|thank you|brilliant|great|glad|welcome|wonderful|nice|excellent|pleasure|congrat\w*)\b/i],
+  ['sad', /\b(sorry|unfortunately|regret|sadly)\b/i],
+  ['surprised', /\b(wow|really\?|oh!|impressive)\b/i],
+];
+function guessExpression(text) {
+  const have = avatar.renderer?.expressions || [];
+  for (const [name, re] of EXPR_RULES) if (have.includes(name) && re.test(text)) return name;
+  return null;
+}
+
+function fillExpressions() {
+  const sel = $('expr-select');
+  const have = avatar.renderer?.expressions || [];
+  const keep = sel.value;
+  sel.replaceChildren(new Option('auto', 'auto'), new Option('neutral', ''));
+  for (const n of have) sel.append(new Option(n, n));
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : 'auto';
+  sel.parentElement.hidden = have.length === 0;
+  sel.onchange();
+}
+$('expr-select').onchange = () => {
+  const v = $('expr-select').value;
+  avatar.expression = v === 'auto' ? null : v || null;
+};
 
 // ---- avatar selection: built-in vector face or an image sprite set ----
 async function useAvatar(name) {
@@ -78,6 +109,7 @@ async function useAvatar(name) {
       return;
     }
   }
+  fillExpressions();
   const url = new URL(location);
   if (name) url.searchParams.set('avatar', name); else url.searchParams.delete('avatar');
   history.replaceState(null, '', url);
@@ -90,5 +122,7 @@ async function useAvatar(name) {
   } catch { /* no sprite sets yet */ }
   const wanted = new URLSearchParams(location.search).get('avatar');
   if (wanted) { $('avatar-select').value = wanted; await useAvatar(wanted); }
+  const wantedExpr = new URLSearchParams(location.search).get('expr');
+  if (wantedExpr) { $('expr-select').value = wantedExpr; $('expr-select').onchange(); }
   $('avatar-select').onchange = (e) => useAvatar(e.target.value);
 })();

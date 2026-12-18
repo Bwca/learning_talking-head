@@ -63,6 +63,31 @@ in the **Avatar** dropdown, or open `/?avatar=<name>`.
    `web/sprites/index.json`. The browser crossfades the layers by viseme weight, and the
    whole image gets a slight sway and breathing motion.
 
+### Images generated separately (not inpainted)
+
+If each image was generated on its own, hair, jewellery and clothes won't match, so the
+images can't be diffed directly. `scripts/align_set.py` handles this. It aligns each image's
+face to the base (scale and shift), copies only the mouth, eyes or expression region onto
+the base, colour-matches the skin and feathers the edge. You pass it the eye and mouth
+centres on the base, in pixels. The result goes through `make_sprites.py` as usual:
+
+```sh
+.venv/bin/python scripts/align_set.py elf /tmp/elfset --base neutral.jpeg \
+    --eyes 320,272,435,275 --mouth 377,360 \
+    --map mouth_B=mouth_B.jpeg --map mouth_C=mouth_C.jpeg --map mouth_D=mouth_D.jpeg \
+    --map mouth_E=mouth_E.jpeg --map mouth_F=mouth_F.jpeg --map mouth_G=mouth_G-1.jpeg \
+    --map "eyes_closed=eyes closed.jpeg" --map eyes_half=eyes_half-1.jpeg \
+    --map expr_smile=grin.jpeg --map expr_sad=sad.jpeg \
+    --map expr_surprised=surprised.jpeg --map expr_angry=angry.jpeg
+.venv/bin/python scripts/make_sprites.py /tmp/elfset elf --crop 120,0,648,490
+```
+
+`expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
+their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,
+or leave it on **auto**, which picks smile, sad or surprised from keywords in the text.
+Faces drawn at a very different size (big "shocked" eyes, for example) align poorly and
+are best left out.
+
 `placeholder` is a rough set cut from a two-panel reference image by
 `scripts/placeholder_from_panels.py`, just to exercise the pipeline.
 

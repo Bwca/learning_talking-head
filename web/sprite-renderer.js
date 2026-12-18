@@ -4,15 +4,15 @@
 // Which mouth layer to show for each viseme, in order of preference.
 // X/A (rest, closed lips) show the base image's closed mouth.
 const MOUTH_FOR = {
-  B: ['mouth_B', 'mouth_C'],
-  C: ['mouth_C', 'mouth_D', 'mouth_B'],
+  B: ['mouth_B', 'mouth_G', 'mouth_C'],
+  C: ['mouth_C', 'mouth_E', 'mouth_D', 'mouth_B'],
   D: ['mouth_D', 'mouth_C'],
-  E: ['mouth_C', 'mouth_F', 'mouth_D'],
-  F: ['mouth_F', 'mouth_C'],
-  G: ['mouth_B', 'mouth_C'],
+  E: ['mouth_E', 'mouth_C', 'mouth_F', 'mouth_D'],
+  F: ['mouth_F', 'mouth_E', 'mouth_C'],
+  G: ['mouth_G', 'mouth_B', 'mouth_C'],
   H: ['mouth_C', 'mouth_B', 'mouth_D'],
 };
-const MOUTH_ORDER = ['mouth_B', 'mouth_C', 'mouth_D', 'mouth_F'];
+const MOUTH_ORDER = ['mouth_B', 'mouth_G', 'mouth_C', 'mouth_E', 'mouth_F', 'mouth_D'];
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 export class SpriteRenderer {
@@ -54,8 +54,15 @@ export class SpriteRenderer {
 
     img(manifest.base);
     this.layers = {};
-    // Stack order: mouths, then eyes (half under closed), then brows.
-    for (const key of [...MOUTH_ORDER, 'eyes_half', 'eyes_closed', 'brows_up']) {
+    // Expressions: expr_<n> is the upper face, exprm_<n> its mouth.
+    this.expressions = Object.keys(manifest.layers)
+      .filter((k) => k.startsWith('expr_')).map((k) => k.slice(5)).sort();
+    const exprKeys = [
+      ...this.expressions.map((n) => `exprm_${n}`),
+      ...this.expressions.map((n) => `expr_${n}`),
+    ];
+    // Stack order: expressions, speech mouths, eyes (half under closed), brows.
+    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_half', 'eyes_closed', 'brows_up']) {
       const box = manifest.layers[key];
       if (box) this.layers[key] = img(box.file, box);
     }
@@ -66,7 +73,36 @@ export class SpriteRenderer {
     }
   }
 
+  // Stacked opacities so that the composite equals the weighted blend
+  // (wBelow = weight of whatever is underneath, e.g. the base image).
+  stack(keys, weights, wBelow) {
+    let acc = wBelow;
+    for (const key of keys) {
+      const el = this.layers[key];
+      if (!el) continue;
+      const w = weights[key] || 0;
+      acc += w;
+      el.style.opacity = acc > 1e-4 ? (w / acc).toFixed(3) : 0;
+    }
+  }
+
   render(st) {
+    // Expressions: upper face follows the expression weight; its mouth gives
+    // way to the speech mouths while talking.
+    const ew = st.expr || {};
+    let total = 0;
+    for (const n of this.expressions) total += ew[n] || 0;
+    const scale = total > 1 ? 1 / total : 1;
+    const up = {}, mo = {};
+    for (const n of this.expressions) {
+      const w = (ew[n] || 0) * scale;
+      up[`expr_${n}`] = w;
+      mo[`exprm_${n}`] = w * (1 - st.speakAmt);
+    }
+    const sumMo = Object.values(mo).reduce((a, b) => a + b, 0);
+    this.stack(Object.keys(up), up, 1 - total * scale);
+    this.stack(Object.keys(mo), mo, 1 - sumMo);
+
     // Mouth: turn smoothed viseme weights into per-layer weights, then into
     // stacked opacities so the composite equals the weighted blend.
     const w = Object.fromEntries(MOUTH_ORDER.map((k) => [k, 0]));
@@ -75,13 +111,7 @@ export class SpriteRenderer {
       const key = this.mouthFor[vis];
       if (key) w[key] += weight; else wBase += weight;
     }
-    let acc = wBase;
-    for (const key of MOUTH_ORDER) {
-      const el = this.layers[key];
-      if (!el) continue;
-      acc += w[key];
-      el.style.opacity = acc > 1e-4 ? (w[key] / acc).toFixed(3) : 0;
-    }
+    this.stack(MOUTH_ORDER, w, wBase);
 
     // Eyes: half-closed first, then fully closed on top.
     const { eyes_half: half, eyes_closed: closed } = this.layers;

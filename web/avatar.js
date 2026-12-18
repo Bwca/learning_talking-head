@@ -48,6 +48,9 @@ export class Avatar {
 
     this.mouth = { ...VISEMES.X };
     this.visW = Object.fromEntries(Object.keys(VISEMES).map((k) => [k, k === 'X' ? 1 : 0]));
+    this.expression = null; // name of the target expression (sprite sets), or null
+    this.exprStrength = 1;
+    this.exprW = {};
     this.renderer = null; // optional alternative renderer (e.g. SpriteRenderer)
     this.state = {
       smile: 0.7, brow: 0, level: 0,
@@ -158,6 +161,10 @@ export class Avatar {
       }
     }
     for (const p of PARAMS) this.mouth[p] = approach(this.mouth[p], target[p], 28, dt);
+    if (this.expression && !(this.expression in this.exprW)) this.exprW[this.expression] = 0;
+    for (const k in this.exprW) {
+      this.exprW[k] = approach(this.exprW[k], k === this.expression ? this.exprStrength : 0, 3, dt);
+    }
     for (const k in this.visW) this.visW[k] = approach(this.visW[k], k === targetVis ? 1 : 0, 32, dt);
     if (this.debug) this.debug.textContent = dbg || '·';
 
@@ -207,7 +214,7 @@ export class Avatar {
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
     if (this.renderer) {
-      this.renderer.render({ visW: this.visW, blink, brow: s.brow, level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
+      this.renderer.render({ visW: this.visW, expr: this.exprW, blink, brow: s.brow, level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
       requestAnimationFrame(this.frame);
       return;
     }
