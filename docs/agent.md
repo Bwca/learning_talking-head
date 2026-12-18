@@ -290,6 +290,11 @@ Findings on the elf, on the development VM (8 cores, CPU only):
 | sketch + crop, strength 0.75 | 7 min | a tiny whole face in the mouth. Only a shape warning |
 | sketch + crop, strength 0.55 (default), all six mouths | about 5 min each | all six pass with no warnings and look right; F comes out nearly closed |
 
+End to end: on a copy of the elf with every mouth image removed (base, eyes, angry and
+sad left), the agent (`rules` provider, `--generations 2`) generated, checked and
+accepted all six mouth shapes on the first try, each with no warnings. It took
+33 minutes and the result was a complete avatar.
+
 Used memory rises by about 4.5 GB while generating. The weights are memory-mapped, so
 they sit in the page cache.
 
