@@ -10,7 +10,7 @@
  * generations for a role are used up, the tool says so and the model has to decide.
  */
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { kit } from "./avatarkit.js";
 import { hintScore } from "./hints.js";
@@ -39,6 +39,42 @@ import { hintScore } from "./hints.js";
  */
 
 const IMAGE = /\.(png|jpe?g|webp)$/i;
+
+/** @param {string} name */
+const loose = (name) => name.toLowerCase().replace(/[\s_-]+/g, "");
+
+/**
+ * Map a file name the model wrote to an image in the folder. Models often get
+ * spaces, underscores and case wrong ("eyes_closed.jpeg" for "eyes closed.jpeg"),
+ * so those are forgiven when exactly one file matches; otherwise the error lists
+ * the closest names, and no check budget is spent.
+ * @param {string} folder
+ * @param {string} name
+ */
+export function resolveFile(folder, name) {
+  const files = readdirSync(folder).filter((f) => IMAGE.test(f));
+  if (files.includes(name)) return name;
+  const same = files.filter((f) => loose(f) === loose(name));
+  if (same.length === 1) return same[0];
+  const want = loose(name).replace(/\.\w+$/, "");
+  const near = files
+    .map((f) => ({ f, d: distance(loose(f).replace(/\.\w+$/, ""), want) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3)
+    .map(({ f }) => JSON.stringify(f));
+  throw new Error(`no image called ${JSON.stringify(name)}. Closest: ${near.join(", ")}. Use a name exactly as list_candidates gives it.`);
+}
+
+/** Levenshtein distance. @param {string} a @param {string} b */
+function distance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
 
 /**
  * @param {RoleContext} ctx
@@ -98,6 +134,7 @@ export function roleTools(ctx) {
       },
       async run({ file }) {
         if (typeof file !== "string" || !file) throw new Error("pass the file name to check");
+        file = resolveFile(ctx.config, file);
         const done = checked.get(file);
         if (done) return describeCheck(done, true);
         if (checks >= ctx.budget.checks) {
@@ -125,10 +162,11 @@ export function roleTools(ctx) {
         additionalProperties: false,
       },
       async run({ file, reason }) {
-        const res = checked.get(String(file));
+        file = resolveFile(ctx.config, String(file ?? ""));
+        const res = checked.get(file);
         if (!res) throw new Error(`check ${file} with check_candidate before accepting it`);
         if (!res.ok) throw new Error(`${file} failed its checks (${errors(res)}); it can't be used`);
-        await kit(["assign", ctx.config, ctx.role, String(file), "--note", `agent: ${String(reason ?? "").slice(0, 300)}`]);
+        await kit(["assign", ctx.config, ctx.role, file, "--note", `agent: ${String(reason ?? "").slice(0, 300)}`]);
         return { text: `Accepted ${file} for ${ctx.role}.`, data: { decision: "accept", role: ctx.role, file, reason } };
       },
     },

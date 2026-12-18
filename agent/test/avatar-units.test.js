@@ -4,6 +4,10 @@ import { test } from "node:test";
 import { hintScore } from "../src/avatar/hints.js";
 import { splitWords } from "../src/avatar/generators.js";
 import { avatarPolicy } from "../src/avatar/rules-policy.js";
+import { resolveFile } from "../src/avatar/tools.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 test("file names hint at roles", () => {
   assert.equal(hintScore("mouth_D", "mouth_D.jpeg"), 3);
@@ -72,4 +76,14 @@ test("rules: generate when nothing passed and a generator exists; stop at the bu
   const d = decide(history("mouth_D", c, [check("a.png", false)], [out]), tools);
   assert.equal(d?.name, "skip_role");
   assert.match(String(d?.arguments.reason), /a\.png \(leak\)/);
+});
+
+test("resolveFile forgives spaces, underscores and case, and suggests close names", () => {
+  const dir = mkdtempSync(join(tmpdir(), "resolve-"));
+  for (const f of ["eyes closed.jpeg", "mouth_D.jpeg", "mouth_B.jpeg", "notes.txt"]) writeFileSync(join(dir, f), "");
+  assert.equal(resolveFile(dir, "mouth_D.jpeg"), "mouth_D.jpeg");
+  assert.equal(resolveFile(dir, "eyes_closed.jpeg"), "eyes closed.jpeg");
+  assert.equal(resolveFile(dir, "Mouth-d.JPEG"), "mouth_D.jpeg");
+  assert.throws(() => resolveFile(dir, "mouth_X.jpeg"), /Closest: "mouth_[BD].jpeg"/);
+  assert.throws(() => resolveFile(dir, "notes.txt"), /no image called/);
 });

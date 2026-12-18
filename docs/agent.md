@@ -152,6 +152,54 @@ Invalid argument JSON becomes `{}`, which produces a readable tool error.
 Text-only models work with `--no-vision`. They then judge only from the check text and
 measurements, much like the rules provider.
 
+File names the model gets slightly wrong (`eyes_closed.jpeg` for `eyes closed.jpeg`:
+case, spaces, `_` and `-`) are matched to the real file when exactly one matches.
+Otherwise the error lists the closest names, and no check budget is spent.
+
+### Running a local vision model (tested setup)
+
+This is the setup used on the development VM (CPU only, 8 cores exposed as 16 vCPUs,
+26 GB RAM). Everything in it is FOSS:
+
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` (MIT), built from
+  source
+- Qwen2.5-VL-7B-Instruct (Apache-2.0), in the GGUF files from
+  [ggml-org/Qwen2.5-VL-7B-Instruct-GGUF](https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF)
+
+```sh
+# build (cmake from pip if the system has none: python3 -m venv v && v/bin/pip install cmake ninja)
+git clone --depth 1 https://github.com/ggml-org/llama.cpp ~/tools/llama.cpp
+cd ~/tools/llama.cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF
+cmake --build build --target llama-server -j8
+
+# model: 4.7 GB + 0.85 GB; compare sha256 with the Hugging Face file pages
+mkdir -p ~/models/qwen2.5-vl-7b && cd ~/models/qwen2.5-vl-7b
+for f in Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf; do
+  curl -L -C - -o $f https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/$f
+done
+
+# run it (paths, port and threads can be overridden; see the script)
+scripts/vision-server.sh
+
+node agent/bin/avatar-agent.js elf --provider openai-compatible \
+  --base-url http://127.0.0.1:8081/v1 --model qwen2.5-vl-7b
+```
+
+Lessons learned on this machine:
+
+- **Threads: one per physical core.** `-t 8` generated 4.7 tokens/s; `-t 16` (every
+  hardware thread) gave 0.9. VMs often show threads as cores, so the script defaults to
+  half of `nproc`.
+- **Use the Qwen2.5 tool-calling chat template.** The template inside the VL GGUF
+  doesn't declare tools, so the model writes the tool name as plain text instead of
+  calling it. `--chat-template-file models/templates/Qwen-Qwen2.5-7B-Instruct.jinja`
+  (shipped with llama.cpp) gives proper `tool_calls`.
+- **Don't build while the model runs.** A parallel compile plus the loaded model ran the
+  VM out of memory once. Build with `-j` at most the core count, with the server stopped.
+- **Speed.** A turn with one image is roughly a minute (prompt processing about 20
+  tokens/s), so a role usually takes 3–6 minutes. Use `rules` for the bulk and the
+  vision model where judgement is needed, e.g. `--roles expr_thinking,expr_surprised`.
+
 ## Generating missing images
 
 With `--gen-cmd`, a role with no usable image can get new candidates from any inpainting
