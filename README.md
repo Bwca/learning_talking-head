@@ -12,6 +12,10 @@ scripts/run.sh            # http://127.0.0.1:8000
 HOST=0.0.0.0 scripts/run.sh   # reach it from the VM host's browser (audio is easier there)
 ```
 
+Known issue: in Firefox (snap build, inside the VM) the page stops responding after a
+click. The server answers normally, so the cause is in the browser; not yet
+investigated. Chrome/Chromium works.
+
 ## How it works
 
 ```
