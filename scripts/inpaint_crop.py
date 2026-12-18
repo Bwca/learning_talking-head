@@ -15,13 +15,46 @@ Defaults are for FLUX.1-schnell q4_0 (Apache-2.0) with its ae VAE, CLIP-L and T5
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
+
+# Rough target mouth per viseme, in units of the eye distance: (width, height, teeth).
+# Painted onto the base before inpainting (--sketch ROLE), so the model gets the
+# size and shape to refine instead of having to invent them; at moderate
+# strength it then keeps the surrounding art style. Sizes are from the elf's
+# hand-made set (mouth_E's opening is about 0.26 x 0.19 eye distances).
+SKETCHES = {
+    "mouth_B": (0.40, 0.08, "teeth"),
+    "mouth_C": (0.28, 0.12, None),
+    "mouth_D": (0.33, 0.34, None),
+    "mouth_E": (0.26, 0.19, None),
+    "mouth_F": (0.16, 0.12, None),
+    "mouth_G": (0.40, 0.08, "teeth"),
+}
+INSIDE, LINE, TEETH = (92, 38, 44), (70, 34, 38), (244, 238, 232)
+
+
+def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
+    """The base with a crude open mouth for `role` painted over the closed one."""
+    (lx, ly), (rx, ry) = landmarks["eye_left"], landmarks["eye_right"]
+    mx, my = landmarks["mouth"]
+    eye = ((rx - lx) ** 2 + (ry - ly) ** 2) ** 0.5
+    w, h, teeth = SKETCHES[role]
+    w, h = w * eye, h * eye
+    im = base.copy()
+    d = ImageDraw.Draw(im)
+    top = my - h * 0.35          # the opening grows mostly downwards from the lip line
+    box = (mx - w / 2, top, mx + w / 2, top + h)
+    d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=max(1, round(eye / 60)))
+    if not teeth:                # a hint of the upper teeth, as the hand-made set has
+        d.chord((mx - w * 0.36, top + 1, mx + w * 0.36, top + h * 0.45), 180, 360, fill=TEETH)
+    return im.filter(ImageFilter.GaussianBlur(0.8))
 
 
 def main() -> int:
@@ -37,7 +70,12 @@ def main() -> int:
     ap.add_argument("--sd", default=os.path.expanduser("~/tools/stable-diffusion.cpp/build/bin/sd-cli"))
     ap.add_argument("--models", default=os.path.expanduser("~/models/flux1-schnell"))
     ap.add_argument("--steps", type=int, default=4)
-    ap.add_argument("--strength", type=float, default=1.0)
+    ap.add_argument("--strength", type=float, default=0.55,
+                    help="0.45-0.6 refines the sketch in the base's style; from 0.75 the model invents (whole faces)")
+    ap.add_argument("--sketch", metavar="ROLE", help="paint a rough mouth for this role first (mouth roles only; "
+                    "landmarks come from avatar.json next to the base)")
+    ap.add_argument("--framing", default="extreme close-up detail of one face, only part of the face visible",
+                    help="put before the prompt; the crop is a detail, not a portrait")
     ap.add_argument("--threads", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     a = ap.parse_args()
 
@@ -55,10 +93,15 @@ def main() -> int:
     y0 = int(min(max(cy - side / 2, 0), base.height - side))
     crop = (x0, y0, x0 + side, y0 + side)
 
+    init = base
+    if a.sketch in SKETCHES:
+        landmarks = json.loads((Path(a.base).parent / "avatar.json").read_text())["landmarks"]
+        init = sketch(base, a.sketch, landmarks)
+
     m = Path(a.models)
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
-        base.crop(crop).resize((a.size, a.size), Image.LANCZOS).save(t / "in.png")
+        init.crop(crop).resize((a.size, a.size), Image.LANCZOS).save(t / "in.png")
         mask.crop(crop).resize((a.size, a.size), Image.LANCZOS).save(t / "mask.png")
         cmd = [
             a.sd,
@@ -70,7 +113,10 @@ def main() -> int:
             "--cfg-scale", "1.0", "--sampling-method", "euler",
             "--steps", str(a.steps), "--strength", str(a.strength),
             "-i", str(t / "in.png"), "--mask", str(t / "mask.png"),
-            "-p", a.prompt, "-s", str(a.seed),
+            # The crop shows part of a face, but the avatar's style prompt describes the
+            # whole character; at high strength the model then draws a tiny complete
+            # person in the mouth. Say what the picture is.
+            "-p", f"{a.framing}, {a.prompt}", "-s", str(a.seed),
             "-W", str(a.size), "-H", str(a.size),
             "-o", str(t / "out.png"),
         ]

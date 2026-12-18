@@ -254,11 +254,19 @@ cmake --build build --target sd-cli -j6     # not with a model server running: R
 image took 20 minutes and gave a smudge, because the mouth is a tiny part of the
 picture. The wrapper instead:
 
-1. crops a square around the mask and scales it to 512×512
-2. inpaints that
-3. shifts its colour to match the base in a ring around the mask (the model drifts,
-   which shows as a pale square)
-4. pastes it back through a feathered mask
+1. **Sketches the target mouth** (with `--sketch ROLE`, for mouth roles). It paints a
+   rough opening of the right size and shape for the viseme over the closed mouth.
+   Sizes are in eye distances, from the landmarks in `avatar.json`. Without a sketch,
+   the model has to invent the mouth: at low strength it keeps the closed mouth, at
+   high strength it draws one in its own style. With a sketch, moderate strength
+   refines the shape in the base's style.
+2. Crops a square around the mask and scales it to 512×512.
+3. Inpaints that, with "extreme close-up detail of one face" before the prompt. The
+   style prompt describes the whole character, and at strength 0.75 the model drew a
+   tiny complete elf face where the mouth should be.
+4. Shifts the colour to match the base in a ring around the mask. The model drifts,
+   which otherwise shows as a pale square.
+5. Pastes it back through a feathered mask.
 
 The memory cap (`systemd-run ... MemoryMax`) makes a runaway run get killed instead of
 freezing the machine.
@@ -267,19 +275,27 @@ freezing the machine.
 node agent/bin/avatar-agent.js elf --roles mouth_E --redo --generations 2 \
   --gen-cmd "systemd-run --user --scope -q -p MemoryMax=14G -p MemorySwapMax=0
              $PWD/.venv/bin/python $PWD/scripts/inpaint_crop.py --base {base} --mask {mask}
-             --out {out} --prompt {prompt} --seed {seed} --pad 2.2 --strength 0.7"
+             --out {out} --prompt {prompt} --seed {seed} --pad 2.2 --sketch {role}"
 ```
 
-What to expect on the development VM (8 cores, CPU only):
+Findings on the elf, on the development VM (8 cores, CPU only):
 
-- **Time:** about 8.5 minutes per image. Used memory rose by about 4.5 GB; the weights are
-  memory-mapped, so they sit in the page cache.
-- **Quality:** usable as a last resort, not a replacement for a proper set of images.
-  FLUX-schnell is not an inpainting model and leans towards glossy, realistic lips. At
-  strength 1.0 it drew a correct but far too big open mouth. At 0.8 it drew pouty,
-  glossy lips that passed every measurement check but don't match the art style.
-- **Judgement:** the measurement checks catch wrong shapes, but style needs eyes. Use a
-  vision model with generation, or look at the preview before accepting.
+| setup | time | result |
+|---|---|---|
+| whole image, strength 0.85 | 20 min | smudge where the mouth was |
+| crop, strength 1.0, prompt quoting 'oh' | 8.5 min | huge glossy mouth with "oh." written inside |
+| crop, strength 0.8 | 8.5 min | pouty glossy lips and a pale square. Passed every check, wrong style |
+| crop + colour match, strength 0.7 | 7 min | kept the closed mouth. Check failed: not open |
+| sketch + crop, strength 0.45 / 0.6 | 4.5 / 5.5 min | good: anime-style open mouth matching the hand-made set, clean checks |
+| sketch + crop, strength 0.75 | 7 min | a tiny whole face in the mouth. Only a shape warning |
+| sketch + crop, strength 0.55 (default), all six mouths | about 5 min each | all six pass with no warnings and look right; F comes out nearly closed |
+
+Used memory rises by about 4.5 GB while generating. The weights are memory-mapped, so
+they sit in the page cache.
+
+The measurement checks catch wrong shapes and sizes. Style and nonsense (a face inside
+a mouth) need eyes: use a vision model with generation, or look at the previews before
+accepting.
 
 Generated files are checked like any other candidate before they can be accepted.
 
