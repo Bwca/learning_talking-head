@@ -73,54 +73,49 @@ export class SpriteRenderer {
     }
   }
 
-  // Stacked opacities so that the composite equals the weighted blend
-  // (wBelow = weight of whatever is underneath, e.g. the base image).
-  stack(keys, weights, wBelow) {
-    let acc = wBelow;
+  // Show exactly one layer of a group (or none, meaning the base shows through).
+  // Hand-drawn 2D swaps whole frames; crossfading two different mouths or eyes
+  // makes both visible at once, which reads as a doubled mouth.
+  show(keys, chosen) {
     for (const key of keys) {
       const el = this.layers[key];
-      if (!el) continue;
-      const w = weights[key] || 0;
-      acc += w;
-      el.style.opacity = acc > 1e-4 ? (w / acc).toFixed(3) : 0;
+      if (el) el.style.opacity = key === chosen ? 1 : 0;
     }
   }
 
   render(st) {
-    // Expressions: upper face follows the expression weight; its mouth gives
-    // way to the speech mouths while talking.
+    const now = performance.now();
+
+    // Expression: the dominant one wins outright.
     const ew = st.expr || {};
-    let total = 0;
-    for (const n of this.expressions) total += ew[n] || 0;
-    const scale = total > 1 ? 1 / total : 1;
-    const up = {}, mo = {};
-    for (const n of this.expressions) {
-      const w = (ew[n] || 0) * scale;
-      up[`expr_${n}`] = w;
-      mo[`exprm_${n}`] = w * (1 - st.speakAmt);
-    }
-    const sumMo = Object.values(mo).reduce((a, b) => a + b, 0);
-    this.stack(Object.keys(up), up, 1 - total * scale);
-    this.stack(Object.keys(mo), mo, 1 - sumMo);
+    let expr = null, best = 0.5;
+    for (const n of this.expressions) if ((ew[n] || 0) > best) { best = ew[n]; expr = n; }
+    this.show(this.expressions.map((n) => `expr_${n}`), expr && `expr_${expr}`);
 
-    // Mouth: turn smoothed viseme weights into per-layer weights, then into
-    // stacked opacities so the composite equals the weighted blend.
-    const w = Object.fromEntries(MOUTH_ORDER.map((k) => [k, 0]));
-    let wBase = 0;
+    // Mouth: sum the smoothed viseme weights per layer and show the strongest,
+    // holding each frame at least a few ms so fast cues don't flicker.
+    const w = { base: 0 };
     for (const [vis, weight] of Object.entries(st.visW)) {
-      const key = this.mouthFor[vis];
-      if (key) w[key] += weight; else wBase += weight;
+      const key = this.mouthFor[vis] || 'base';
+      w[key] = (w[key] || 0) + weight;
     }
-    this.stack(MOUTH_ORDER, w, wBase);
+    let mouth = 'base';
+    for (const key in w) if (w[key] > w[mouth]) mouth = key;
+    if (mouth !== this.mouth && (now - (this.mouthSince || 0) > 45 || !this.mouth)) {
+      this.mouth = mouth;
+      this.mouthSince = now;
+    }
+    // At rest (not talking), an expression shows its own mouth, e.g. the grin.
+    const restMouth = expr && !st.speaking && this.layers[`exprm_${expr}`] ? `exprm_${expr}` : null;
+    const shown = this.mouth === 'base' ? restMouth : this.mouth;
+    this.show([...this.expressions.map((n) => `exprm_${n}`), ...MOUTH_ORDER], shown);
 
-    // Eyes: half-closed first, then fully closed on top.
+    // Eyes: open -> half -> closed as discrete frames.
     const { eyes_half: half, eyes_closed: closed } = this.layers;
-    if (half) {
-      half.style.opacity = clamp01(st.blink * 2).toFixed(3);
-      if (closed) closed.style.opacity = clamp01(st.blink * 2 - 1).toFixed(3);
-    } else if (closed) {
-      closed.style.opacity = clamp01((st.blink - 0.25) / 0.5).toFixed(3);
-    }
+    let eyes = null;
+    if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
+    else if (st.blink > 0.25) eyes = half ? 'eyes_half' : st.blink > 0.45 && closed ? 'eyes_closed' : null;
+    this.show(['eyes_half', 'eyes_closed'], eyes);
     if (this.layers.brows_up) this.layers.brows_up.style.opacity = clamp01(st.brow).toFixed(3);
 
     // Whole-image motion: one picture, so keep it subtle (sway, breathing, a
