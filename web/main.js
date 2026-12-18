@@ -1,4 +1,5 @@
 import { Avatar } from './avatar.js';
+import { SpriteRenderer } from './sprite-renderer.js';
 
 const avatar = new Avatar(document.getElementById('avatar'));
 const $ = (id) => document.getElementById(id);
@@ -59,3 +60,35 @@ async function speak() {
 }
 
 $('speak').onclick = speak;
+
+// ---- avatar selection: built-in vector face or an image sprite set ----
+async function useAvatar(name) {
+  const svg = $('avatar'), stage = $('sprite-stage');
+  if (!name) {
+    avatar.renderer = null;
+    svg.style.display = '';
+    stage.hidden = true;
+  } else {
+    try {
+      avatar.renderer = await SpriteRenderer.load(stage, name);
+      svg.style.display = 'none';
+      stage.hidden = false;
+    } catch (err) {
+      $('status').textContent = `Error: ${err.message}`;
+      return;
+    }
+  }
+  const url = new URL(location);
+  if (name) url.searchParams.set('avatar', name); else url.searchParams.delete('avatar');
+  history.replaceState(null, '', url);
+}
+
+(async () => {
+  try {
+    const names = await (await fetch('sprites/index.json')).json();
+    for (const n of names) $('avatar-select').append(new Option(n, n));
+  } catch { /* no sprite sets yet */ }
+  const wanted = new URLSearchParams(location.search).get('avatar');
+  if (wanted) { $('avatar-select').value = wanted; await useAvatar(wanted); }
+  $('avatar-select').onchange = (e) => useAvatar(e.target.value);
+})();

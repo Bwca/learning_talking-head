@@ -32,6 +32,40 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
   speaking, and brows that rise on questions.
 - `?pose=D` freezes the mouth on one viseme, which is handy for tuning shapes.
 
+## Sprite avatars (your own art)
+
+Besides the vector face, the page can animate a set of images (PNGtuber style). Choose one
+in the **Avatar** dropdown, or open `/?avatar=<name>`.
+
+1. Generate one **base** image: neutral face, eyes open, mouth closed. Then use
+   inpainting on the same image to make variants where *only* the mouth or eyes change.
+   The framing must stay pixel-identical.
+
+   | file | what changes |
+   |---|---|
+   | `base` | neutral, eyes open, mouth closed (required) |
+   | `mouth_B` | lips slightly apart, teeth visible (s, t, ee) |
+   | `mouth_C` | mouth half open (eh, uh) |
+   | `mouth_D` | mouth wide open (ah) |
+   | `mouth_F` | small rounded "oo" pucker |
+   | `eyes_half` | eyes half closed (optional, smoother blinks) |
+   | `eyes_closed` | eyes closed |
+   | `brows_up` | brows raised (optional, used on questions) |
+
+2. Put them in a folder as `.png`, `.webp` or `.jpg`, then run:
+
+   ```sh
+   .venv/bin/python scripts/make_sprites.py path/to/folder myavatar [--crop x0,y0,x1,y1]
+   ```
+
+   The script diffs each variant against the base, cuts out only the changed region as
+   a feathered layer, and writes `web/sprites/myavatar/` plus an entry in
+   `web/sprites/index.json`. The browser crossfades the layers by viseme weight, and the
+   whole image gets a slight sway and breathing motion.
+
+`placeholder` is a rough set cut from a two-panel reference image by
+`scripts/placeholder_from_panels.py`, just to exercise the pipeline.
+
 ## Components and licences (all FOSS)
 
 | Part | Licence |
@@ -40,4 +74,5 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
 | Voice `en_US-ljspeech-high` (LJ Speech dataset) | public domain data |
 | onnx / onnxruntime | Apache-2.0 / MIT |
 | FastAPI / uvicorn | MIT / BSD-3 |
+| Pillow (sprite tooling) | MIT-CMU |
 | Avatar art and code in this repo | yours |

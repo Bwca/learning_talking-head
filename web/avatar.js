@@ -47,6 +47,8 @@ export class Avatar {
     ];
 
     this.mouth = { ...VISEMES.X };
+    this.visW = Object.fromEntries(Object.keys(VISEMES).map((k) => [k, k === 'X' ? 1 : 0]));
+    this.renderer = null; // optional alternative renderer (e.g. SpriteRenderer)
     this.state = {
       smile: 0.7, brow: 0, level: 0,
       gazeX: 0, gazeY: 0, gazeTX: 0, gazeTY: 0, nextGaze: 0,
@@ -134,10 +136,12 @@ export class Avatar {
 
     // ---- mouth target from cues ----
     let target = VISEMES.X;
+    let targetVis = 'X';
     let browTarget = 0;
     let dbg = '';
     if (this.pose) {
       target = VISEMES[this.pose] || VISEMES.X; // static pose for tuning (?pose=D)
+      targetVis = VISEMES[this.pose] ? this.pose : 'X';
       dbg = this.pose;
     } else if (this.speech) {
       const st = this.speechTime() + 0.03; // slight anticipation, mouths lead sound
@@ -146,6 +150,7 @@ export class Avatar {
       const cue = cues[this.speech.idx];
       if (cue && st >= cue.start && st < cue.end) {
         target = VISEMES[cue.viseme] || VISEMES.B;
+        targetVis = VISEMES[cue.viseme] ? cue.viseme : 'B';
         dbg = `${cue.viseme}  ${cue.ph}`;
       }
       for (const q of this.speech.questions) {
@@ -153,6 +158,7 @@ export class Avatar {
       }
     }
     for (const p of PARAMS) this.mouth[p] = approach(this.mouth[p], target[p], 28, dt);
+    for (const k in this.visW) this.visW[k] = approach(this.visW[k], k === targetVis ? 1 : 0, 32, dt);
     if (this.debug) this.debug.textContent = dbg || '·';
 
     // ---- expression ----
@@ -200,6 +206,12 @@ export class Avatar {
     const roll = noise(t * 0.8, 1) * 1.6 * amp + s.gazeX * 1.2;
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
+    if (this.renderer) {
+      this.renderer.render({ visW: this.visW, blink, brow: s.brow, level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
+      requestAnimationFrame(this.frame);
+      return;
+    }
+
     this.el.body.setAttribute('transform', `translate(0 ${(breath * 1.2).toFixed(2)})`);
     this.el.head.setAttribute('transform',
       `translate(${hx.toFixed(2)} ${hy.toFixed(2)}) rotate(${roll.toFixed(2)} 200 380)`);

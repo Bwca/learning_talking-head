@@ -57,6 +57,24 @@ main {
 }
 
 #avatar { width: 100%; height: 100%; display: block; }
+
+#sprite-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+}
+#sprite-stage[hidden] { display: none; }
+.sprite-rig {
+  position: relative;
+  width: 106%;
+  flex: none;
+  margin-bottom: -3%;
+  transform-origin: 50% 100%;
+}
+.sprite-rig img { position: absolute; display: block; user-select: none; }
 .eye-white { fill: #fbfdff; }
 
 #debug {

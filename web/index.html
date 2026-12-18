@@ -123,6 +123,7 @@
           <path id="brow-r" d="M222 210 Q242 205 258 214" fill="none" stroke="var(--brow)" stroke-width="2.6" stroke-linecap="round"/>
         </g>
       </svg>
+      <div id="sprite-stage" hidden></div>
       <div id="debug" hidden></div>
     </section>
 
@@ -133,6 +134,7 @@
       <div class="row">
         <button id="speak">Speak</button>
         <label>Speed <input id="speed" type="range" min="0.7" max="1.4" step="0.05" value="1"></label>
+        <label>Avatar <select id="avatar-select"><option value="">vector</option></select></label>
         <label><input id="show-debug" type="checkbox"> debug</label>
       </div>
       <p id="status">Ready.</p>
