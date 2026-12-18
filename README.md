@@ -53,6 +53,11 @@ Open **Mouth test** under the controls. It lists sounds with an example word
 - **The timeline** lists the shapes of whatever was said last (any text). The playing
   one lights up, and clicking one holds the mouth on it.
 
+While a sound is held, the panel shows the reference description of its shape, after
+[Rhubarb Lip Sync's illustrated mouth shapes](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
+[docs/mouth-shapes.md](docs/mouth-shapes.md) has the reference table and how the two elves
+compare with it.
+
 The sound-to-shape mapping comes from the server (`GET /api/visemes`), so the test
 shows exactly what speech uses. The face stays in view while you scroll.
 

@@ -140,6 +140,9 @@ button:disabled { opacity: 0.5; cursor: wait; }
 #mouth-test { margin-top: 0.8rem; }
 #mouth-test summary { cursor: pointer; font-weight: 600; }
 .mt-help { color: #5b6473; font-size: 0.85rem; }
+.mt-ref { font-size: 0.85rem; min-height: 2.6em; margin: 0.4rem 0; padding: 0.4rem 0.6rem; background: #fff8e6; border-radius: 8px; }
+.mt-ref:empty { background: none; }
+.mt-ref i { color: #5b6473; }
 .sound-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

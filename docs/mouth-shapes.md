@@ -1,0 +1,48 @@
+# Mouth shapes: reference and how the avatars compare
+
+The nine shapes (A–H, X) are the ones used by
+[Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes), which
+follow Preston Blair's classic animation mouth chart. Rhubarb's README shows a drawing
+of each shape; use it as the picture reference. The descriptions below paraphrase it.
+
+| shape | should look like | sounds | test words |
+|---|---|---|---|
+| A | closed, lips pressed together slightly | p, b, m | **m**um |
+| B | **slightly** open, teeth **clenched**: not a smile | s, z, sh, th, "ee" (Rhubarb: also k, t...) | ch**ee**se, **s**ee |
+| C | open | "eh" (men), "ae" (bat), "uh", short "i" | b**e**d, c**a**t |
+| D | wide open | "ah" (father) | f**a**ther |
+| E | slightly rounded, **no wider open than C** | "aw" (off, law), "er" (bird), r | l**aw**, b**ir**d |
+| F | puckered lips, small round opening | "oo" (you), "oh" (show, go), w | f**oo**d, g**o**, **w**e |
+| G | upper teeth resting on the lower lip | f, v | **f**ive |
+| H | tongue raised behind the upper teeth; open at least like C, less than D | long l | **l**ove |
+| X | idle: lips closed and relaxed | silence | |
+
+Where this project differs from Rhubarb, on purpose:
+
+- **Consonants made with the tongue or throat** (t, d, n, k, g, h) borrow the shape of
+  the neighbouring vowel instead of always using B (`server/visemes.py`). With a wide B
+  image, B on every consonant made the avatar look like it was grinning. With a B drawn
+  as the reference describes, going back to B for these would also be fine.
+- **H** has no image of its own; it uses C, which the reference allows as a size.
+
+## Checking an avatar
+
+Open the page's **Mouth test**, click a sound, and compare the held mouth with the
+reference description shown above the list (and Rhubarb's drawing of that shape).
+
+## The elves, compared with the reference (December 2026)
+
+| shape | `elf` (hand-made images) | `elf-gen` (generated mouths) |
+|---|---|---|
+| A, X | ✓ base mouth | ✓ base mouth |
+| B | ✗ teeth fine, but wide: reads as a smile | ✗ wider still, a grin |
+| C | ✓ | ✓ |
+| D | ✓ | ✓ |
+| E | ✗ big round "O!", more open than C | ~ about as open as C, OK |
+| F | ~ closed pout, no opening | ~ closed pout, no opening |
+| G | ✗ a grin with teeth, like B | ✓ upper teeth on the lower lip |
+| H (= C) | ✓ | ✓ |
+
+The automatic shape check in avatarkit (`MOUTH_SHAPES` in `avatarkit/checks.py`) was
+calibrated on the hand-made elf set, so it accepts its wide B and G and its open E. It
+should be recalibrated on images that match the reference.

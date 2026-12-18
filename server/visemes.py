@@ -1,12 +1,13 @@
 """Map espeak-ng IPA phonemes (as emitted by Piper) to mouth shapes.
 
-Mouth shapes follow the classic Preston Blair / Rhubarb set:
+Mouth shapes follow the Rhubarb Lip Sync set (after Preston Blair), see
+docs/mouth-shapes.md and https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes:
   A  closed lips (m, b, p)
   B  slightly open, teeth together (s, z, sh, th, "ee")
   C  open (eh, ae, uh)
   D  wide open (ah)
-  E  slightly rounded (aw, er, r)
-  F  puckered (oo, w)
+  E  slightly rounded, no wider open than C (aw, er, r)
+  F  puckered (oo, oh as in "show", w)
   G  upper teeth on lower lip (f, v)
   H  tongue up (l)
   X  rest / silence
@@ -19,8 +20,8 @@ _GROUPS = {
     "B": "szʃʒθðji",
     "C": "eɛæəʌɐɪ",  # ɪ (sit) is relaxed, not the spread "ee"
     "D": "aɑ",
-    "E": "ɔɒɜɚɝɹro",
-    "F": "uʊwʍ",
+    "E": "ɔɒɜɚɝɹr",
+    "F": "uʊwʍo",  # o: "oh" (go, show) is puckered in the reference, not E
     "G": "fv",
     "H": "lɫ",
 }
@@ -30,7 +31,7 @@ PHONEME_TO_VISEME = {ph: vis for vis, chars in _GROUPS.items() for ph in chars}
 # lips: the mouth keeps the shape of the vowel next to them (coarticulation).
 # Mapping them all to B made B half of all speech, and B shows the teeth, so the
 # avatar looked like it was grinning. They borrow a neighbouring vowel's shape.
-NEUTRAL = set("tdkgnŋhçxʔɾ")
+NEUTRAL = set("tdkgɡnŋhçxʔɾ")  # g and ɡ: espeak writes the IPA one
 VOWEL_SHAPES = set("BCDEF")
 # A consonant doesn't open the jaw all the way: borrowing "ah" gives "eh".
 SOFTER = {"D": "C"}

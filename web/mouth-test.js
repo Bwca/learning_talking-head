@@ -34,6 +34,21 @@ export const SOUNDS = [
 ];
 const SLOW = 0.6;
 
+// What each shape should look like, after Rhubarb Lip Sync's mouth-shape reference
+// (https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes, illustrated there).
+// Shown while a sound is held, to compare the avatar against.
+export const REFERENCE = {
+  A: 'Closed mouth, lips pressed together slightly (P, B, M).',
+  B: 'Slightly open mouth, teeth clenched together: not a smile (K, S, T, "ee").',
+  C: 'Open mouth (EH as in men, AE as in bat).',
+  D: 'Wide open mouth (AA as in father).',
+  E: 'Slightly rounded mouth, no wider open than C (AO as in off, ER as in bird).',
+  F: 'Puckered lips, small round opening (OO as in you, OW as in show, W).',
+  G: 'Upper teeth resting on the lower lip (F, V).',
+  H: 'Tongue raised behind the upper teeth; open at least as much as C, less than D (long L).',
+  X: 'Idle: lips closed and relaxed.',
+};
+
 /**
  * @param {object} o
  * @param {import('./avatar.js').Avatar} o.avatar
@@ -44,6 +59,7 @@ const SLOW = 0.6;
 export function setupMouthTest({ avatar, say, root, caption }) {
   const list = root.querySelector('.sound-list');
   const timeline = root.querySelector('.timeline');
+  const ref = root.querySelector('.mt-ref');
   let mapping = { map: {}, neutral: [] };
   let held = null; // {label, word, shape}
   let hearing = null; // the 🔊 click in progress; a newer click or hold cancels its hold
@@ -65,6 +81,7 @@ export function setupMouthTest({ avatar, say, root, caption }) {
     hearing = null;
     held = h;
     avatar.pose = h ? h.shape : null;
+    ref.innerHTML = h ? `<b>Reference for ${h.shape}:</b> ${REFERENCE[h.shape] ?? ''} <i>Shown: ${layerFor(h.shape)}.</i>` : '';
     for (const row of list.children) row.classList.toggle('on', !!h && row.dataset.label === h.label);
   }
 

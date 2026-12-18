@@ -35,12 +35,17 @@ class Visemes(unittest.TestCase):
     def test_short_i_is_relaxed_not_a_grin(self):
         self.assertEqual(cues(("ɪ", 80)), [("C", "ɪ")])
 
+    def test_oh_is_puckered_like_the_reference(self):
+        # "go": g borrows the vowel; oʊ is F (Rhubarb: OW as in "show" -> F)
+        self.assertEqual(cues(("ɡ", 50), ("o", 120), ("ʊ", 80)), [("F", "ɡoʊ")])
+        self.assertEqual(cues(("ɔ", 120)), [("E", "ɔ")])
+
     def test_timing_is_kept(self):
         als = [SimpleNamespace(phoneme=p, num_samples=ms) for p, ms in (("h", 50), ("ɛ", 100), ("l", 60), ("o", 120))]
         out = alignments_to_cues(als, RATE)
         self.assertEqual(out[0]["start"], 0)
         self.assertAlmostEqual(out[-1]["end"], 0.33)
-        self.assertEqual([c["viseme"] for c in out], ["C", "H", "E"])
+        self.assertEqual([c["viseme"] for c in out], ["C", "H", "F"])
 
 
 if __name__ == "__main__":
