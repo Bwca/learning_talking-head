@@ -99,6 +99,10 @@ def main():
     ap.add_argument("--mouth", required=True, help="x,y mouth centre on the base")
     ap.add_argument("--map", action="append", default=[], help="role=filename (repeatable)")
     ap.add_argument("--feather", type=float, default=5.0)
+    ap.add_argument("--nudge", action="append", default=[],
+                    help="role=dx,dy extra shift in px for one output layer (repeatable)")
+    ap.add_argument("--no-centre-mouth", action="store_true",
+                    help="don't re-centre mouths horizontally on the base mouth")
     args = ap.parse_args()
 
     base = Image.open(args.src / args.base).convert("RGB")
@@ -120,6 +124,12 @@ def main():
     # face box used for alignment: from brows to chin, eye-to-eye plus margin
     box = (int(lx - 45 * k), int(ly - 45 * k), int(rx + 45 * k), int(my + 35 * k))
     centre = ((lx + rx) / 2, (ly + my) / 2)
+
+    nudges = {}
+    for spec in args.nudge:
+        r, v = spec.split("=", 1)
+        nudges[r] = tuple(float(t) for t in v.split(","))
+    base_mid = mouth_mid(np.asarray(base, dtype=np.float32), mx, my, k)
 
     args.out.mkdir(parents=True, exist_ok=True)
     base.save(args.out / "base.png")
@@ -145,9 +155,35 @@ def main():
         else:
             parts = [(role, regions[kind])]
         for out_role, ells in parts:
-            shift = emit(base_np, al, ellipse_mask(base.size, ells), k, args.feather, args.out / f"{out_role}.png")
+            ndx, ndy = nudges.get(out_role, (0.0, 0.0))
+            if out_role.startswith(("mouth_", "exprm_")) and not args.no_centre_mouth:
+                # generators often draw the mouth a few px off relative to the rest of
+                # the face; centre it on the base mouth so it doesn't jump sideways
+                ndx += base_mid - mouth_mid(al, mx, my, k)
+            part = al
+            if ndx or ndy:
+                part = np.asarray(transform(Image.fromarray(al.astype(np.uint8)), 1.0, ndx, ndy, 0, 0),
+                                  dtype=np.float32)
+            shift = emit(base_np, part, ellipse_mask(base.size, ells), k, args.feather, args.out / f"{out_role}.png")
             print(f"{out_role:16s} <- {fname:22s} scale {s:.3f} shift ({dx:+.1f},{dy:+.1f}) err {v:.1f} "
-                  f"tone {shift.round(1).tolist()}")
+                  f"nudge ({ndx:+.1f},{ndy:+.1f}) tone {shift.round(1).tolist()}")
+
+
+def mouth_mid(arr, mx, my, k):
+    """Horizontal centre of the mouth's dark line work (lip line, opening)."""
+    h, w = arr.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    rx, ry = 30 * k, 24 * k
+    cy = my + 4 * k
+    e = ((xx - mx) / rx) ** 2 + ((yy - cy) / ry) ** 2
+    inside, ring = e <= 1, (e > 1.4) & (e <= 2.2)
+    lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    dark = inside & (lum < np.median(lum[ring]) - 45)
+    xs = np.nonzero(dark)[1]
+    if len(xs) < 10:
+        return float(mx)
+    lo, hi = np.percentile(xs, [3, 97])
+    return float((lo + hi) / 2)
 
 
 def emit(base_np, al, region, k, feather_r, path):

@@ -34,31 +34,31 @@
     },
     "exprm_angry": {
       "file": "exprm_angry.png",
-      "x": 244,
+      "x": 227,
       "y": 325,
-      "w": 47,
-      "h": 61
+      "w": 59,
+      "h": 50
     },
     "exprm_sad": {
       "file": "exprm_sad.png",
-      "x": 232,
-      "y": 349,
-      "w": 63,
-      "h": 59
+      "x": 213,
+      "y": 374,
+      "w": 46,
+      "h": 35
     },
     "exprm_smile": {
       "file": "exprm_smile.png",
-      "x": 214,
+      "x": 215,
       "y": 337,
-      "w": 91,
-      "h": 69
+      "w": 90,
+      "h": 71
     },
     "exprm_surprised": {
       "file": "exprm_surprised.png",
-      "x": 232,
+      "x": 217,
       "y": 339,
-      "w": 55,
-      "h": 70
+      "w": 69,
+      "h": 72
     },
     "eyes_closed": {
       "file": "eyes_closed.png",
@@ -76,17 +76,17 @@
     },
     "mouth_B": {
       "file": "mouth_B.png",
-      "x": 228,
+      "x": 227,
       "y": 343,
-      "w": 63,
+      "w": 64,
       "h": 45
     },
     "mouth_C": {
       "file": "mouth_C.png",
-      "x": 233,
-      "y": 344,
-      "w": 60,
-      "h": 64
+      "x": 214,
+      "y": 345,
+      "w": 74,
+      "h": 66
     },
     "mouth_D": {
       "file": "mouth_D.png",
@@ -104,14 +104,14 @@
     },
     "mouth_F": {
       "file": "mouth_F.png",
-      "x": 236,
+      "x": 220,
       "y": 347,
-      "w": 53,
-      "h": 59
+      "w": 66,
+      "h": 53
     },
     "mouth_G": {
       "file": "mouth_G.png",
-      "x": 228,
+      "x": 227,
       "y": 346,
       "w": 64,
       "h": 44

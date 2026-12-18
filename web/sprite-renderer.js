@@ -118,10 +118,10 @@ export class SpriteRenderer {
     this.show(['eyes_half', 'eyes_closed'], eyes);
     if (this.layers.brows_up) this.layers.brows_up.style.opacity = clamp01(st.brow).toFixed(3);
 
-    // Whole-image motion: one picture, so keep it subtle (sway, breathing, a
-    // small bob on loud syllables).
-    const tx = st.hx * 0.25, ty = st.hy * 0.2;
-    const sy = 1 + st.breath * 0.004 + st.level * st.speakAmt * 0.008;
+    // Whole-image motion: one picture, so keep it subtle (sway and breathing).
+    // No bob on loud syllables: on a flat image it reads as the mouth jumping.
+    const tx = st.hx * 0.25, ty = (st.hy - st.level * 3 * st.speakAmt) * 0.2;
+    const sy = 1 + st.breath * 0.004;
     this.rig.style.transform =
       `translate(${tx.toFixed(2)}%, ${ty.toFixed(2)}%) rotate(${(st.roll * 0.45).toFixed(2)}deg) scale(1, ${sy.toFixed(4)})`;
   }
