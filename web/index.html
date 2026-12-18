@@ -125,6 +125,7 @@
       </svg>
       <div id="sprite-stage" hidden></div>
       <div id="debug" hidden></div>
+      <div id="caption" hidden></div>
     </section>
 
     <section class="controls">
@@ -133,12 +134,25 @@
       <div class="presets" id="presets"></div>
       <div class="row">
         <button id="speak">Speak</button>
-        <label>Speed <input id="speed" type="range" min="0.7" max="1.4" step="0.05" value="1"></label>
+        <label>Speed <input id="speed" type="range" min="0.5" max="1.6" step="0.05" value="1"> <span id="speed-value"></span></label>
         <label>Avatar <select id="avatar-select"><option value="">vector</option></select></label>
         <label hidden>Expression <select id="expr-select"><option value="auto">auto</option></select></label>
         <label><input id="show-debug" type="checkbox"> debug</label>
       </div>
       <p id="status">Ready.</p>
+      <details id="mouth-test">
+        <summary>Mouth test</summary>
+        <p class="mt-help">Click a shape to freeze the face on it, ▶ to hear words made of it
+          (slowly). The timeline below shows the shapes of whatever was said last; click a cue
+          to freeze on it.</p>
+        <div class="shape-grid"></div>
+        <div class="row">
+          <button class="mt-walk">Walk through all shapes</button>
+          <button class="mt-release">Let go</button>
+        </div>
+        <p class="mt-note"></p>
+        <div class="timeline"></div>
+      </details>
     </section>
   </main>
   <script type="module" src="main.js"></script>

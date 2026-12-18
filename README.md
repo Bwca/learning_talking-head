@@ -40,6 +40,22 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
   speaking, and brows that rise on questions.
 - `?pose=D` freezes the mouth on one viseme, which is handy for tuning shapes.
 
+## Checking lip sync by eye: the mouth test
+
+Open **Mouth test** under the controls:
+
+- **Click a shape card** (A–H, X) to freeze the face on it. The card says which image
+  layer is used for that shape (e.g. `H` has no image of its own and borrows `mouth_C`).
+- **▶ on a card** says words made mostly of that shape (e.g. `E`: "law, bird, more") at
+  0.6× speed. The stage shows the current shape and phoneme in large letters.
+- **The timeline** lists every cue of the last thing said (any text, not just test
+  words). The cue being spoken lights up, cues of the shape under test are green, and
+  clicking a cue freezes the face on it.
+- **Walk through all shapes** shows each shape for 1.2 s.
+
+The speed slider (0.5–1.6×) changes how fast Piper speaks, not just playback. Moving it
+mid-sentence says the sentence again at the new speed.
+
 ## Sprite avatars (your own art)
 
 Besides the vector face, the page can animate a set of images (PNGtuber style). Choose one

@@ -1,5 +1,6 @@
 import { Avatar } from './avatar.js';
 import { SpriteRenderer } from './sprite-renderer.js';
+import { setupMouthTest } from './mouth-test.js';
 
 const avatar = new Avatar(document.getElementById('avatar'));
 const $ = (id) => document.getElementById(id);
@@ -27,7 +28,7 @@ function showPersona(persona) {
     const b = document.createElement('button');
     b.textContent = p.length > 34 ? p.slice(0, 32) + '…' : p;
     b.title = p;
-    b.onclick = () => { $('text').value = p; speak(); };
+    b.onclick = () => { $('text').value = p; speak(p); };
     return b;
   }));
   $('text').value = lines[0];
@@ -46,9 +47,12 @@ function b64ToBytes(b64) {
   return out.buffer;
 }
 
-async function speak() {
-  const text = $('text').value.trim();
+let current = null; // what is being said: {text, opts}, to re-say it when the speed changes
+
+async function speak(text = $('text').value.trim(), opts = {}) {
   if (!text) return;
+  const speed = opts.speed ?? Number($('speed').value);
+  const auto = (opts.auto ?? true) && $('expr-select').value === 'auto';
   avatar.ensureAudio(); // must happen inside the click handler (autoplay policy)
   $('speak').disabled = true;
   $('status').textContent = 'Synthesising…';
@@ -56,15 +60,18 @@ async function speak() {
     const res = await fetch('/api/say', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, speed: Number($('speed').value) }),
+      body: JSON.stringify({ text, speed }),
     });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const data = await res.json();
-    $('status').textContent = `Speaking (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
+    $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
     $('speak').disabled = false;
-    const auto = $('expr-select').value === 'auto';
+    mouthTest.showCues(data.cues, opts.expect);
     if (auto) avatar.expression = guessExpression(text);
+    const me = (current = { text, opts });
     await avatar.speak(b64ToBytes(data.audio), data.cues);
+    if (current !== me) return; // replaced by a newer utterance
+    current = null;
     if (auto) setTimeout(() => { if ($('expr-select').value === 'auto') avatar.expression = null; }, 1200);
     $('status').textContent = 'Ready.';
   } catch (err) {
@@ -73,7 +80,19 @@ async function speak() {
   }
 }
 
-$('speak').onclick = speak;
+// Speed: Piper's length scale. It applies when speech is synthesised, so moving the
+// slider mid-sentence says the sentence again at the new speed.
+const showSpeed = () => { $('speed-value').textContent = `${Number($('speed').value).toFixed(2)}×`; };
+$('speed').oninput = showSpeed;
+$('speed').onchange = () => {
+  showSpeed();
+  if (current && avatar.speech) speak(current.text, { ...current.opts, speed: undefined });
+};
+showSpeed();
+
+const mouthTest = setupMouthTest({ avatar, say: speak, root: $('mouth-test'), caption: $('caption') });
+
+$('speak').onclick = () => speak();
 
 // ---- expressions (sprite sets only) ----
 // Until an LLM picks expressions, "auto" guesses one from keywords in the text.
@@ -124,6 +143,7 @@ async function useAvatar(name) {
   }
   fillExpressions();
   showPersona(avatar.renderer?.m?.persona);
+  mouthTest.refresh();
   const url = new URL(location);
   if (name) url.searchParams.set('avatar', name); else url.searchParams.delete('avatar');
   history.replaceState(null, '', url);
