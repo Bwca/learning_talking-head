@@ -55,6 +55,7 @@ Open **Mouth test** under the controls. It lists sounds with an example word
 
 While a sound is held, the panel shows the reference description of its shape, after
 [Rhubarb Lip Sync's illustrated mouth shapes](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
+[docs/image-checklist.md](docs/image-checklist.md) lists every image a new avatar needs.
 [docs/mouth-shapes.md](docs/mouth-shapes.md) has the reference table and how the two elves
 compare with it.
 

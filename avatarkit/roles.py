@@ -19,13 +19,19 @@ class Role:
 
 
 ROLES: dict[str, Role] = {r.name: r for r in [
-    Role("mouth_B", "mouth", "lips slightly parted, teeth together, as when saying 'ee' or 's'",
+    # Descriptions follow Rhubarb Lip Sync's mouth-shape reference (docs/mouth-shapes.md).
+    Role("mouth_B", "mouth", "lips slightly parted, upper and lower teeth together, mouth no wider than "
+         "at rest and corners not raised (not a smile), as when saying 'ee' or 's'",
          required=True, visemes=("B",)),
-    Role("mouth_C", "mouth", "mouth half open, as when saying 'eh'", required=True, visemes=("C", "H")),
-    Role("mouth_D", "mouth", "mouth wide open, as when saying 'ah'", required=True, visemes=("D",)),
-    Role("mouth_E", "mouth", "rounded mouth, medium open, as when saying 'oh'", visemes=("E",)),
-    Role("mouth_F", "mouth", "small puckered rounded lips, as when saying 'oo'", required=True, visemes=("F",)),
-    Role("mouth_G", "mouth", "upper teeth resting on the lower lip, as when saying 'f' or 'v'", visemes=("G",)),
+    Role("mouth_C", "mouth", "mouth open, jaw relaxed and dropped a little, as when saying 'eh'",
+         required=True, visemes=("C", "H")),
+    Role("mouth_D", "mouth", "mouth wide open, jaw dropped, as when saying 'ah'", required=True, visemes=("D",)),
+    Role("mouth_E", "mouth", "slightly rounded mouth, open no more than for 'eh', as when saying 'aw' or 'er'",
+         required=True, visemes=("E",)),
+    Role("mouth_F", "mouth", "lips puckered forward with a small round opening, narrower than at rest, "
+         "as when saying 'oo' or 'w'", required=True, visemes=("F",)),
+    Role("mouth_G", "mouth", "upper teeth resting on the lower lip, mouth nearly closed, no lower teeth, "
+         "as when saying 'f' or 'v'", visemes=("G",)),
     Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
     Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged"),

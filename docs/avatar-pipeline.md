@@ -21,17 +21,18 @@ look like.
 **Landmarks.** The pixel centres of the left eye, the right eye and the mouth on the base.
 All regions are derived from them: the scale is the eye distance divided by 115 px.
 
-**Roles.** What each layer is for. `python -m avatarkit roles` prints the catalogue,
+**Roles.** What each layer is for (shapes as in [mouth-shapes.md](mouth-shapes.md)). `python -m avatarkit roles` prints the catalogue,
 with a prompt describing each one.
 
 | role | region | required | used for |
 |---|---|---|---|
-| `mouth_B` | mouth | yes | lips apart, teeth together (s, z, sh, ee) |
-| `mouth_C` | mouth | yes | half open (eh, uh) |
+| `mouth_B` | mouth | yes | slightly open, teeth together, not a smile (s, z, sh, ee) |
+| `mouth_C` | mouth | yes | open (eh, uh, short i; also l) |
 | `mouth_D` | mouth | yes | wide open (ah) |
-| `mouth_F` | mouth | yes | small rounded "oo" |
+| `mouth_E` | mouth | yes | slightly rounded, no more open than C (aw, er, r) |
+| `mouth_F` | mouth | yes | puckered, small round opening (oo, oh, w) |
 | `eyes_closed` | eyes | yes | blinks |
-| `mouth_E`, `mouth_G` | mouth | no | "oh"; f/v (top teeth on the lip) |
+| `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
 | `eyes_half` | eyes | no | smoother blinks |
 | `brows_up` | brows | no | questions |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |

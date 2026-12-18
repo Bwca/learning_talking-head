@@ -1,0 +1,97 @@
+# Images for a new avatar: the checklist
+
+Everything a new sprite avatar needs from an image generator, and how to make it
+easy for the pipeline. The mouth shapes follow the reference in
+[mouth-shapes.md](mouth-shapes.md), after Rhubarb Lip Sync's
+[illustrated chart](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
+
+## Rules for every image
+
+The pipeline aligns each image to the base and copies only the mouth, the eyes or the
+brows. What it needs:
+
+- **Same framing.** The head is straight and facing the viewer, the same size and at
+  the same place in every image. Alignment copes with about ±10 % size and ±24 px shift,
+  but **not with tilt or turning**: `scared.jpeg` failed for its scale.
+- **Nothing in front of the face.** No hands, hair, props or text near the mouth or
+  eyes: the images with hands on the face failed the colour and leak checks.
+- **Same lighting and colours.** Skin tone is matched automatically, but only for small
+  differences.
+- **Only the named part changes.** A mouth image keeps neutral eyes and brows, and an
+  eye image keeps a neutral, closed mouth. Hair, clothes and earrings may differ
+  between images: they're never copied.
+- **Square, 768–1024 px**, PNG (or a high-quality JPEG). The same size for all.
+- **Best: edit the base rather than generate from scratch.** If your tool can inpaint
+  or "vary region", repaint only the mouth (or eyes) of the base image. Everything else
+  then matches exactly.
+
+## Name the files after the role
+
+With names like `mouth_B.png`, the agent finds them without guessing (any image
+extension; spaces are fine but underscores are safer).
+
+## The images
+
+### Required: 7 images
+
+| file | what it shows | for the sounds |
+|---|---|---|
+| `neutral.png` | **The base.** Neutral face, eyes open looking at the viewer, mouth closed and relaxed. Shapes A (m, b, p) and X (silence) use this mouth. | m b p, silence |
+| `mouth_B.png` | Lips slightly parted, **upper and lower teeth together**. The mouth is **no wider than at rest and the corners are not raised: not a smile.** | s z sh th, "ee" (cheese) |
+| `mouth_C.png` | Mouth open, jaw relaxed and dropped a little. Upper teeth may show a little. | "eh" (bed), "a" (cat), "uh" (cup), "i" (sit), l |
+| `mouth_D.png` | **Wide** open, jaw dropped, tongue low. The biggest mouth of the set. | "ah" (father) |
+| `mouth_E.png` | Slightly rounded, corners drawn in a little, **opening no bigger than C**. | "aw" (law), "er" (bird), r |
+| `mouth_F.png` | Lips **puckered forward** with a **small round opening**, narrower than at rest. | "oo" (food), "oh" (go), w |
+| `eyes_closed.png` | Eyes fully closed and relaxed (as in a blink), mouth as in the base. | blinking |
+
+### Recommended: 2 images
+
+| file | what it shows | for |
+|---|---|---|
+| `mouth_G.png` | **Upper teeth resting on the lower lip**, lower lip tucked under them slightly, mouth nearly closed, no lower teeth. | f, v |
+| `eyes_half.png` | Eyes half closed. | smoother blinks |
+
+### Optional
+
+| file | what it shows | used for |
+|---|---|---|
+| `brows_up.png` | Brows raised slightly, everything else as the base. | questions |
+| `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
+| `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |
+| `expr_surprised.png` | Pleasantly surprised: brows raised, small open mouth. | "Oh!", "impressive"... |
+| `expr_angry.png` | Annoyed: brows lowered, mouth tight. | "How dare", "Enough!" |
+| `expr_thinking.png` | Thinking: eyes looking up and to the side, lips pressed. | (not triggered automatically yet) |
+
+An expression image changes eyes, brows and mouth together. Its eyes and brows stay
+while the avatar talks, and its mouth shows while it is silent. Any `expr_<name>.png`
+works.
+
+There is no separate image for **H** (l with the tongue up): it uses `mouth_C`.
+
+## Prompts
+
+Use one style prompt for every image and add the line for the image. Example, for an
+editing (inpainting) tool working on the base:
+
+> *[style]*, same character, same pose, same framing, front view, plain light
+> background. Only the mouth changes: lips slightly parted, upper and lower teeth
+> together, mouth no wider than at rest, corners not raised, not smiling.
+
+Put the target **shape** in the prompt, never the sound in quotes: image models draw
+quoted words as text (a test image came out with "oh." written in the mouth).
+Negative prompt, if the tool has one: *smile, grin, hands, text, tilted head*.
+
+## Then
+
+```sh
+mkdir mychar && cp ~/Downloads/*.png mychar/
+.venv/bin/python -m avatarkit init mychar --name mychar --base neutral.png
+# open http://localhost:8000/studio.html, pick mychar, click the eyes, the mouth and
+# the crop corners, save
+node agent/bin/avatar-agent.js mychar     # checks every image, picks, builds
+# open http://localhost:8000/?avatar=mychar and use the Mouth test
+```
+
+Add `"persona": {"name": ..., "lines": [...]}` to `mychar/avatar.json` for its own
+lines (see [avatar-pipeline.md](avatar-pipeline.md)). Missing mouths can be generated
+instead (see [agent.md](agent.md), "Generating missing images").
