@@ -41,13 +41,16 @@ main {
   flex-wrap: wrap;
   gap: 2rem;
   justify-content: center;
-  align-items: center;
+  align-items: flex-start;
   min-height: 100vh;
   padding: 2rem;
 }
 
+/* The face stays in view while the controls scroll (the mouth test is long). */
 .stage {
-  position: relative;
+  position: sticky;
+  top: 1rem;
+  z-index: 2;
   width: min(460px, 90vw);
   aspect-ratio: 400 / 480;
   border-radius: 24px;
@@ -79,7 +82,7 @@ main {
 
 #debug {
   position: absolute;
-  top: 10px;
+  bottom: 10px;
   left: 12px;
   font: 600 14px ui-monospace, monospace;
   background: rgba(255, 255, 255, 0.8);
@@ -119,44 +122,54 @@ button:disabled { opacity: 0.5; cursor: wait; }
 
 #caption {
   position: absolute;
-  bottom: 12px;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  font: 700 28px ui-monospace, monospace;
-  background: rgba(255, 255, 255, 0.85);
-  padding: 2px 14px;
+  max-width: calc(100% - 20px);
+  font: 600 15px ui-monospace, monospace;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 10px;
   border-radius: 8px;
-  min-width: 3ch;
-  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#caption:empty { display: none; }
+#caption[hidden] { display: none; }
 #speed-value { font: 0.85rem ui-monospace, monospace; display: inline-block; width: 4ch; }
 
 #mouth-test { margin-top: 0.8rem; }
 #mouth-test summary { cursor: pointer; font-weight: 600; }
-.mt-help, .mt-note { color: #5b6473; font-size: 0.85rem; }
-.mt-note { min-height: 1.2em; }
-.shape-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin: 0.6rem 0; }
-.shape {
-  position: relative;
+.mt-help { color: #5b6473; font-size: 0.85rem; }
+.sound-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+}
+.sound {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   border: 1px solid #c5ccd6;
   border-radius: 8px;
-  padding: 0.35rem 0.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.6rem;
   background: #fff;
   cursor: pointer;
-  font-size: 0.75rem;
-  display: flex;
-  flex-direction: column;
+  font-size: 0.85rem;
+  min-width: 0;
 }
-.shape b { font-size: 1.1rem; }
-.shape small { color: #8a93a2; }
-.shape.on { outline: 2px solid #2c3e63; background: #eef2f8; }
-.shape button { position: absolute; top: 0.3rem; right: 0.3rem; padding: 0.1rem 0.45rem; font-size: 0.8rem; }
-.mt-walk, .mt-release { font-size: 0.85rem; padding: 0.35rem 0.8rem; }
+.sound b { min-width: 4.2em; }
+.sound .w { flex: 1; color: #3d4656; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sound .w u { text-decoration-thickness: 2px; font-weight: 600; }
+.sound .shape { font: 600 0.8rem ui-monospace, monospace; color: #5b6473; }
+.sound .hear { flex: none; padding: 0.1rem 0.35rem; font-size: 0.8rem; background: #e4e9f0; color: inherit; }
+.sound.on { outline: 2px solid #2c3e63; background: #eef2f8; }
+.mt-release { font-size: 0.85rem; padding: 0.35rem 0.8rem; }
 .timeline {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+  margin-top: 0.6rem;
   max-height: 9rem;
   overflow-y: auto;
   font: 0.8rem ui-monospace, monospace;
@@ -165,3 +178,9 @@ button:disabled { opacity: 0.5; cursor: wait; }
 .cue.rest { opacity: 0.45; }
 .cue.expected { background: #d6ecd2; }
 .cue.now { background: #2c3e63; color: #fff; }
+
+/* One column: keep the face pinned at the top, smaller, with the controls below. */
+@media (max-width: 1000px) {
+  main { padding: 0 1rem 2rem; gap: 1rem; }
+  .stage { top: 0; width: min(90vw, calc(46vh * 400 / 480)); border-radius: 0 0 24px 24px; }
+}

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from piper_tts import PiperVoice, SynthesisConfig
 
 from .studio import router as studio_router
-from .visemes import alignments_to_cues
+from .visemes import NEUTRAL, PHONEME_TO_VISEME, SOFTER, alignments_to_cues
 
 ROOT = Path(__file__).resolve().parent.parent
 VOICE = os.environ.get("VOICE", "en_US-ljspeech-high")
@@ -32,6 +32,12 @@ app = FastAPI(title="just-a-talking-head")
 class SayRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+@app.get("/api/visemes")
+def visemes():
+    """The phoneme -> mouth shape mapping speech uses, for the page's mouth test."""
+    return {"map": PHONEME_TO_VISEME, "neutral": sorted(NEUTRAL), "softer": SOFTER}
 
 
 @app.post("/api/say")

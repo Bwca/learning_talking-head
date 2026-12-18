@@ -42,16 +42,19 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
 
 ## Checking lip sync by eye: the mouth test
 
-Open **Mouth test** under the controls:
+Open **Mouth test** under the controls. It lists sounds with an example word
+("EE: ch**ee**se", "OO: f**oo**d", "F V: **f**ive", ...):
 
-- **Click a shape card** (A–H, X) to freeze the face on it. The card says which image
-  layer is used for that shape (e.g. `H` has no image of its own and borrows `mouth_C`).
-- **▶ on a card** says words made mostly of that shape (e.g. `E`: "law, bird, more") at
-  0.6× speed. The stage shows the current shape and phoneme in large letters.
-- **The timeline** lists every cue of the last thing said (any text, not just test
-  words). The cue being spoken lights up, cues of the shape under test are green, and
-  clicking a cue freezes the face on it.
-- **Walk through all shapes** shows each shape for 1.2 s.
+- **Click a sound** to hold the mouth on it until you click again. The stage shows the
+  sound, the shape speech uses for it, and which image layer is drawn, e.g.
+  `EE · cheese → B (mouth_B)`. Then you can judge whether that is what a mouth saying
+  "ee" looks like.
+- **🔊** says the example word at 0.6× speed, then holds the sound.
+- **The timeline** lists the shapes of whatever was said last (any text). The playing
+  one lights up, and clicking one holds the mouth on it.
+
+The sound-to-shape mapping comes from the server (`GET /api/visemes`), so the test
+shows exactly what speech uses. The face stays in view while you scroll.
 
 The speed slider (0.5–1.6×) changes how fast Piper speaks, not just playback. Moving it
 mid-sentence says the sentence again at the new speed.
