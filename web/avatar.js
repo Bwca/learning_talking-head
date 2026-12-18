@@ -42,8 +42,8 @@ export class Avatar {
       browR: $('#brow-r', svg),
     };
     this.eyes = [
-      { g: $('#eye-l', svg), clip: $('#eye-l-clip-path', svg), cx: 165, cy: 240, tilt: 1 },
-      { g: $('#eye-r', svg), clip: $('#eye-r-clip-path', svg), cx: 235, cy: 240, tilt: -1 },
+      { g: $('#eye-l', svg), clip: $('#eye-l-clip-path', svg), cx: 162, cy: 252, outer: -1 },
+      { g: $('#eye-r', svg), clip: $('#eye-r-clip-path', svg), cx: 238, cy: 252, outer: 1 },
     ];
 
     this.mouth = { ...VISEMES.X };
@@ -212,40 +212,61 @@ export class Avatar {
   };
 
   renderEyes(blink, s) {
-    const open = (1 - blink) * (1 - 0.18 * s.smile) * (1 + 0.12 * s.brow);
-    const w = 19, h = 12.5;
+    const open = (1 - blink) * (1 - 0.15 * s.smile) * (1 + 0.1 * s.brow);
+    const w = 24, h = 24;          // anime eyes: wide and tall
+    const f = (n) => n.toFixed(2);
     for (const e of this.eyes) {
-      const { cx, cy, tilt } = e;
-      const lx = cx - w, ly = cy + tilt;      // outer corners slightly tilted
-      const rx = cx + w, ry = cy - tilt;
-      const mid = cy + 2 * (1 - open);
+      const { cx, cy, outer } = e;
+      // corners: outer one sits a little lower, softer look
+      const ox = cx + outer * w, oy = cy + 2;
+      const ix = cx - outer * w, iy = cy - 1;
+      const [lx, ly, rx, ry] = outer < 0 ? [ox, oy, ix, iy] : [ix, iy, ox, oy];
+      const mid = cy + 4 * (1 - open);          // lids meet slightly low
       const top = mid - h * open;
-      const bot = mid + h * 0.7 * open;
-      const cTop = 2 * top - cy, cBot = 2 * bot - cy; // quadratic control for given peak
-      const outline = `M${lx} ${ly} Q${cx} ${cTop.toFixed(2)} ${rx} ${ry} Q${cx} ${cBot.toFixed(2)} ${lx} ${ly}Z`;
+      const bot = mid + h * 0.85 * open;
+      const cTop = 2 * top - cy, cBot = 2 * bot - cy;
+      const outline = `M${lx} ${ly} Q${cx} ${f(cTop)} ${rx} ${ry} Q${cx} ${f(cBot)} ${lx} ${ly}Z`;
       e.clip.setAttribute('d', outline);
       e.g.querySelector('.eye-white').setAttribute('d', outline);
-      e.g.querySelector('.lid').setAttribute('d', `M${lx - 2} ${ly + 1} Q${cx} ${cTop.toFixed(2)} ${rx + 2} ${ry + 1}`);
+
+      // thick upper lash line with a small flick at the outer corner
+      const flick = `${ox + outer * 5} ${oy - 3}`;
+      const upper = outer < 0
+        ? `M${flick} L${lx} ${ly} Q${cx} ${f(cTop)} ${rx + 1} ${ry + 1}`
+        : `M${lx - 1} ${ly + 1} Q${cx} ${f(cTop)} ${rx} ${ry} L${flick}`;
+      e.g.querySelector('.lid').setAttribute('d', upper);
+      e.g.querySelector('.lid-shadow').setAttribute('d', `M${lx} ${ly + 3} Q${cx} ${f(cTop + 4)} ${rx} ${ry + 3}`);
+
+      // short lower lash along the outer part of the bottom curve
+      const pt = (t) => { // bottom quadratic from inner corner (t=0) to outer corner (t=1)
+        const u = 1 - t;
+        return [u * u * ix + 2 * u * t * cx + t * t * ox, u * u * iy + 2 * u * t * cBot + t * t * oy];
+      };
+      const pts = [0.55, 0.7, 0.85, 0.97].map(pt);
+      e.g.querySelector('.lash-low').setAttribute('d',
+        'M' + pts.map(([x, y]) => `${f(x)} ${f(y + 1)}`).join(' L'));
+      e.g.querySelector('.lash-low').setAttribute('opacity', f(clamp(open * 1.5, 0, 1)));
+
       e.g.querySelector('.iris').setAttribute('transform',
-        `translate(${(cx + s.gazeX * 6).toFixed(2)} ${(cy + 1 + s.gazeY * 4).toFixed(2)})`);
+        `translate(${f(cx + s.gazeX * 6)} ${f(cy + 3 + s.gazeY * 4)})`);
     }
   }
 
   renderBrows(brow) {
-    const dy = -brow * 7;
-    this.el.browL.setAttribute('transform', `translate(0 ${dy.toFixed(2)}) rotate(${(-brow * 4).toFixed(2)} 165 208)`);
-    this.el.browR.setAttribute('transform', `translate(0 ${dy.toFixed(2)}) rotate(${(brow * 4).toFixed(2)} 235 208)`);
+    const dy = -brow * 6;
+    this.el.browL.setAttribute('transform', `translate(0 ${dy.toFixed(2)}) rotate(${(-brow * 4).toFixed(2)} 160 213)`);
+    this.el.browR.setAttribute('transform', `translate(0 ${dy.toFixed(2)}) rotate(${(brow * 4).toFixed(2)} 240 213)`);
   }
 
   renderMouth(s) {
     const m = this.mouth;
-    const cx = 200, cy = 323;
+    const cx = 200, cy = 318;
     const levelBoost = this.speech ? 0.75 + 0.5 * s.level : 1;
-    const H = m.open * 36 * levelBoost;
-    const W = 21 + 16 * m.width - 8 * m.round - 2 * m.press;
-    const corner = cy - s.smile * 4.5 * (1 - m.round);
-    const yTop = cy - H * 0.42;
-    const yBot = cy + H * 0.58;
+    const H = m.open * 26 * levelBoost;
+    const W = 10 + 11 * m.width - 4 * m.round - 1.5 * m.press;
+    const corner = cy - s.smile * 3 * (1 - m.round);
+    const yTop = cy - H * 0.4;
+    const yBot = cy + H * 0.6;
     const k = 0.55 + 0.3 * m.round;
     const ctl = (y) => ((y - 0.25 * corner) / 0.75).toFixed(2); // cubic control for mid-point y
     const d = `M${cx - W} ${corner} C${cx - W * k} ${ctl(yTop)} ${cx + W * k} ${ctl(yTop)} ${cx + W} ${corner}` +
@@ -254,14 +275,15 @@ export class Avatar {
     this.el.mouthInside.setAttribute('d', d);
     this.el.mouthClip.setAttribute('d', d);
     this.el.lips.setAttribute('d', d);
-    this.el.lips.setAttribute('stroke-width', (3.4 + 1.4 * m.round + 1.8 * m.press).toFixed(2));
+    this.el.lips.setAttribute('stroke-width', (1.6 + 0.6 * m.round + 0.6 * m.press).toFixed(2));
 
-    this.el.teethTop.setAttribute('y', (yTop - 4).toFixed(2));
-    this.el.teethTop.setAttribute('height', (4 + 6 * m.teethTop).toFixed(2));
-    this.el.teethBot.setAttribute('y', (yBot - 6 * m.teethBot).toFixed(2));
-    this.el.teethBot.setAttribute('height', '12');
+    this.el.teethTop.setAttribute('y', (yTop - 3).toFixed(2));
+    this.el.teethTop.setAttribute('height', (3 + 4 * m.teethTop).toFixed(2));
+    this.el.teethBot.setAttribute('y', (yBot - 4 * m.teethBot).toFixed(2));
+    this.el.teethBot.setAttribute('height', '10');
     this.el.tongue.setAttribute('cy', (yBot + 2 - m.tongue * H * 0.4).toFixed(2));
   }
+
 }
 
 /** Sentences ending in '?' as {start, end} time ranges, from boundary cues. */

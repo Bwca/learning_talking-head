@@ -11,61 +11,100 @@
     <section class="stage">
       <svg id="avatar" viewBox="0 0 400 480" aria-label="Talking avatar">
         <defs>
+          <clipPath id="face-clip"><use href="#face"/></clipPath>
           <clipPath id="mouth-clip"><path id="mouth-clip-path"/></clipPath>
           <clipPath id="eye-l-clip"><path id="eye-l-clip-path"/></clipPath>
           <clipPath id="eye-r-clip"><path id="eye-r-clip-path"/></clipPath>
+          <linearGradient id="iris-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--iris-dark)"/>
+            <stop offset="0.55" stop-color="var(--iris)"/>
+            <stop offset="1" stop-color="var(--iris-light)"/>
+          </linearGradient>
+          <radialGradient id="blush-grad">
+            <stop offset="0" stop-color="var(--blush)" stop-opacity="0.55"/>
+            <stop offset="1" stop-color="var(--blush)" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="hair-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--hair-light)"/>
+            <stop offset="0.5" stop-color="var(--hair)"/>
+          </linearGradient>
+          <g id="side-lock">
+            <path d="M104 200 C94 262 98 330 116 380 Q118 360 124 352 Q126 372 134 384 C128 330 126 262 136 214 Z" fill="var(--hair)"/>
+          </g>
+          <g id="blush-l">
+            <ellipse cx="150" cy="292" rx="22" ry="10" fill="url(#blush-grad)"/>
+            <path d="M141 296 l5 -7 M149 297 l5 -7 M157 296 l5 -7" stroke="var(--blush-line)" stroke-width="1.6" stroke-linecap="round"/>
+          </g>
         </defs>
 
         <g id="body">
-          <rect x="178" y="330" width="44" height="70" rx="12" fill="var(--skin-shade)"/>
-          <path d="M40 480 C52 412 112 392 172 386 L200 438 L228 386 C288 392 348 412 360 480 Z" fill="var(--blazer)"/>
-          <path d="M172 386 L200 438 L228 386 L214 384 L200 404 L186 384 Z" fill="var(--shirt)"/>
-          <path d="M172 386 L190 440 L160 418 Z M228 386 L210 440 L240 418 Z" fill="var(--blazer-lapel)"/>
+          <path d="M184 320 L216 320 L218 392 L182 392 Z" fill="var(--skin)"/>
+          <path d="M182 340 Q200 372 218 340 L218 362 Q200 384 182 362 Z" fill="var(--skin-shade)"/>
+          <path d="M56 480 C64 420 116 396 172 388 L200 436 L228 388 C284 396 336 420 344 480 Z" fill="var(--blazer)"/>
+          <path d="M172 388 L200 436 L228 388 L218 380 L200 398 L182 380 Z" fill="var(--shirt)"/>
+          <path d="M182 380 L200 398 L192 412 L170 392 Z M218 380 L200 398 L208 412 L230 392 Z" fill="var(--shirt-shade)"/>
+          <path d="M172 388 L192 446 L158 418 Z M228 388 L208 446 L242 418 Z" fill="var(--blazer-lapel)"/>
         </g>
 
         <g id="head">
-          <path id="hair-back" fill="var(--hair)"
-                d="M104 332 C86 250 90 118 200 106 C310 118 314 250 296 332 C282 348 262 344 256 334 L144 334 C138 344 118 348 104 332 Z"/>
-          <ellipse cx="113" cy="252" rx="10" ry="18" fill="var(--skin-shade)"/>
-          <ellipse cx="287" cy="252" rx="10" ry="18" fill="var(--skin-shade)"/>
+          <path id="hair-back" fill="var(--hair-dark)"
+                d="M200 96 C112 96 80 168 84 250 C86 320 80 382 66 426 Q86 410 96 404 Q96 424 104 440 Q118 410 126 398 L150 330 L250 330 L274 398 Q282 410 296 440 Q304 424 304 404 Q314 410 334 426 C320 382 314 320 316 250 C320 168 288 96 200 96 Z"/>
           <path id="face" fill="var(--skin)"
-                d="M112 235 C112 120 288 120 288 235 C288 305 248 362 200 364 C152 362 112 305 112 235 Z"/>
-          <ellipse cx="150" cy="292" rx="16" ry="9" fill="var(--blush)"/>
-          <ellipse cx="250" cy="292" rx="16" ry="9" fill="var(--blush)"/>
+                d="M116 226 C116 140 284 140 284 226 C284 282 264 320 232 344 C218 355 208 362 200 362 C192 362 182 355 168 344 C136 320 116 282 116 226 Z"/>
+          <path id="fringe-shadow" clip-path="url(#face-clip)" fill="var(--skin-shade)" transform="translate(2 7)" d="M104 242 C94 150 146 100 200 100 C254 100 306 150 296 236 Q290 218 286 186 Q283 212 278 226 Q270 206 266 170 Q260 192 250 204 Q241 189 236 162 Q230 187 218 200 Q210 186 206 160 Q200 187 190 202 Q180 189 174 166 Q168 192 158 206 Q149 194 144 172 Q138 208 126 228 Q118 215 114 190 Q110 224 104 242 Z"/>
+          <use href="#blush-l"/>
+          <use href="#blush-l" transform="matrix(-1 0 0 1 400 0)"/>
 
           <!-- eyes: outline paths are generated per frame -->
           <g id="eye-l">
             <path class="eye-white"/>
             <g clip-path="url(#eye-l-clip)">
-              <g class="iris"><circle r="9.5" fill="var(--iris)"/><circle r="4.6" fill="#111"/><circle cx="3" cy="-3.5" r="2.2" fill="#fff"/></g>
+              <g class="iris">
+                <ellipse rx="14" ry="18" fill="url(#iris-grad)"/>
+                <ellipse rx="14" ry="18" fill="none" stroke="var(--iris-dark)" stroke-width="1.5"/>
+                <ellipse rx="6" ry="9" fill="var(--pupil)"/>
+                <ellipse cx="-4.5" cy="-6" rx="4.5" ry="5.5" fill="#fff"/>
+                <circle cx="5" cy="7" r="2.2" fill="#fff" opacity="0.85"/>
+              </g>
+              <path class="lid-shadow" fill="none" stroke="var(--iris-dark)" stroke-opacity="0.25" stroke-width="6"/>
             </g>
-            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="3.2" stroke-linecap="round"/>
+            <path class="lash-low" fill="none" stroke="var(--lash)" stroke-width="1.6" stroke-linecap="round"/>
+            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
           </g>
           <g id="eye-r">
             <path class="eye-white"/>
             <g clip-path="url(#eye-r-clip)">
-              <g class="iris"><circle r="9.5" fill="var(--iris)"/><circle r="4.6" fill="#111"/><circle cx="3" cy="-3.5" r="2.2" fill="#fff"/></g>
+              <g class="iris">
+                <ellipse rx="14" ry="18" fill="url(#iris-grad)"/>
+                <ellipse rx="14" ry="18" fill="none" stroke="var(--iris-dark)" stroke-width="1.5"/>
+                <ellipse rx="6" ry="9" fill="var(--pupil)"/>
+                <ellipse cx="-4.5" cy="-6" rx="4.5" ry="5.5" fill="#fff"/>
+                <circle cx="5" cy="7" r="2.2" fill="#fff" opacity="0.85"/>
+              </g>
+              <path class="lid-shadow" fill="none" stroke="var(--iris-dark)" stroke-opacity="0.25" stroke-width="6"/>
             </g>
-            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="3.2" stroke-linecap="round"/>
+            <path class="lash-low" fill="none" stroke="var(--lash)" stroke-width="1.6" stroke-linecap="round"/>
+            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
           </g>
 
-          <path id="brow-l" d="M146 213 Q165 203 184 210" fill="none" stroke="var(--hair)" stroke-width="5" stroke-linecap="round"/>
-          <path id="brow-r" d="M216 210 Q235 203 254 213" fill="none" stroke="var(--hair)" stroke-width="5" stroke-linecap="round"/>
-
-          <path d="M199 258 Q193 284 199 290 Q205 292 209 287" fill="none" stroke="var(--skin-line)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M200 286 L197 292 L201 293" fill="none" stroke="var(--skin-line)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 
           <g id="mouth">
             <path id="mouth-inside" fill="var(--mouth)"/>
             <g clip-path="url(#mouth-clip)">
-              <ellipse id="tongue" cx="200" rx="13" ry="7" fill="var(--tongue)"/>
-              <rect id="teeth-top" x="170" width="60" rx="2" fill="#fff"/>
-              <rect id="teeth-bottom" x="172" width="56" rx="2" fill="#f2f0ec"/>
+              <ellipse id="tongue" cx="200" rx="9" ry="5" fill="var(--tongue)"/>
+              <rect id="teeth-top" x="180" width="40" rx="2" fill="#fff"/>
+              <rect id="teeth-bottom" x="182" width="36" rx="2" fill="#f4f1ee"/>
             </g>
             <path id="lips" fill="none" stroke="var(--lips)" stroke-linejoin="round" stroke-linecap="round"/>
           </g>
 
-          <path id="fringe" fill="var(--hair)"
-                d="M110 238 C104 140 160 116 206 118 C256 120 296 150 290 236 C282 192 266 170 236 160 C206 182 160 182 140 170 C124 186 114 208 110 238 Z"/>
+          <use href="#side-lock"/>
+          <use href="#side-lock" transform="matrix(-1 0 0 1 400 0)"/>
+          <path id="fringe" fill="url(#hair-grad)" d="M104 242 C94 150 146 100 200 100 C254 100 306 150 296 236 Q290 218 286 186 Q283 212 278 226 Q270 206 266 170 Q260 192 250 204 Q241 189 236 162 Q230 187 218 200 Q210 186 206 160 Q200 187 190 202 Q180 189 174 166 Q168 192 158 206 Q149 194 144 172 Q138 208 126 228 Q118 215 114 190 Q110 224 104 242 Z"/>
+          <path d="M132 160 Q200 116 268 160 Q200 132 132 160 Z" fill="var(--hair-shine)" opacity="0.4"/>
+          <path id="brow-l" d="M140 216 Q157 208 178 212" fill="none" stroke="var(--hair-dark)" stroke-width="3.2" stroke-linecap="round"/>
+          <path id="brow-r" d="M222 212 Q243 208 260 216" fill="none" stroke="var(--hair-dark)" stroke-width="3.2" stroke-linecap="round"/>
         </g>
       </svg>
       <div id="debug" hidden></div>

@@ -1,17 +1,25 @@
 :root {
-  --skin: #f2c7a5;
-  --skin-shade: #e2ad8a;
-  --skin-line: #c98d6b;
-  --blush: rgba(240, 140, 130, 0.28);
-  --hair: #3b2a20;
-  --iris: #5a3d2b;
-  --lash: #2b1d16;
-  --lips: #c0626a;
-  --mouth: #4a1820;
-  --tongue: #d4707a;
-  --blazer: #2c3e63;
-  --blazer-lapel: #243453;
-  --shirt: #f5f5f2;
+  --skin: #fde6d6;
+  --skin-shade: #f5c9b3;
+  --skin-line: #d9967c;
+  --blush: #ff8f8f;
+  --blush-line: #f08080;
+  --hair: #6b4232;
+  --hair-dark: #4a2b22;
+  --hair-light: #8a5a44;
+  --hair-shine: #e8b9a0;
+  --iris: #4f7fd6;
+  --iris-dark: #26346e;
+  --iris-light: #a8d4ff;
+  --pupil: #18183a;
+  --lash: #2a1a1e;
+  --lips: #b0545c;
+  --mouth: #8c3440;
+  --tongue: #f08f96;
+  --blazer: #3d4a6b;
+  --blazer-lapel: #323d5a;
+  --shirt: #fbfbf8;
+  --shirt-shade: #e4e6ec;
   font-family: system-ui, sans-serif;
   color: #1f2430;
 }
@@ -45,7 +53,7 @@ main {
 }
 
 #avatar { width: 100%; height: 100%; display: block; }
-.eye-white { fill: #fdfdfb; }
+.eye-white { fill: #fbfdff; }
 
 #debug {
   position: absolute;
