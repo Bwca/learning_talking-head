@@ -28,6 +28,10 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
 
 - **Lip sync** uses Piper's own phoneme durations, so the timings are exact and there's no
   extra analysis step. Phonemes map to 9 mouth shapes (Preston Blair set, `A`–`H`, `X`).
+  Tongue and throat consonants (t, d, n, k, g, h) take the shape of the vowel next to
+  them, as real mouths do. Only s, z, sh, th and "ee" show the teeth (`B`). Mapping every
+  consonant to `B` made it half of all speech, and the avatar looked like it was grinning.
+  Tests: `.venv/bin/python -m unittest discover tests`.
 - **Mouth** is drawn from continuous parameters (open, width, round, teeth, tongue) that
   ease toward each viseme's target, so shapes blend (coarticulation) instead of snapping.
   Audio loudness scales the opening slightly for emphasis.

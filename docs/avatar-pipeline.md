@@ -26,7 +26,7 @@ with a prompt describing each one.
 
 | role | region | required | used for |
 |---|---|---|---|
-| `mouth_B` | mouth | yes | lips apart, teeth together (s, t, ee) |
+| `mouth_B` | mouth | yes | lips apart, teeth together (s, z, sh, ee) |
 | `mouth_C` | mouth | yes | half open (eh, uh) |
 | `mouth_D` | mouth | yes | wide open (ah) |
 | `mouth_F` | mouth | yes | small rounded "oo" |

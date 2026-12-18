@@ -2,7 +2,7 @@
 
 Mouth shapes follow the classic Preston Blair / Rhubarb set:
   A  closed lips (m, b, p)
-  B  slightly open, teeth together (most consonants, "ee")
+  B  slightly open, teeth together (s, z, sh, th, "ee")
   C  open (eh, ae, uh)
   D  wide open (ah)
   E  slightly rounded (aw, er, r)
@@ -16,8 +16,8 @@ from __future__ import annotations
 
 _GROUPS = {
     "A": "pbm",
-    "B": "tdkgnŋszʃʒθðjhçxʔiɪɾ",
-    "C": "eɛæəʌɐ",
+    "B": "szʃʒθðji",
+    "C": "eɛæəʌɐɪ",  # ɪ (sit) is relaxed, not the spread "ee"
     "D": "aɑ",
     "E": "ɔɒɜɚɝɹro",
     "F": "uʊwʍ",
@@ -25,6 +25,15 @@ _GROUPS = {
     "H": "lɫ",
 }
 PHONEME_TO_VISEME = {ph: vis for vis, chars in _GROUPS.items() for ph in chars}
+
+# Consonants made with the tongue or throat (t, d, n, k, g, h...) barely shape the
+# lips: the mouth keeps the shape of the vowel next to them (coarticulation).
+# Mapping them all to B made B half of all speech, and B shows the teeth, so the
+# avatar looked like it was grinning. They borrow a neighbouring vowel's shape.
+NEUTRAL = set("tdkgnŋhçxʔɾ")
+VOWEL_SHAPES = set("BCDEF")
+# A consonant doesn't open the jaw all the way: borrowing "ah" gives "eh".
+SOFTER = {"D": "C"}
 
 # Silence / boundary markers.
 REST = set("^$_.,;:!?—…\"'()")
@@ -53,7 +62,7 @@ def alignments_to_cues(alignments, sample_rate: int, offset: float = 0.0) -> lis
             t += dur
             continue
 
-        vis = "X" if ph in REST or ph in MERGE_PREV else PHONEME_TO_VISEME.get(ph, "B")
+        vis = "X" if ph in REST or ph in MERGE_PREV else "~" if ph in NEUTRAL else PHONEME_TO_VISEME.get(ph, "~")
         start = t - carry
         t += dur
         carry = 0.0
@@ -64,6 +73,29 @@ def alignments_to_cues(alignments, sample_rate: int, offset: float = 0.0) -> lis
         else:
             cues.append({"start": round(start, 4), "end": t, "viseme": vis, "ph": ph})
 
+    cues = _resolve_neutral(cues)
     for c in cues:
         c["end"] = round(c["end"], 4)
     return cues
+
+
+def _resolve_neutral(cues: list[dict]) -> list[dict]:
+    """Give each neutral consonant ("~") the shape of the next vowel, else the
+    previous one, else C; then merge neighbours that ended up the same."""
+    for i, c in enumerate(cues):
+        if c["viseme"] != "~":
+            continue
+        shape = None
+        for j in (i + 1, i - 1):
+            if 0 <= j < len(cues) and cues[j]["viseme"] in VOWEL_SHAPES:
+                shape = cues[j]["viseme"]
+                break
+        c["viseme"] = SOFTER.get(shape, shape) if shape else "C"
+    merged: list[dict] = []
+    for c in cues:
+        if merged and merged[-1]["viseme"] == c["viseme"]:
+            merged[-1]["end"] = c["end"]
+            merged[-1]["ph"] += c["ph"]
+        else:
+            merged.append(dict(c))
+    return merged
