@@ -149,11 +149,20 @@ node agent/bin/avatar-agent.js elf --provider ollama       # with a local vision
 
 See [docs/agent.md](docs/agent.md).
 
-## Alternatives tried
+## Inochi2D puppets
 
-[docs/inochi2d-trial.md](docs/inochi2d-trial.md): Inochi2D (rigged 2D puppets, BSD-2-Clause).
-It can be driven by our speech timings. The browser options are a prototype (Inox2D) or blocked
-(the 0.9 nightly), and every character needs layered art and rigging by hand.
+Rigged 2D puppets bend a layered drawing instead of switching pictures: the mouth opens
+smoothly, the eyelids close, the head turns, and the hair swings. Two example puppets, Aka and
+Midori (CC-BY-4.0, by seagetch), run in the page through Inox2D compiled to WebAssembly:
+
+```sh
+scripts/get-puppets.sh        # once: downloads the puppets (about 38 MB, not in git)
+# then pick "aka (Inochi2D)" in the Avatar menu, or open /?avatar=puppet:aka
+```
+
+See [docs/inochi2d-puppets.md](docs/inochi2d-puppets.md). The evaluation that led there is in
+[docs/inochi2d-trial.md](docs/inochi2d-trial.md). A puppet of your own needs layered art and a
+rig made in Inochi Creator.
 
 ## Components and licences (all FOSS)
 
@@ -165,4 +174,7 @@ It can be driven by our speech timings. The browser options are a prototype (Ino
 | FastAPI / uvicorn | MIT / BSD-3 |
 | Pillow (sprite tooling) | MIT-CMU |
 | Node.js (avatar agent; no npm dependencies at runtime) | MIT |
+| [Inox2D](https://github.com/Inochi2D/inox2d) (puppet renderer, compiled to WebAssembly) | BSD-2-Clause |
+| Rust crates in the wasm module (wasm-bindgen, glow, glam, image…) | MIT / Apache-2.0 / Zlib / BSD |
+| Example puppets Aka and Midori (seagetch), downloaded separately | CC-BY-4.0 |
 | Avatar art and code in this repo | yours |

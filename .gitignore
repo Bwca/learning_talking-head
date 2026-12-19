@@ -5,3 +5,6 @@ voices/
 tools/
 .cache/
 node_modules/
+puppet-wasm/target/
+web/puppets/*.inx
+web/puppets/*.inp

@@ -1,5 +1,8 @@
 # Inochi2D trial (December 2026)
 
+> **Update:** the Inox2D path was built and works. Aka and Midori now talk in the page; see
+> [inochi2d-puppets.md](inochi2d-puppets.md). The notes below are the evaluation that came first.
+
 Question: could [Inochi2D](https://github.com/Inochi2D) (BSD-2-Clause) replace or extend the
 image-layer avatar? It bends a layered drawing with meshes, so mouths, blinks and head turns
 move smoothly instead of switching between pictures.
@@ -19,7 +22,7 @@ Nothing from this trial is in the repo except this note. The downloads are in `~
 | Inochi Session 0.8.7 (desktop app) | yes, over VMC (OSC/UDP) | no, it's a desktop window | works, but the wrong shape for us |
 | inochi2d-ts (Three.js) | no, parameters are unimplemented | static drawing only | dead end (last change 2023) |
 | Inochi2D 0.9 nightly, WebAssembly | yes, `in_parameter_set_value` | would need our own WebGL renderer | **blocked**: its allocator can't load a puppet |
-| Inox2D (Rust → WebAssembly) | yes, `param_ctx.set(name, value)` | yes, WebGL example included | most promising; not built (needs a Rust toolchain) |
+| Inox2D (Rust → WebAssembly) | yes, `param_ctx.set(name, value)` | yes, WebGL example included | **built and in use**: [inochi2d-puppets.md](inochi2d-puppets.md) |
 
 Even if the browser part works, **a character of our own still needs layered art and hand
 rigging in Inochi Creator**. Neither the image generator nor avatarkit can do that.

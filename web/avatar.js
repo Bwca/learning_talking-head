@@ -214,7 +214,8 @@ export class Avatar {
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
     if (this.renderer) {
-      this.renderer.render({ visW: this.visW, expr: this.exprW, speaking: !!this.speech, blink, brow: s.brow, level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
+      this.renderer.render({ visW: this.visW, expr: this.exprW, speaking: !!this.speech, blink, brow: s.brow, level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy,
+        mouth: this.mouth, gazeX: s.gazeX, gazeY: s.gazeY });
       requestAnimationFrame(this.frame);
       return;
     }

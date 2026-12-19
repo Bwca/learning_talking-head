@@ -72,6 +72,7 @@ export function setupMouthTest({ avatar, say, root, caption }) {
   const layerFor = (v) => {
     const r = avatar.renderer;
     if (!r) return 'vector face';
+    if (r.describeMouth) return r.describeMouth(v);
     if (v === 'A' || v === 'X') return 'base image, closed';
     const l = r.mouthFor?.[v];
     return l ? (l === `mouth_${v}` ? l : `${l}, no ${v} image`) : 'base image';
