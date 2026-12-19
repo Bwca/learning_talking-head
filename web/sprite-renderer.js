@@ -10,9 +10,9 @@ const MOUTH_FOR = {
   E: ['mouth_E', 'mouth_C', 'mouth_F', 'mouth_D'],
   F: ['mouth_F', 'mouth_E', 'mouth_C'],
   G: ['mouth_G', 'mouth_B', 'mouth_C'],
-  H: ['mouth_C', 'mouth_B', 'mouth_D'],
+  H: ['mouth_H', 'mouth_C', 'mouth_B', 'mouth_D'],
 };
-const MOUTH_ORDER = ['mouth_B', 'mouth_G', 'mouth_C', 'mouth_E', 'mouth_F', 'mouth_D'];
+const MOUTH_ORDER = ['mouth_B', 'mouth_G', 'mouth_C', 'mouth_H', 'mouth_E', 'mouth_F', 'mouth_D'];
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 export class SpriteRenderer {

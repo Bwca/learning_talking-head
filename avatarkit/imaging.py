@@ -212,6 +212,8 @@ def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     Blending them by how much changed left the base's lip shadow half visible
     under an open mouth (a second shadow, or one overlapping the lower lip).
 
+    Lip band: see below.
+
     Nose guard: nothing above a line just under the nostrils (26 k above the
     mouth on the elf) comes from the variant. The dilated, feathered edge of `m`
     used to reach the nose, and a variant's slightly shifted nostrils showed
@@ -220,7 +222,10 @@ def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     k = geo.k
     mx, my = geo.lm.mouth
     h, w = m.shape
-    core = feather(ellipse_mask((w, h), [(mx, my + 8 * k, 27 * k, 20 * k)]), 2.5 * k)
+    # plus a flat band along the lip line out to the corners: generated mouths have the
+    # base's lip line painted out to 40-44 k (scripts/inpaint_crop.py), and a wide-mouthed
+    # base would otherwise show its line ends as faint dashes beside the new mouth
+    core = feather(ellipse_mask((w, h), [(mx, my + 8 * k, 27 * k, 20 * k), (mx, my + 2 * k, 50 * k, 9 * k)]), 2.5 * k)
     m = np.maximum(m, core)
     yy = np.arange(h, dtype=np.float32)[:, None]
     guard = np.clip((yy - (my - 20 * k)) / (4 * k), 0.0, 1.0)

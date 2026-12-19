@@ -27,12 +27,13 @@ with a prompt describing each one.
 | role | region | required | used for |
 |---|---|---|---|
 | `mouth_B` | mouth | yes | slightly open, teeth together, not a smile (s, z, sh, ee) |
-| `mouth_C` | mouth | yes | open (eh, uh, short i; also l) |
+| `mouth_C` | mouth | yes | open (eh, uh, short i; also l without `mouth_H`) |
 | `mouth_D` | mouth | yes | wide open (ah) |
 | `mouth_E` | mouth | yes | slightly rounded, no more open than C (aw, er, r) |
 | `mouth_F` | mouth | yes | puckered, small round opening (oo, oh, w) |
 | `eyes_closed` | eyes | yes | blinks |
 | `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
+| `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth |
 | `eyes_half` | eyes | no | smoother blinks |
 | `brows_up` | brows | no | questions |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |

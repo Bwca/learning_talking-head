@@ -23,7 +23,7 @@ Where this project differs from Rhubarb, on purpose:
   the neighbouring vowel instead of always using B (`server/visemes.py`). With a wide B
   image, B on every consonant made the avatar look like it was grinning. With a B drawn
   as the reference describes, going back to B for these would also be fine.
-- **H** has no image of its own; it uses C, which the reference allows as a size.
+- **H** has its own optional role, `mouth_H`. Without it, H uses C, which the reference allows as a size.
 
 ## Checking an avatar
 

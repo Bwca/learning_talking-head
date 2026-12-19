@@ -36,8 +36,10 @@ SKETCHES = {
     "mouth_E": (0.26, 0.19, None),
     "mouth_F": (0.16, 0.12, None),
     "mouth_G": (0.36, 0.08, "upper"),
+    "mouth_H": (0.29, 0.20, "tongue"),
 }
 INSIDE, LINE, TEETH, LIP = (92, 38, 44), (70, 34, 38), (244, 238, 232), (226, 150, 140)
+TONGUE = (205, 95, 100)
 
 
 def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
@@ -53,13 +55,16 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
     # colour around them; otherwise the model keeps the old shadow and draws the
     # new lower lip on top of it (it then shows as a second shadow).
     k = eye / 115
-    zone = (mx - 33 * k, my - 8 * k, mx + 33 * k, my + 28 * k)   # wider than the lips: their corners
+    zone = (mx - 40 * k, my - 8 * k, mx + 40 * k, my + 28 * k)   # wider than the lips: their corners
     ring = Image.new("L", base.size, 0)
     ImageDraw.Draw(ring).ellipse((zone[0] - 8 * k, zone[1] - 6 * k, zone[2] + 8 * k, zone[3] + 6 * k), fill=255)
     ImageDraw.Draw(ring).ellipse(zone, fill=0)
     skin = tuple(int(v) for v in ImageStat.Stat(base, ring).median)
     patch = Image.new("L", base.size, 0)
     ImageDraw.Draw(patch).ellipse(zone, fill=255)
+    # the lip line runs out to the corners at the height of the mouth landmark, where
+    # the zone above is already thin: a flat ellipse along the line covers its ends
+    ImageDraw.Draw(patch).ellipse((mx - 44 * k, my - 6 * k, mx + 44 * k, my + 6 * k), fill=255)
     im.paste(Image.new("RGB", base.size, skin), (0, 0), patch.filter(ImageFilter.GaussianBlur(3 * k)))
     top = my - h * 0.35          # the opening grows mostly downwards from the lip line
     box = (mx - w / 2, top, mx + w / 2, top + h)
@@ -69,11 +74,13 @@ def sketch(base: Image.Image, role: str, landmarks: dict) -> Image.Image:
         d.chord((box[0], top - h * 0.6, box[2], top + h * 1.6), 180, 360, fill=TEETH, outline=LINE, width=line)
         d.ellipse((box[0] + w * 0.06, top + h * 0.45, box[2] - w * 0.06, top + h * 1.5), fill=LIP)
         return im.filter(ImageFilter.GaussianBlur(0.8))
-    if teeth:                    # lips around the teeth, or the model draws a bare grimace
+    if teeth == "teeth":         # lips around the teeth, or the model draws a bare grimace
         d.ellipse((box[0] + w * 0.1, box[1] - h * 0.15, box[2] - w * 0.1, box[3] + h * 0.5), fill=LIP)
-    d.ellipse(box, fill=TEETH if teeth else INSIDE, outline=LINE, width=line)
-    if not teeth:                # a hint of the upper teeth, as the hand-made set has
+    d.ellipse(box, fill=TEETH if teeth == "teeth" else INSIDE, outline=LINE, width=line)
+    if teeth in (None, "tongue"):  # a hint of the upper teeth, as the hand-made set has
         d.chord((mx - w * 0.36, top + 1, mx + w * 0.36, top + h * 0.45), 180, 360, fill=TEETH)
+    if teeth == "tongue":        # l: tongue tip up behind the upper teeth, dark gaps beside it
+        d.ellipse((mx - w * 0.16, top + h * 0.35, mx + w * 0.16, top + h * 0.98), fill=TONGUE)
     return im.filter(ImageFilter.GaussianBlur(0.8))
 
 
@@ -157,6 +164,16 @@ def main() -> int:
 
     # paste back only inside the (slightly grown, feathered) mask
     soft = mask.crop(crop).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(6))
+    if a.sketch in SKETCHES:
+        # The model likes to redraw the nose too (longer, darker tip). Keep the base
+        # above the upper lip: from 17 k above the mouth nothing changes, from 13 k on
+        # everything may. The tallest opening (D) starts about 10 k above the mouth.
+        (lx, ly), (rx, ry), (mx, my) = landmarks["eye_left"], landmarks["eye_right"], landmarks["mouth"]
+        k = ((rx - lx) ** 2 + (ry - ly) ** 2) ** 0.5 / 115
+        top, bottom = my - 17 * k - crop[1], my - 13 * k - crop[1]
+        ramp = Image.linear_gradient("L").resize((side, side))        # 0 at the top row, 255 at the bottom
+        ramp = ramp.point(lambda v: int(255 * min(1.0, max(0.0, (v / 255 * side - top) / (bottom - top)))))
+        soft = ImageChops.multiply(soft, ramp)
     result = base.copy()
     result.paste(patch, crop[:2], soft)
     result.save(a.out)

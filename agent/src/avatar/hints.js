@@ -13,6 +13,7 @@ export const HINTS = {
   mouth_E: ["oh", "round"],
   mouth_F: ["oo", "pucker", "kiss", "whistle"],
   mouth_G: ["bite", "fv", "f_v"],
+  mouth_H: ["tongue", "ll"],
   eyes_closed: ["closed", "blink", "sleep"],
   eyes_half: ["half", "sleepy", "drowsy", "squint"],
   brows_up: ["brow", "brows", "raised", "curious"],

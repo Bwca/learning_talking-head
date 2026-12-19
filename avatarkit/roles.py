@@ -24,7 +24,7 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "at rest and corners not raised (not a smile), as when saying 'ee' or 's'",
          required=True, visemes=("B",)),
     Role("mouth_C", "mouth", "mouth open, jaw relaxed and dropped a little, as when saying 'eh'",
-         required=True, visemes=("C", "H")),
+         required=True, visemes=("C",)),
     Role("mouth_D", "mouth", "mouth wide open, jaw dropped, as when saying 'ah'", required=True, visemes=("D",)),
     Role("mouth_E", "mouth", "slightly rounded mouth, open no more than for 'eh', as when saying 'aw' or 'er'",
          required=True, visemes=("E",)),
@@ -32,6 +32,8 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "as when saying 'oo' or 'w'", required=True, visemes=("F",)),
     Role("mouth_G", "mouth", "upper teeth resting on the lower lip, mouth nearly closed, no lower teeth, "
          "as when saying 'f' or 'v'", visemes=("G",)),
+    Role("mouth_H", "mouth", "mouth open a little more than for 'eh', tongue tip raised behind the upper "
+         "teeth, as when saying 'l'", visemes=("H",)),
     Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
     Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged"),

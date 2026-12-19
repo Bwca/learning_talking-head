@@ -39,7 +39,7 @@ export function roleTask(role, info, { rejected = [], budget, canGenerate }) {
 }
 
 export const REVIEW_SYSTEM = `You review a finished 2D avatar. Each tile of the contact sheet is the base face with one layer applied, labelled with its role.
-Mouth roles (mouth_B..mouth_G) are lip-sync shapes: B lips apart with teeth, C half open, D wide open, E rounded "oh", F small "oo", G teeth on lower lip.
+Mouth roles (mouth_B..mouth_H) are lip-sync shapes: B lips apart with teeth clenched, C half open, D wide open, E slightly rounded "aw", F puckered "oo", G upper teeth on lower lip, H open with the tongue raised ("l").
 eyes_closed / eyes_half are blinks. expr_<name> is an expression's eyes and brows; exprm_<name> is its mouth.
 Flag a role (flag_role) only if its tile clearly shows the wrong thing or looks broken (doubled features, ghosting, visible patch, misplaced mouth).
 Then call finish_review with a one-sentence summary.`;

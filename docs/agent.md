@@ -304,6 +304,29 @@ only the upper teeth, resting on a lower lip pushed up over them. avatarkit's sh
 check, calibrated on the hand-made elf's wider G, calls the result "more like C" (a
 warning only).
 
+On a second avatar (bald-dude: a separately drawn set whose G, E and missing H were
+weak), the same method was run by hand for those three shapes, with 3–4 seeds each:
+
+| shape | tries | good | the others |
+|---|---|---|---|
+| G (f, v) | 3 | seed 2 | too faint; nearly closed (check: "looks closed") |
+| E (aw) | 4 | seed 4 (no warnings) | nearly closed; a dark blob with a stray line above it (twice) |
+| H (l) | 4 | seed 4 (no warnings) | no upper teeth and a doubled lower lip; tongue sticking out over the lip; a blob |
+
+Fixes that came out of it:
+
+- His closed lips are wider than the elf's. The sketch now paints out a band along the
+  whole lip line (to 44 k), and the mouth layer replaces that band outright
+  (`mouth_layer_mask`, to 50 k). Before, the old line's ends showed as dashes beside the
+  new mouth.
+- FLUX also redrew the nose tip, and the soft edge of the layer let it through as a
+  smudge. The generator now pastes nothing above 17 k over the mouth, fading in to 13 k.
+  The tallest sketch (D) starts about 12 k above the mouth, so this can't go lower.
+- Two results had a 2 px dot beside a mouth corner and a faint mark under the nose
+  (inside the 13–17 k fade). They were painted over with the base's pixels before assigning.
+
+Pick by eye: the checks passed some of the failures above, or only warned about them.
+
 Used memory rises by about 4.5 GB while generating. The weights are memory-mapped, so
 they sit in the page cache.
 

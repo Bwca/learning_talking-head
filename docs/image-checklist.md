@@ -44,12 +44,13 @@ extension; spaces are fine but underscores are safer).
 | `mouth_F.png` | Lips **puckered forward** with a **small round opening**, narrower than at rest. | "oo" (food), "oh" (go), w |
 | `eyes_closed.png` | Eyes fully closed and relaxed (as in a blink), mouth as in the base. | blinking |
 
-### Recommended: 2 images
+### Recommended: 3 images
 
 | file | what it shows | for |
 |---|---|---|
 | `mouth_G.png` | **Upper teeth resting on the lower lip**, lower lip tucked under them slightly, mouth nearly closed, no lower teeth. | f, v |
 | `eyes_half.png` | Eyes half closed. | smoother blinks |
+| `mouth_H.png` | Mouth open a little more than C, **tongue tip raised** behind the upper teeth. | l (without it, l uses `mouth_C`) |
 
 ### Optional
 
@@ -66,7 +67,8 @@ An expression image changes eyes, brows and mouth together. Its eyes and brows s
 while the avatar talks, and its mouth shows while it is silent. Any `expr_<name>.png`
 works.
 
-There is no separate image for **H** (l with the tongue up): it uses `mouth_C`.
+The mouth images can also be generated from the base, so they match it exactly
+everywhere except the mouth: see "Generating missing images" in [agent.md](agent.md).
 
 ## Prompts
 

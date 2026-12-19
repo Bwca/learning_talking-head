@@ -31,6 +31,7 @@ MOUTH_OPEN = {             # role: (error below, warn below, warn above, error a
     "mouth_E": (0.15, 0.20, 0.50, None),
     "mouth_F": (None, None, 0.20, 0.28),
     "mouth_G": (None, 0.09, 0.30, 0.40),
+    "mouth_H": (0.15, 0.20, 0.55, None),
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
 
@@ -44,9 +45,10 @@ MOUTH_SHAPES = {
     "mouth_E": (0.33, 0.93, 0.03),
     "mouth_F": (0.10, 1.02, 0.0),
     "mouth_G": (0.125, 1.30, 0.05),
+    "mouth_H": (0.30, 1.02, 0.02),     # estimate (no measured set yet): between C and D
 }
 SHAPE_SCALE = (0.08, 0.15, 0.04)   # how much each measure may differ before it counts
-SHAPE_FAMILY = {"mouth_G": "mouth_B"}
+SHAPE_FAMILY = {"mouth_G": "mouth_B", "mouth_H": "mouth_C"}   # look-alikes count as one
 
 
 def relative_open(metrics: dict) -> float:
