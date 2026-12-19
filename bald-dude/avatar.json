@@ -1,81 +1,9 @@
 {
   "name": "bald-dude",
   "base": "neutral.jpeg",
-  "landmarks": {
-    "eye_left": [
-      176,
-      325
-    ],
-    "eye_right": [
-      337,
-      322
-    ],
-    "mouth": [
-      256,
-      471
-    ]
-  },
-  "crop": [
-    24,
-    40,
-    488,
-    740
-  ],
+  "landmarks": {"eye_left": [176, 325], "eye_right": [337, 322], "mouth": [256, 471]},
+  "crop": [24, 40, 488, 740],
   "style": "anime illustration, bald man with brown eyes and thick dark eyebrows, black t-shirt, dark grey background",
-  "roles": {
-    "eyes_closed": {
-      "file": "eyes_closed.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "eyes_half": {
-      "file": "eyes_half.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "brows_up": {
-      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
-    },
-    "expr_smile": {
-      "file": "expr_smile.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "expr_sad": {
-      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
-    },
-    "expr_thinking": {
-      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
-    },
-    "expr_angry": {
-      "file": "expr_angry.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "mouth_B": {
-      "file": "mouth_B.jpeg",
-      "note": "agent: named after the role and passed the checks; warnings: content, shape"
-    },
-    "mouth_C": {
-      "file": "mouth_C.jpeg",
-      "note": "agent: named after the role and passed the checks; warnings: content, shape"
-    },
-    "mouth_D": {
-      "file": "mouth_D.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "mouth_E": {
-      "file": "mouth_E.jpeg",
-      "note": "agent: named after the role and passed the checks; warnings: shape"
-    },
-    "mouth_F": {
-      "file": "mouth_F.jpeg",
-      "note": "agent: passed every check with no warnings"
-    },
-    "mouth_G": {
-      "file": "mouth_G.jpeg",
-      "note": "agent: named after the role and passed the checks; warnings: content, shape"
-    },
-    "expr_surprised": {
-      "skipped": "drawn in a different style (huge cartoon eyes, no brows); the upper-face layer ghosts"
-    }
-  },
   "persona": {
     "name": "Marcus",
     "lines": [
@@ -86,5 +14,45 @@
       "How do you approach a bug that only shows up in production?",
       "Thank you for your time. We'll be in touch by the end of the week."
     ]
+  },
+  "roles": {
+    "eyes_closed": {"file": "eyes_closed.jpeg", "note": "agent: passed every check with no warnings"},
+    "eyes_half": {"file": "eyes_half.jpeg", "note": "agent: passed every check with no warnings"},
+    "brows_up": {
+      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
+    },
+    "expr_smile": {"file": "expr_smile.jpeg", "note": "agent: passed every check with no warnings"},
+    "expr_sad": {
+      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
+    },
+    "expr_thinking": {
+      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)"
+    },
+    "expr_angry": {"file": "expr_angry.jpeg", "note": "agent: passed every check with no warnings"},
+    "mouth_B": {
+      "file": "mouth_B.jpeg",
+      "note": "agent: named after the role and passed the checks; warnings: content, shape"
+    },
+    "mouth_C": {
+      "file": "mouth_C.jpeg",
+      "note": "agent: named after the role and passed the checks; warnings: content, shape"
+    },
+    "mouth_D": {"file": "mouth_D.jpeg", "note": "agent: passed every check with no warnings"},
+    "mouth_E": {
+      "file": "mouth_E-gen.png",
+      "note": "generated from the base: scripts/inpaint_crop.py --sketch mouth_E (FLUX.1-schnell)"
+    },
+    "mouth_F": {"file": "mouth_F.jpeg", "note": "agent: passed every check with no warnings"},
+    "mouth_G": {
+      "file": "mouth_G-gen.png",
+      "note": "generated from the base: scripts/inpaint_crop.py --sketch mouth_G (FLUX.1-schnell)"
+    },
+    "expr_surprised": {
+      "skipped": "drawn in a different style (huge cartoon eyes, no brows); the upper-face layer ghosts"
+    },
+    "mouth_H": {
+      "file": "mouth_H-gen.png",
+      "note": "generated from the base: scripts/inpaint_crop.py --sketch mouth_H (FLUX.1-schnell)"
+    }
   }
 }

@@ -10,7 +10,7 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
     font: 17px/1.5 system-ui, "Noto Sans", sans-serif; }
   main { height: 100%; }
-  section { display: none; height: 100%; padding: 28px 40px 80px; max-width: 1280px; margin: 0 auto;
+  section { display: none; height: 100%; overflow-y: auto; padding: 28px 40px 80px; max-width: 1280px; margin: 0 auto;
     grid-template-columns: minmax(300px, 1fr) minmax(0, 1.7fr); gap: 32px; align-items: start; }
   section.on { display: grid; }
   section.wide { grid-template-columns: 1fr; }
@@ -56,6 +56,7 @@
       <li><b>Review</b> — look at the result; fix what the automatic checks missed.</li>
       <li><b>Persona</b> — what the character says.</li>
       <li><b>Test</b> — the page, and the mouth test with held sounds.</li>
+      <li><b>Better mouths</b> — repaint weak shapes from the base, so they can't drift.</li>
     </ol>
     <p>Everything is free and open source: Piper for speech, Pillow for the image work, a small Node agent, and,
       optionally, local models (Qwen2.5-VL through llama.cpp to look at images, FLUX.1-schnell through stable-diffusion.cpp to draw missing ones).</p>
@@ -269,6 +270,71 @@ avatarkit build bald-dude</code></pre>
   </div>
 </section>
 
+<section id="repaint">
+  <div>
+    <p class="step">Step 7 · Better mouths</p>
+    <h2>Repaint weak mouths from the base</h2>
+    <p>Images generated one by one never match exactly: eyes, shading and line weight drift. So instead of a new picture,
+      only the mouth of <code>neutral.jpeg</code> is repainted. Everything else stays pixel-identical.</p>
+    <ol>
+      <li>Paint out the closed lips with the skin colour around them.</li>
+      <li>Sketch the target shape from the reference chart: an opening, teeth, tongue.</li>
+      <li>FLUX.1-schnell (Apache-2.0, via stable-diffusion.cpp) redraws a zoomed crop at strength 0.55, so it keeps
+        the sketch's shape but draws it in the base's style.</li>
+      <li>Paste back only the mouth, colour-matched. Everything above the upper lip stays the base.</li>
+    </ol>
+    <pre><code>avatarkit mask bald-dude mouth_G mask.png
+scripts/inpaint_crop.py --base bald-dude/neutral.jpeg \
+  --mask mask.png --sketch mouth_G --pad 2.2 --seed 2 \
+  --prompt "anime ..., upper teeth resting on the lower lip" \
+  --out bald-dude/mouth_G-gen.png</code></pre>
+    <p>About 5 minutes per image on this CPU. Of 11 tries, 3 were good (G, E and H, one each). The rest came out closed, as blobs, or with the tongue
+      sticking out, so run 2–4 seeds per shape and pick by eye. The agent can do the same with <code>--gen-cmd</code>.</p>
+  </div>
+  <figure><img src="img/sketch-to-mouth.webp" alt="Base, sketches and FLUX results for G and H"><figcaption>
+    The sketch fixes the shape; FLUX turns it into the base's style.</figcaption></figure>
+</section>
+
+<section id="repaint-fixes">
+  <div>
+    <p class="step">Step 7 · Better mouths</p>
+    <h2>What needed fixing on the way</h2>
+    <ul>
+      <li><b>Leftover lip ends.</b> His closed lips are wide. The erase step and the mouth layer only covered the
+        middle, so the old line's ends showed as dashes beside the new mouth. Both now cover a band along the
+        whole lip line.</li>
+      <li><b>Nose drift.</b> FLUX redrew the nose tip as well, which showed as a smudge whenever that mouth was on screen.
+        The generator now keeps the base above the upper lip.</li>
+      <li><b>Hand touch-ups.</b> Two results had a dot next to the mouth corner and a faint mark under the nose.
+        These were painted over with the base's skin before assigning.</li>
+      <li><b>A new shape, H</b> (l, tongue raised). This role is new; before, l borrowed C.</li>
+    </ul>
+    <pre><code>avatarkit assign bald-dude mouth_G mouth_G-gen.png
+avatarkit assign bald-dude mouth_E mouth_E-gen.png
+avatarkit assign bald-dude mouth_H mouth_H-gen.png
+avatarkit build bald-dude</code></pre>
+  </div>
+  <figure><img src="img/held-before-after.webp" alt="AW, F V and L before and after"><figcaption>
+    Top: the separately generated images. Bottom: repainted from the base. AW is now rounded, F V shows the upper teeth on the lower lip
+    instead of a grin, and L has its own shape.</figcaption></figure>
+</section>
+
+<section id="held-after" class="wide">
+  <div>
+    <p class="step">Step 7 · Better mouths</p>
+    <h2>Held sounds, after</h2>
+    <figure><img src="img/held-sounds-after.webp" alt="Ten held mouth shapes after repainting"></figure>
+    <table>
+      <tr><th>sound</th><th>shape</th><th>image</th><th>verdict</th></tr>
+      <tr><td>EE, EH, AH, M B P</td><td>B, C, D, A</td><td>your images / the base</td><td class="ok">good</td></tr>
+      <tr><td>AW</td><td>E</td><td>repainted</td><td class="ok">good — slightly rounded, a little open</td></tr>
+      <tr><td>O, OO</td><td>F</td><td>your image</td><td>ok — faint crease lines at the corners come from the source image; a candidate for repainting next</td></tr>
+      <tr><td>F V</td><td>G</td><td>repainted</td><td class="ok">good — upper teeth on the lower lip</td></tr>
+      <tr><td>L</td><td>H</td><td>repainted</td><td class="ok">good — open, tongue up behind the teeth</td></tr>
+    </table>
+  </div>
+</section>
+
 <section id="summary" class="wide">
   <div>
     <h2>Summary</h2>
@@ -279,6 +345,7 @@ avatarkit build bald-dude</code></pre>
       <tr><td>landmarks, crop</td><td><code>/studio.html</code></td><td>a minute</td></tr>
       <tr><td>roles, checks, build</td><td><code>node agent/bin/avatar-agent.js DIR</code></td><td>41 s (rules provider)</td></tr>
       <tr><td>review</td><td><code>avatarkit sheet DIR out.png</code>, then <code>skip</code> / <code>assign --force</code></td><td>a minute</td></tr>
+      <tr><td>weak mouths</td><td><code>scripts/inpaint_crop.py --sketch mouth_X</code>, 2–4 seeds</td><td>~5 min per try</td></tr>
       <tr><td>persona</td><td><code>"persona"</code> in avatar.json, rebuild</td><td>a minute</td></tr>
       <tr><td>test</td><td><code>/?avatar=NAME</code> → Mouth test</td><td>a few minutes</td></tr>
     </table>
@@ -287,6 +354,7 @@ avatarkit build bald-dude</code></pre>
       <li>Thresholds tuned on one artist didn't fit another. Openness is now relative to each avatar's own closed mouth.</li>
       <li>Name files after their roles. It is the strongest hint the offline agent has.</li>
       <li>Always look at the sheet. An image in another art style can pass every measurement.</li>
+      <li>Repainting the mouth on the base beats generating whole new faces: nothing else can drift. Expect to pick from a few seeds.</li>
     </ul>
   </div>
 </section>

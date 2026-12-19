@@ -20,16 +20,16 @@
     },
     "exprm_angry": {
       "file": "exprm_angry.png",
-      "x": 172,
+      "x": 171,
       "y": 414,
-      "w": 120,
+      "w": 122,
       "h": 62
     },
     "exprm_smile": {
       "file": "exprm_smile.png",
-      "x": 167,
+      "x": 163,
       "y": 414,
-      "w": 133,
+      "w": 143,
       "h": 55
     },
     "eyes_closed": {
@@ -50,43 +50,50 @@
       "file": "mouth_B.png",
       "x": 171,
       "y": 399,
-      "w": 130,
+      "w": 136,
       "h": 87
     },
     "mouth_C": {
       "file": "mouth_C.png",
-      "x": 172,
+      "x": 171,
       "y": 396,
-      "w": 121,
+      "w": 122,
       "h": 97
     },
     "mouth_D": {
       "file": "mouth_D.png",
-      "x": 172,
+      "x": 171,
       "y": 395,
-      "w": 120,
+      "w": 122,
       "h": 88
     },
     "mouth_E": {
       "file": "mouth_E.png",
-      "x": 172,
-      "y": 399,
-      "w": 121,
-      "h": 86
+      "x": 171,
+      "y": 409,
+      "w": 122,
+      "h": 71
     },
     "mouth_F": {
       "file": "mouth_F.png",
       "x": 172,
       "y": 394,
-      "w": 120,
+      "w": 121,
       "h": 79
     },
     "mouth_G": {
       "file": "mouth_G.png",
-      "x": 165,
-      "y": 400,
-      "w": 137,
-      "h": 86
+      "x": 171,
+      "y": 407,
+      "w": 122,
+      "h": 69
+    },
+    "mouth_H": {
+      "file": "mouth_H.png",
+      "x": 171,
+      "y": 409,
+      "w": 122,
+      "h": 71
     }
   },
   "persona": {
