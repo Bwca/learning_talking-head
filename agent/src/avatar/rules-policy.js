@@ -9,7 +9,10 @@
  *      the role are only checked for mouth and eye roles, which the automatic
  *      content checks can judge; expressions and brows need a name hint (or a
  *      vision model)
- *   3. accept the first one that passes with no warnings; once the candidates or
+ *   3. accept the first one that passes with no warnings, or the image named after
+ *      the role if it passes (the person who named it has seen it; warnings are
+ *      heuristics, so a passing own-name file beats a cleaner-measuring stranger);
+ *      once the candidates or
  *      the check budget run out, accept the best that passed (fewest warnings,
  *      then lowest alignment error)
  *   4. if none passed and a generator is available, generate and check new ones
@@ -52,6 +55,12 @@ export function avatarPolicy({ messages, tools }) {
   const warnings = (/** @type {CheckResult} */ c) => c.problems.filter((p) => p.level === "warn").length;
   const clean = passed.find((c) => warnings(c) === 0);
   if (clean) return accept(clean, "passed every check with no warnings");
+  const ownNames = new Set(list.candidates.filter((c) => c.hint >= 3).map((c) => c.file));
+  const own = passed.find((c) => ownNames.has(c.file));
+  if (own) {
+    const warns = own.problems.filter((p) => p.level === "warn").map((p) => p.code).join(", ");
+    return accept(own, `named after the role and passed the checks; warnings: ${warns}`);
+  }
 
   if (!outOfChecks) {
     const queue = [

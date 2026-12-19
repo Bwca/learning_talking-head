@@ -111,10 +111,13 @@ results instead of images:
 
 1. It checks likely candidates first and accepts the first one that passes with no
    warnings.
-2. If every pass had warnings, it takes the one with the fewest warnings.
-3. For mouth and eye roles it also tries unnamed images. Their content can be measured
+2. If a file named after the role (`mouth_C.jpeg` for `mouth_C`) passes, it takes that one,
+   warnings or not: the warnings are heuristics, and whoever named the file has seen it.
+   (On bald-dude, `mouth_G.jpeg` measured "cleaner" as C than `mouth_C.jpeg` did.)
+3. Otherwise, if every pass had warnings, it takes the one with the fewest warnings.
+4. For mouth and eye roles it also tries unnamed images. Their content can be measured
    (how open the eyes are; how open and wide the mouth is, and whether teeth show).
-4. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
+5. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
    because rules can't tell a smile from a frown.
 
 On the elf images, the rules provider reproduces the hand-picked set. With all files

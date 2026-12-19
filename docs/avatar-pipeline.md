@@ -140,6 +140,12 @@ layer would look broken; a **warn** means it's usable but worth a look. The thre
 in `avatarkit/checks.py`. They were tuned on the elf set (768 px images, about 115 px
 between the eyes).
 
+Mouth openness (the share of the mouth region that isn't skin) depends on the art style:
+the elf's closed mouth measures 0.07, bald-dude's thick dark lips 0.23. So openness is
+compared relative to each avatar's own base (`relative_open`): the per-role ranges are
+for a base of 0.07, and an avatar whose base measures more is shifted down by the
+difference. Without that, every open bald-dude mouth was rejected as "too open".
+
 | code | catches | metric |
 |---|---|---|
 | `scale` | face drawn at a very different size (alignment hit the search limit) | `scale_at_limit` |

@@ -60,6 +60,13 @@ test("rules: with only warned passes, keep checking, then take the best", () => 
   assert.deepEqual(decide(history("mouth_D", c, all)), { name: "accept_candidate", arguments: { file: "b.png", reason: "best of 3 checked; warnings: tone" } });
 });
 
+test("rules: a passing file named after the role beats a cleaner stranger", () => {
+  const c = [{ file: "mouth_C.png", hint: 3 }, { file: "mouth_G.png", hint: 0 }];
+  const r = decide(history("mouth_C", c, [check("mouth_C.png", true, 2)]));
+  assert.equal(r?.name, "accept_candidate");
+  assert.equal(r?.arguments.file, "mouth_C.png");
+});
+
 test("rules: unnamed images are checked for mouths but not for expressions", () => {
   const c = [{ file: "img1.png", hint: 0 }, { file: "img2.png", hint: 0, assigned_to: "mouth_C" }];
   assert.equal(decide(history("mouth_E", c))?.arguments.file, "img1.png");

@@ -20,6 +20,10 @@ LEAK_FAIL = 0.65              # e.g. hands or hair in front of the face, differe
 # anime set: clear misses are errors, borderline values only warnings.
 #   eye_open_ratio: eye white + iris visible, relative to the base
 #   mouth_open:     share of the mouth region that isn't skin (base is ~0.07)
+# Openness is compared relative to the avatar's own base: thick or dark lips count as
+# "not skin", so a closed mouth measures 0.07 on the elf but 0.23 on bald-dude. The
+# ranges below are for a base of REFERENCE_BASE_OPEN; other avatars are shifted.
+REFERENCE_BASE_OPEN = 0.07
 MOUTH_OPEN = {             # role: (error below, warn below, warn above, error above)
     "mouth_B": (None, 0.09, 0.30, 0.40),
     "mouth_C": (0.12, 0.15, 0.40, 0.50),
@@ -45,9 +49,16 @@ SHAPE_SCALE = (0.08, 0.15, 0.04)   # how much each measure may differ before it 
 SHAPE_FAMILY = {"mouth_G": "mouth_B"}
 
 
+def relative_open(metrics: dict) -> float:
+    """Mouth openness moved onto the elf's scale, so one set of ranges fits every avatar."""
+    base = metrics.get("mouth_open_base")
+    shift = (base - REFERENCE_BASE_OPEN) if base is not None and base > REFERENCE_BASE_OPEN else 0.0
+    return round(metrics["mouth_open"] - shift, 3)
+
+
 def closest_mouth(metrics: dict) -> tuple[str, dict[str, float]]:
     """The mouth shape whose typical measurements are nearest, and the distance to each."""
-    v = (metrics["mouth_open"], metrics.get("mouth_w_ratio", 1.0), metrics.get("teeth", 0.0))
+    v = (relative_open(metrics), metrics.get("mouth_w_ratio", 1.0), metrics.get("teeth", 0.0))
     dist = {r: round(sum(((a - b) / sc) ** 2 for a, b, sc in zip(v, p, SHAPE_SCALE)) ** 0.5, 2)
             for r, p in MOUTH_SHAPES.items()}
     return min(dist, key=dist.get), dist
@@ -99,8 +110,9 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                 add("warn", "content", "eyes look fully closed rather than half closed")
         elif region in ("mouth", "upper", "expr") and eyes < 0.5:
             add("warn", "content", f"eyes look partly closed ({eyes:.0%} of the base); the face may blink oddly")
-    mo = metrics.get("mouth_open")
-    if mo is not None and role_name in MOUTH_OPEN:
+    raw_mo = metrics.get("mouth_open")
+    if raw_mo is not None and role_name in MOUTH_OPEN:
+        mo = relative_open(metrics)
         err_lo, warn_lo, warn_hi, err_hi = MOUTH_OPEN[role_name]
         if err_lo is not None and mo < err_lo:
             add("error", "content", f"mouth is not open enough for {role_name} (openness {mo:.2f})")
@@ -110,7 +122,7 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
             add("error", "content", f"mouth is too open for {role_name} (openness {mo:.2f})")
         elif warn_hi is not None and mo > warn_hi:
             add("warn", "content", f"mouth is more open than expected for {role_name} (openness {mo:.2f})")
-        if mo < metrics.get("mouth_open_base", 0) + 0.015:
+        if raw_mo < metrics.get("mouth_open_base", 0) + 0.015:
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")
