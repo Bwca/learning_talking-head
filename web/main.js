@@ -101,7 +101,7 @@ const EXPR_RULES = [
   ['sad', /\b(sorry|unfortunately|regret|sadly)\b/i],
   // (no \b after ! or ?: there is no word boundary between "!" and a space)
   ['surprised', /\b(wow|impressive|amazing)\b|\b(really\?|oh!)/i],
-  ['angry', /\b(how dare|outrageous|furious)\b|\benough!/i],
+  ['angry', /\b(how dare|outrageous|furious|unacceptable|not acceptable)\b|\benough!/i],
 ];
 function guessExpression(text) {
   const have = avatar.renderer?.expressions || [];

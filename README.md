@@ -121,9 +121,13 @@ Eye and mouth positions are set by clicking on the base image at
 `http://localhost:8000/studio.html`. The full workflow, the roles and the checks are described in
 [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
+A step-by-step walkthrough with screenshots of one real run (the `bald-dude` folder, from
+images to a talking, tested avatar) is at `http://localhost:8000/guide/`
+([web/guide/index.html](web/guide/index.html)). Arrow keys move between slides.
+
 `expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
 their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,
-or leave it on **auto**, which picks smile, sad or surprised from keywords in the text.
+or leave it on **auto**, which picks smile, sad, surprised or angry from keywords in the text.
 Faces drawn at a very different size (big "shocked" eyes, for example) align poorly and
 are best left out.
 

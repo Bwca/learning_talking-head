@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From a folder of images to a talking head — walkthrough</title>
+<style>
+  :root { --bg: #e8ebf0; --ink: #1d2433; --muted: #5b6478; --card: #fff; --accent: #2b3a5c; --ok: #2f7d4f; --bad: #b0413e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 17px/1.5 system-ui, "Noto Sans", sans-serif; }
+  main { height: 100%; }
+  section { display: none; height: 100%; padding: 28px 40px 80px; max-width: 1280px; margin: 0 auto;
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 1.7fr); gap: 32px; align-items: start; }
+  section.on { display: grid; }
+  section.wide { grid-template-columns: 1fr; }
+  h1 { font-size: 2.1em; margin: 0.2em 0 0.4em; }
+  h2 { font-size: 1.45em; margin: 0 0 0.5em; }
+  .step { color: var(--muted); font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; }
+  figure { margin: 0; }
+  figure img { width: 100%; max-height: calc(100vh - 160px); object-fit: contain; border-radius: 10px;
+    background: var(--card); box-shadow: 0 6px 24px rgba(20, 30, 60, 0.12); }
+  figcaption { color: var(--muted); font-size: 0.85em; margin-top: 6px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  pre, code { font: 0.85em/1.4 ui-monospace, "DejaVu Sans Mono", monospace; }
+  pre { background: #1d2433; color: #e6e9f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; }
+  code { background: rgba(43, 58, 92, 0.08); padding: 1px 4px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; font-size: 0.85em; width: 100%; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #cfd5df; vertical-align: top; }
+  .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+  .note { background: #fff7e0; border-left: 4px solid #e0b030; padding: 8px 12px; border-radius: 4px; font-size: 0.92em; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center;
+    gap: 14px; padding: 12px; background: rgba(232, 235, 240, 0.92); backdrop-filter: blur(4px); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  nav button:disabled { opacity: 0.35; cursor: default; }
+  #dots { display: flex; gap: 6px; }
+  #dots a { width: 10px; height: 10px; border-radius: 50%; background: #b9c1cf; }
+  #dots a.on { background: var(--accent); }
+  @media (max-width: 900px) { section { grid-template-columns: 1fr; padding: 18px 16px 80px; } .pair { grid-template-columns: 1fr; } }
+  @media print { nav { display: none; } section { display: grid !important; page-break-after: always; height: auto; } }
+</style>
+</head>
+<body>
+<main>
+
+<section class="wide" id="intro">
+  <div>
+    <h1>From a folder of images to a talking head</h1>
+    <p>This walkthrough follows one real run: a folder of anime images called <code>bald-dude/</code> turned into an
+      avatar that speaks with lip sync, blinks and changes expression. Every screenshot was taken during that run.</p>
+    <ol>
+      <li><b>Images</b> — what the folder needs (<code>docs/image-checklist.md</code> in the repo).</li>
+      <li><b>Studio</b> — mark the eyes and mouth on the base image.</li>
+      <li><b>Agent</b> — matches each image to a role (mouth shape, blink, expression) and checks it.</li>
+      <li><b>Review</b> — look at the result; fix what the automatic checks missed.</li>
+      <li><b>Persona</b> — what the character says.</li>
+      <li><b>Test</b> — the page, and the mouth test with held sounds.</li>
+    </ol>
+    <p>Everything is free and open source: Piper for speech, Pillow for the image work, a small Node agent, and,
+      optionally, local models (Qwen2.5-VL through llama.cpp to look at images, FLUX.1-schnell through stable-diffusion.cpp to draw missing ones).</p>
+    <p class="step">Use ← → or the buttons below. Printing gives one slide per page.</p>
+  </div>
+</section>
+
+<section id="folder">
+  <div>
+    <p class="step">Step 1 · Images</p>
+    <h2>The folder</h2>
+    <p>One neutral face (<code>neutral.jpeg</code>) plus variants of the same face, all with the same framing:</p>
+    <ul>
+      <li><code>mouth_B</code> … <code>mouth_G</code> — the six mouth shapes of the Rhubarb / Preston Blair chart</li>
+      <li><code>eyes_closed</code>, <code>eyes_half</code> — for blinking</li>
+      <li><code>expr_smile</code>, <code>expr_angry</code>, <code>expr_surprised</code>, <code>expr_grin</code> — expressions</li>
+    </ul>
+    <p>Naming files after their role is not required, but it helps: the agent checks those first.</p>
+    <p class="note">Each image was generated separately, so small differences (eyes, shading) are expected.
+      Only the region a role needs (mouth, eyes, upper face) is cut out and laid over the base.</p>
+  </div>
+  <figure><img src="img/01-folder.webp" alt="Contact sheet of the 13 images in the folder"><figcaption>All 13 images, 512×768.</figcaption></figure>
+</section>
+
+<section id="init">
+  <div>
+    <p class="step">Step 2 · Studio</p>
+    <h2>Create the config, open the studio</h2>
+    <pre><code>.venv/bin/python -m avatarkit init bald-dude \
+  --name bald-dude --base neutral.jpeg \
+  --style "anime illustration, bald man with brown eyes ..."</code></pre>
+    <p>This writes <code>bald-dude/avatar.json</code>. Then open
+      <a href="/studio.html">/studio.html</a> and pick the folder.</p>
+    <p>The <code>style</code> line is only used when images are generated for missing roles.</p>
+  </div>
+  <figure><img src="img/02-studio-open.webp" alt="Studio with the base image loaded"><figcaption>The studio with the base image loaded.</figcaption></figure>
+</section>
+
+<section id="landmarks">
+  <div>
+    <p class="step">Step 2 · Studio</p>
+    <h2>Mark the eyes and the mouth</h2>
+    <p>Click the centre of the left eye, the right eye, then the mouth. Three points are enough: every other image is
+      aligned to the base using these points (scale, rotation, shift), and the regions are sized from the eye distance.</p>
+    <p>Here: eyes at (176, 325) and (337, 322), mouth at (256, 471).</p>
+  </div>
+  <figure><img src="img/03-studio-landmarks.webp" alt="Studio with three landmarks placed"><figcaption>Landmarks placed.</figcaption></figure>
+</section>
+
+<section id="crop">
+  <div>
+    <p class="step">Step 2 · Studio</p>
+    <h2>Check the regions and the crop</h2>
+    <p>The ellipses show what will be cut from each variant: eyes, mouth, upper face. Check that they cover the features
+      and that the mouth region stops below the nose — otherwise a second nose shows up when the mouth moves.</p>
+    <p>The rectangle is the crop shown on the page (here the head and shoulders, 24,40 → 488,740).</p>
+  </div>
+  <figure><img src="img/04-studio-crop.webp" alt="Region ellipses and the crop rectangle"><figcaption>Regions and crop.</figcaption></figure>
+</section>
+
+<section id="saved">
+  <div>
+    <p class="step">Step 2 · Studio</p>
+    <h2>Save</h2>
+    <p>The landmarks and the crop go into <code>avatar.json</code>. That file is all the agent needs.</p>
+  </div>
+  <figure><img src="img/05-studio-saved.webp" alt="Studio after saving"><figcaption>"Saved to bald-dude/avatar.json".</figcaption></figure>
+</section>
+
+<section id="agent1">
+  <div>
+    <p class="step">Step 3 · Agent</p>
+    <h2>First agent run: wrong mouths</h2>
+    <pre><code>node agent/bin/avatar-agent.js bald-dude</code></pre>
+    <p>For each role the agent lists candidates, runs the checks on them, and accepts one or skips the role.
+      Without a model (the offline <code>rules</code> provider) it relies on the checks alone. The first run took 2m20s and
+      the mouths came out wrong:</p>
+    <table>
+      <tr><th>role</th><th>accepted</th></tr>
+      <tr><td>mouth_B</td><td class="bad">expr_angry.jpeg</td></tr>
+      <tr><td>mouth_C</td><td class="bad">expr_surprised.jpeg</td></tr>
+      <tr><td>mouth_D</td><td class="ok">mouth_D.jpeg</td></tr>
+      <tr><td>mouth_E</td><td class="bad">mouth_B.jpeg</td></tr>
+      <tr><td>mouth_F</td><td class="ok">mouth_F.jpeg</td></tr>
+      <tr><td>mouth_G</td><td class="bad">skipped — "not open enough / too open"</td></tr>
+    </table>
+  </div>
+  <figure><img src="img/check_C.webp" alt="Check preview of mouth_C: base, aligned candidate, result"><figcaption>
+    Check preview for <code>mouth_C.jpeg</code>: base | aligned candidate | result. The image is fine, but the check rejected it as "too open".</figcaption></figure>
+</section>
+
+<section id="why">
+  <div>
+    <p class="step">Step 3 · Agent</p>
+    <h2>Why: the checks were tuned on one artist</h2>
+    <p>"Openness" is the share of the mouth region that isn't skin. The ranges came from the elf, whose closed mouth
+      measures <b>0.07</b>. This face has thick, dark lips: his <i>closed</i> mouth measures <b>0.23</b>, so every open mouth
+      looked "too open".</p>
+    <p><b>Fix 1</b> — openness is now measured relative to the avatar's own closed mouth (<code>avatarkit/checks.py</code>,
+      <code>relative_open</code>). After the fix all six named mouths pass.</p>
+    <p><b>Fix 2</b> — a file named after the role that passes the checks now wins over another file with fewer warnings
+      (<code>agent/src/avatar/rules-policy.js</code>). The warnings are guesses, and whoever named the file has seen it.</p>
+  </div>
+  <figure><img src="img/mouth_results.webp" alt="The six mouth results B to G"><figcaption>
+    The six named mouths as they look on the base, B → G. They are the right shapes; the numbers were wrong.</figcaption></figure>
+</section>
+
+<section id="agent2">
+  <div>
+    <p class="step">Step 3 · Agent</p>
+    <h2>Second run: 41 seconds, all named mouths</h2>
+    <pre><code>[mouth_B] accepted: mouth_B.jpeg (named after the role …)
+[mouth_C] accepted: mouth_C.jpeg (named after the role …)
+[mouth_D] accepted: mouth_D.jpeg (passed every check …)
+[mouth_E] accepted: mouth_E.jpeg (named after the role …)
+[mouth_F] accepted: mouth_F.jpeg (passed every check …)
+[mouth_G] accepted: mouth_G.jpeg (named after the role …)
+Built web/sprites/bald-dude: 14 layers
+Avatar is complete.</code></pre>
+    <p>Roles that need a judgement by eye (raised brows, sad, thinking) are skipped when no file is named after them.
+      With a vision model (<code>--provider openai-compatible</code> pointing at llama-server), the agent looks at the images instead.
+      With <code>--gen-cmd</code> it can also draw missing roles.</p>
+  </div>
+  <figure><img src="img/07-sheet.webp" alt="Contact sheet of the built layers"><figcaption>
+    <code>avatarkit sheet bald-dude sheet.png</code> — every built layer on the base face.</figcaption></figure>
+</section>
+
+<section id="review">
+  <div>
+    <p class="step">Step 4 · Review</p>
+    <h2>Look before you trust: the surprised face</h2>
+    <p><code>expr_surprised.jpeg</code> passed with only a skin-tone warning, but it is drawn in another style: huge
+      cartoon eyes and no eyebrows. Laid over the base, the upper face turns into a ghost.</p>
+    <p>No measurement catches "different art style" reliably. Look at the sheet, or let a vision model review it.
+      Here the role was skipped by hand:</p>
+    <pre><code>avatarkit unassign bald-dude expr_surprised
+avatarkit skip bald-dude expr_surprised \
+  --reason "drawn in a different style"
+avatarkit build bald-dude</code></pre>
+  </div>
+  <figure><img src="img/check_surprised.webp" alt="Check preview of the surprised image"><figcaption>base | candidate | result | mouth only. The result is unusable.</figcaption></figure>
+</section>
+
+<section id="persona">
+  <div>
+    <p class="step">Step 5 · Persona</p>
+    <h2>Give him lines</h2>
+    <p>Without a persona the page uses the default interviewer "Ada", which doesn't fit him. A <code>persona</code> block in
+      <code>avatar.json</code> is copied into the build and turned into preset lines on the page:</p>
+    <pre><code>"persona": {
+  "name": "Marcus",
+  "lines": [
+    "Good morning, and thanks for coming in. My name is Marcus, …",
+    "Great! That's exactly the kind of ownership we look for.",
+    "You missed the deadline three times? That is not acceptable!",
+    …
+  ]
+}</code></pre>
+    <p>Expressions are picked from the text: "Great!" → smile, "not acceptable!" → angry.</p>
+  </div>
+  <figure><img src="img/08-page.webp" alt="The page with bald-dude loaded"><figcaption>
+    <a href="/?avatar=bald-dude">/?avatar=bald-dude</a> — his lines are the preset buttons.</figcaption></figure>
+</section>
+
+<section id="speaking">
+  <div>
+    <p class="step">Step 6 · Test</p>
+    <h2>Speaking</h2>
+    <p>Piper synthesises the speech and returns phoneme timings. Each phoneme maps to a mouth shape; consonants such as
+      T, D, K and N borrow the shape of the vowel next to them, as real mouths do. The cues are moved 35 ms earlier, because Piper's
+      timings lag its audio.</p>
+    <p>An expression replaces the upper face (brows, eyes): smile on the left, angry on the right. While he talks, the normal
+      mouth shapes go on top of it; when he stops, the expression's own mouth stays.</p>
+    <p class="note">Here the difference is small: his neutral face already frowns, and the smile image barely changes the
+      brows. Expressions show best when the upper face clearly differs from the base.</p>
+  </div>
+  <div class="pair">
+    <figure><img src="img/09-speaking-smile.webp" alt="Speaking the smile line"><figcaption>"Great! That's exactly …"</figcaption></figure>
+    <figure><img src="img/10-speaking-angry.webp" alt="Speaking the angry line"><figcaption>"… That is not acceptable!"</figcaption></figure>
+  </div>
+</section>
+
+<section id="mouthtest">
+  <div>
+    <p class="step">Step 6 · Test</p>
+    <h2>The mouth test</h2>
+    <p>Open <b>Mouth test</b> under the controls. Click a sound to <i>hold</i> its mouth shape, with the reference description next to it;
+      🔊 says an example word and then holds the sound again. The timeline shows which shape each part of a sentence used.</p>
+    <p>This lets you compare each shape with the reference chart
+      (<a href="https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes">Rhubarb Lip Sync</a>) instead of guessing from fast speech.</p>
+  </div>
+  <figure><img src="img/12-mouth-test-held.webp" alt="Mouth test panel holding EE"><figcaption>Holding "EE" as in <i>cheese</i>: shape B, teeth together.</figcaption></figure>
+</section>
+
+<section id="held" class="wide">
+  <div>
+    <p class="step">Step 6 · Test</p>
+    <h2>Held sounds against the reference</h2>
+    <figure><img src="img/held-sounds.webp" alt="Ten held mouth shapes"></figure>
+    <table>
+      <tr><th>sound</th><th>shape</th><th>reference</th><th>verdict</th></tr>
+      <tr><td>EE</td><td>B</td><td>slightly open, teeth clenched</td><td class="ok">good</td></tr>
+      <tr><td>EH</td><td>C</td><td>open</td><td class="ok">good</td></tr>
+      <tr><td>AH</td><td>D</td><td>wide open</td><td class="ok">good</td></tr>
+      <tr><td>AW</td><td>E</td><td>slightly rounded, no wider open than C</td><td>ok — rather flat, not very round</td></tr>
+      <tr><td>O, OO</td><td>F</td><td>puckered, small opening</td><td>ok — faint stray lines at the corners come from the source image</td></tr>
+      <tr><td>M B P</td><td>A</td><td>closed, lips pressed</td><td class="ok">good</td></tr>
+      <tr><td>F V</td><td>G</td><td>upper teeth on the lower lip</td><td>weak — reads like B; a better <code>mouth_G</code> image would help</td></tr>
+      <tr><td>L</td><td>H → C</td><td>tongue up</td><td>no <code>mouth_H</code>; falls back to C</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="summary" class="wide">
+  <div>
+    <h2>Summary</h2>
+    <table>
+      <tr><th>step</th><th>command / place</th><th>time</th></tr>
+      <tr><td>images</td><td><code>docs/image-checklist.md</code></td><td>—</td></tr>
+      <tr><td>config</td><td><code>avatarkit init DIR --name N --base FILE</code></td><td>seconds</td></tr>
+      <tr><td>landmarks, crop</td><td><code>/studio.html</code></td><td>a minute</td></tr>
+      <tr><td>roles, checks, build</td><td><code>node agent/bin/avatar-agent.js DIR</code></td><td>41 s (rules provider)</td></tr>
+      <tr><td>review</td><td><code>avatarkit sheet DIR out.png</code>, then <code>skip</code> / <code>assign --force</code></td><td>a minute</td></tr>
+      <tr><td>persona</td><td><code>"persona"</code> in avatar.json, rebuild</td><td>a minute</td></tr>
+      <tr><td>test</td><td><code>/?avatar=NAME</code> → Mouth test</td><td>a few minutes</td></tr>
+    </table>
+    <p>Lessons from this run:</p>
+    <ul>
+      <li>Thresholds tuned on one artist didn't fit another. Openness is now relative to each avatar's own closed mouth.</li>
+      <li>Name files after their roles. It is the strongest hint the offline agent has.</li>
+      <li>Always look at the sheet. An image in another art style can pass every measurement.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+<nav>
+  <button id="prev">← Prev</button>
+  <div id="dots"></div>
+  <button id="next">Next →</button>
+</nav>
+<script>
+  const slides = [...document.querySelectorAll('section')];
+  const dots = document.getElementById('dots');
+  slides.forEach((s) => { const a = document.createElement('a'); a.href = '#' + s.id; a.title = s.querySelector('h1,h2')?.textContent ?? s.id; dots.append(a); });
+  function show() {
+    const i = Math.max(0, slides.findIndex((s) => '#' + s.id === location.hash));
+    slides.forEach((s, j) => s.classList.toggle('on', j === i));
+    [...dots.children].forEach((d, j) => d.classList.toggle('on', j === i));
+    document.getElementById('prev').disabled = i === 0;
+    document.getElementById('next').disabled = i === slides.length - 1;
+    return i;
+  }
+  const go = (d) => { const i = show() + d; if (slides[i]) location.hash = slides[i].id; };
+  document.getElementById('prev').onclick = () => go(-1);
+  document.getElementById('next').onclick = () => go(1);
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  });
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>
