@@ -149,6 +149,12 @@ node agent/bin/avatar-agent.js elf --provider ollama       # with a local vision
 
 See [docs/agent.md](docs/agent.md).
 
+## Alternatives tried
+
+[docs/inochi2d-trial.md](docs/inochi2d-trial.md): Inochi2D (rigged 2D puppets, BSD-2-Clause).
+It can be driven by our speech timings. The browser options are a prototype (Inox2D) or blocked
+(the 0.9 nightly), and every character needs layered art and rigging by hand.
+
 ## Components and licences (all FOSS)
 
 | Part | Licence |
