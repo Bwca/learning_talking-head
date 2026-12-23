@@ -70,6 +70,16 @@ test("mouth files labelled the wrong way round get swapped", { skip: !available 
     assert.equal(saved.roles.mouth_D.file, "mouth_E.jpg");
     assert.match(saved.roles.mouth_D.note, /^agent: swapped with mouth_E/);
     assert.equal(saved.roles.mouth_C.file, "mouth_C.jpg");   // assigned by hand: left alone
+    // who decided is recorded with each decision, and the run in the folder's history
+    assert.deepEqual(Object.keys(saved.roles.mouth_D.by), ["provider", "model", "run"]);
+    assert.equal(saved.roles.mouth_D.by.provider, "rules");
+    const runs = readFileSync(join(dir, "agent-runs.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const last = runs.at(-1);
+    assert.equal(last.provider, "rules");
+    assert.equal(last.run, saved.roles.mouth_D.by.run);
+    assert.deepEqual(last.roles, ["mouth_D", "mouth_E"]);
+    assert.deepEqual(last.swaps, [{ roles: ["mouth_D", "mouth_E"], files: ["mouth_E.jpg", "mouth_D.jpg"] }]);
+    assert.equal(typeof last.code.avatarkit, "number");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

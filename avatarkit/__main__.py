@@ -5,10 +5,12 @@
   status CONFIG                         what is assigned, missing, and unused in the folder
   landmarks CONFIG --eye-left X,Y --eye-right X,Y --mouth X,Y [--preview PNG]
   check CONFIG ROLE FILE [--preview PNG] [--nudge DX,DY]
-  assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT] [--force]
-  skip CONFIG ROLE --reason TEXT        record that a role has no usable image (build ignores it)
+  assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT] [--force] [--by JSON]
+  skip CONFIG ROLE --reason TEXT [--by JSON]
+                                        record that a role has no usable image (build ignores it)
   unassign CONFIG ROLE                  forget an assignment or a skip
-  relations CONFIG [--fix] [--all]      how the assigned mouths compare; --fix swaps images between
+  relations CONFIG [--fix] [--all] [--by JSON]
+                                        how the assigned mouths compare; --fix swaps images between
                                         mouth roles while that removes warnings (only the agent's
                                         assignments, unless --all)
   build CONFIG [--out-root DIR]         write web/sprites/<name>/ (or DIR/<name>/)
@@ -17,7 +19,8 @@
   mask CONFIG ROLE OUT.png              inpainting mask for a role's region
   size CONFIG                           width and height of the base image
 
-CONFIG is an avatar.json file or the folder containing it.
+CONFIG is an avatar.json file or the folder containing it. --by records who made a
+decision (the agent passes {"provider", "model", "run"}); it is stored with the role.
 """
 
 from __future__ import annotations
@@ -109,6 +112,8 @@ def cmd_assign(a):
         spec["note"] = a.note
     if a.force:
         spec["force"] = True
+    if a.by:
+        spec["by"] = json.loads(a.by)
     cfg.roles[a.role] = spec
     cfg.save()
     return {"assigned": {a.role: spec}}
@@ -117,7 +122,7 @@ def cmd_assign(a):
 def cmd_skip(a):
     cfg = AvatarConfig.load(a.config)
     lookup_role(a.role)
-    cfg.roles[a.role] = {"skipped": a.reason}
+    cfg.roles[a.role] = {"skipped": a.reason, **({"by": json.loads(a.by)} if a.by else {})}
     cfg.save()
     return {"skipped": {a.role: a.reason}}
 
@@ -145,7 +150,8 @@ def cmd_build(a):
 
 
 def cmd_relations(a):
-    return pipeline.fix_relations(AvatarConfig.load(a.config), apply=a.fix, only_agent=not a.all)
+    return pipeline.fix_relations(AvatarConfig.load(a.config), apply=a.fix, only_agent=not a.all,
+                                  by=json.loads(a.by) if a.by else None)
 
 
 def cmd_sheet(a):
@@ -186,9 +192,11 @@ def main(argv=None):
     p = sub.add_parser("assign"); p.set_defaults(fn=cmd_assign)
     p.add_argument("config"); p.add_argument("role"); p.add_argument("file")
     p.add_argument("--nudge"); p.add_argument("--note"); p.add_argument("--force", action="store_true")
+    p.add_argument("--by")
 
     p = sub.add_parser("skip"); p.set_defaults(fn=cmd_skip)
     p.add_argument("config"); p.add_argument("role"); p.add_argument("--reason", required=True)
+    p.add_argument("--by")
 
     p = sub.add_parser("unassign"); p.set_defaults(fn=cmd_unassign)
     p.add_argument("config"); p.add_argument("role")
@@ -197,6 +205,7 @@ def main(argv=None):
     p.add_argument("--out-root", help="sprite sets folder (default web/sprites)")
     p = sub.add_parser("relations"); p.set_defaults(fn=cmd_relations); p.add_argument("config")
     p.add_argument("--fix", action="store_true"); p.add_argument("--all", action="store_true")
+    p.add_argument("--by")
     p = sub.add_parser("sheet"); p.set_defaults(fn=cmd_sheet); p.add_argument("config"); p.add_argument("out")
     p = sub.add_parser("thumbs"); p.set_defaults(fn=cmd_thumbs)
     p.add_argument("config"); p.add_argument("out"); p.add_argument("files", nargs="+")

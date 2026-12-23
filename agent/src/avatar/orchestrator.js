@@ -16,8 +16,9 @@
  * loses nothing and a second run only does what's left.
  */
 
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { createAgent } from "../factory.js";
 import { kit, ROOT } from "./avatarkit.js";
 import { REVIEW_SYSTEM, REVIEW_TASK, ROLE_SYSTEM, roleTask } from "./prompts.js";
@@ -50,6 +51,7 @@ import { reviewTools, roleTools } from "./tools.js";
  * @property {(question: string) => Promise<string>} [askUser]
  * @property {(event: AgentEvent) => void} [onEvent]
  * @property {string} [logFile]        append every event as JSON lines
+ * @property {boolean} [history]       append a summary of the run to <folder>/agent-runs.jsonl (default true)
  */
 
 /**
@@ -84,6 +86,13 @@ export async function buildAvatar(options) {
     }
   };
 
+  const started = new Date();
+  const runId = started.toISOString();
+  // who made the decisions, written with each one into avatar.json
+  const by = { provider, model: model ?? null, run: runId };
+  /** @type {{ roles: string[], files: string[] }[]} */
+  const swaps = [];
+
   let status = await kit(["status", config]);
   if (!status.landmarks) {
     throw new Error(`landmarks are not set for ${config}. Open http://localhost:8000/studio.html, or run: python -m avatarkit landmarks ...`);
@@ -111,7 +120,7 @@ export async function buildAvatar(options) {
   } else {
     plan = [...status.missing_required, ...(optional ? status.missing_optional : [])];
   }
-  emit({ type: "plan", roles: plan, provider, model: model ?? null });
+  emit({ type: "plan", run: runId, avatar: status.name, folder: relative(ROOT, config), roles: plan, provider, model: model ?? null });
 
   /** @type {Record<string, RoleOutcome>} */
   const outcomes = {};
@@ -128,7 +137,7 @@ export async function buildAvatar(options) {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       emit({ type: "role_start", role, attempt });
       const tools = roleTools({
-        config, workDir, role, info: roleInfo, style: status.style ?? "", budget, generator, askUser, vision,
+        config, workDir, role, info: roleInfo, style: status.style ?? "", budget, generator, askUser, vision, by,
         exclude: rejected.map((r) => r.file),
       });
       const agent = createAgent(provider, { model, tools, system: ROLE_SYSTEM, maxTurns, vision, settings });
@@ -153,8 +162,9 @@ export async function buildAvatar(options) {
 
   /** Swap mouth images between the agent's roles while that clears relation warnings. */
   async function fixMouthSet() {
-    const res = await kit(["relations", config, "--fix"]);
+    const res = await kit(["relations", config, "--fix", "--by", JSON.stringify(by)]);
     for (const sw of res.swaps) {
+      swaps.push({ roles: sw.roles, files: sw.files });
       emit({ type: "swap", roles: sw.roles, files: sw.files, before: sw.warnings_before, after: sw.warnings_after });
       for (const [i, role] of sw.roles.entries()) {
         if (outcomes[role]?.status === "accepted") {
@@ -212,5 +222,48 @@ export async function buildAvatar(options) {
     complete: status.missing_required.length === 0,
   };
   emit({ type: "done", ...summary });
+
+  if (options.history ?? true) {
+    // The run's record, kept with the images (and committed with them): which
+    // provider and model decided, what they decided, on which code. The detailed
+    // turn-by-turn log is in .cache and may be cleared; this file stays.
+    const finished = new Date();
+    const record = {
+      run: runId,
+      finished: finished.toISOString(),
+      duration_s: Math.round((finished.getTime() - started.getTime()) / 100) / 10,
+      provider,
+      model: model ?? null,
+      server: provider === "ollama" ? (options.settings?.baseURL ?? "http://localhost:11434/v1")
+        : provider === "openai-compatible" ? (options.settings?.baseURL ?? null) : null,
+      vision,
+      generator: generator?.name ?? null,
+      budget,
+      roles: plan,
+      outcomes,
+      swaps,
+      flagged: flaggedAll,
+      layers: built?.layers?.length ?? null,
+      complete: summary.complete,
+      code: codeVersion(),
+      log: options.logFile ? relative(ROOT, options.logFile) : null,
+    };
+    appendFileSync(join(config, "agent-runs.jsonl"), JSON.stringify(record) + "\n");
+  }
   return summary;
+}
+
+/** The git commit and avatarkit cache version the run used, for its record. */
+function codeVersion() {
+  /** @type {{ commit: string | null, dirty: boolean | null, avatarkit: number | null }} */
+  const out = { commit: null, dirty: null, avatarkit: null };
+  try {
+    out.commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    out.dirty = execFileSync("git", ["status", "--porcelain", "--", "avatarkit", "agent"], { cwd: ROOT, encoding: "utf8" }).trim() !== "";
+  } catch {
+    // not a git checkout
+  }
+  const m = /^VERSION = (\d+)/m.exec(readFileSync(join(ROOT, "avatarkit", "pipeline.py"), "utf8"));
+  out.avatarkit = m ? Number(m[1]) : null;
+  return out;
 }

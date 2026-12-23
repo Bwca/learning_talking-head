@@ -88,13 +88,32 @@ is passed on to the redo.
 [mouth_D] check_candidate({"file":"mouth_D.jpeg"}) -> mouth_D.jpeg for mouth_D: PASSED with no warnings
 [mouth_D] accept_candidate({"file":"mouth_D.jpeg","reason":"..."}) -> Accepted mouth_D.jpeg for mouth_D.
 ...
-Built web/sprites/elf: 16 layers
+Built web/sprites/female: 20 layers
 Review: nothing flagged
 Avatar is complete.
 ```
 
-Every event is also written to `.cache/agent-logs/<time>.jsonl`. Previews the model saw
-are in `.cache/avatars/<name>/agent/`.
+### Records: which provider decided what
+
+Three records, from lasting to detailed:
+
+- **`avatars/<name>/agent-runs.jsonl`**, kept with the images and committed with them: one
+  line per run with the run id and time, `provider`, `model`, `server` (the URL for
+  `ollama` / `openai-compatible`), whether vision was on, the generator, budgets, the roles
+  planned, each role's outcome, mouth swaps, roles flagged in review, the number of layers
+  built, whether the avatar is complete, the code it ran on (`git` commit, uncommitted
+  changes in `avatarkit/` or `agent/`, avatarkit's cache `VERSION`) and the path of the
+  detailed log.
+- **`avatar.json`**: each assignment or skip the agent writes has `"by": {"provider",
+  "model", "run"}`, the run matching a line in `agent-runs.jsonl`. Assignments without
+  `by` were made by hand (`avatarkit assign`).
+- **`.cache/agent-logs/<time>.jsonl`**: every event of a run, every tool call and the
+  model's text. Its first line names the run, avatar and provider. `.cache` isn't
+  committed and may be cleared; `agent-runs.jsonl` is what stays. Previews the model saw
+  are in `.cache/avatars/<name>/agent/`.
+
+`avatars/female/agent-runs.jsonl` starts with the set's first run, reconstructed from its
+detailed log, and a line recording the decisions made by hand afterwards.
 
 ## Providers
 

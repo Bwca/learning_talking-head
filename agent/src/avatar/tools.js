@@ -36,6 +36,7 @@ import { hintScore } from "./hints.js";
  * @property {Generator} [generator]
  * @property {(question: string) => Promise<string>} [askUser]
  * @property {boolean} [vision]
+ * @property {{ provider: string, model: string | null, run: string }} [by]  recorded with each decision
  */
 
 const IMAGE = /\.(png|jpe?g|webp)$/i;
@@ -166,7 +167,8 @@ export function roleTools(ctx) {
         const res = checked.get(file);
         if (!res) throw new Error(`check ${file} with check_candidate before accepting it`);
         if (!res.ok) throw new Error(`${file} failed its checks (${errors(res)}); it can't be used`);
-        await kit(["assign", ctx.config, ctx.role, file, "--note", `agent: ${String(reason ?? "").slice(0, 300)}`]);
+        await kit(["assign", ctx.config, ctx.role, file, "--note", `agent: ${String(reason ?? "").slice(0, 300)}`,
+          ...(ctx.by ? ["--by", JSON.stringify(ctx.by)] : [])]);
         return { text: `Accepted ${file} for ${ctx.role}.`, data: { decision: "accept", role: ctx.role, file, reason } };
       },
     },
@@ -186,7 +188,9 @@ export function roleTools(ctx) {
         const why = String(reason ?? "").slice(0, 300) || "no usable image";
         // Optional roles are recorded as skipped so later runs don't retry them;
         // required ones stay missing so the next run tries again.
-        if (!ctx.info.required) await kit(["skip", ctx.config, ctx.role, "--reason", `agent: ${why}`]);
+        if (!ctx.info.required) {
+          await kit(["skip", ctx.config, ctx.role, "--reason", `agent: ${why}`, ...(ctx.by ? ["--by", JSON.stringify(ctx.by)] : [])]);
+        }
         return { text: `Skipped ${ctx.role}.`, data: { decision: "skip", role: ctx.role, reason: why } };
       },
     },

@@ -153,7 +153,8 @@ def _warning_count(rel: dict[str, list[dict]]) -> int:
     return len({p["message"] for probs in rel.values() for p in probs})
 
 
-def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = True) -> dict:
+def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = True,
+                  by: dict | None = None) -> dict:
     """Swap mouth images between roles while that clears relation warnings.
 
     Files often come labelled the wrong way round (an image editor's "D" and "E"
@@ -204,7 +205,8 @@ def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = Tru
                                       (sw["roles"][1], sw["files"][1], sw["roles"][0])):
                 cfg.roles[role] = {"file": file, "note": f"agent: swapped with {other}: the set's mouths "
                                                          f"compare better ({sw['warnings_before']} -> "
-                                                         f"{sw['warnings_after']} relation warnings)"}
+                                                         f"{sw['warnings_after']} relation warnings)",
+                                   **({"by": by} if by else {})}
         if swaps:
             cfg.save()
     rel = checks.relations({r: res(r, f)["metrics"] for r, f in files.items()})
