@@ -111,10 +111,10 @@ images that would look broken (hands over the face, a different face size, the w
 mouth shape). The avatar is described by an `avatar.json` next to the images:
 
 ```sh
-.venv/bin/python -m avatarkit status elf             # what's assigned, missing, unused
-.venv/bin/python -m avatarkit check elf mouth_D mouth_D.jpeg --preview /tmp/c.png
-.venv/bin/python -m avatarkit assign elf mouth_D mouth_D.jpeg
-.venv/bin/python -m avatarkit build elf              # writes web/sprites/elf/
+.venv/bin/python -m avatarkit status myface          # what's assigned, missing, unused
+.venv/bin/python -m avatarkit check myface mouth_D mouth_D.jpeg --preview /tmp/c.png
+.venv/bin/python -m avatarkit assign myface mouth_D mouth_D.jpeg
+.venv/bin/python -m avatarkit build myface           # writes web/sprites/myface/
 ```
 
 Eye and mouth positions are set by clicking on the base image at
@@ -125,14 +125,15 @@ A step-by-step walkthrough with screenshots of one real run (the `bald-dude` fol
 images to a talking, tested avatar) is at `http://localhost:8000/guide/`
 ([web/guide/index.html](web/guide/index.html)). Arrow keys move between slides.
 
+The image sets made so far (elf, elf-gen, bald-dude, placeholder) were removed on
+2026-12-23 to start over with a fresh face and better mouth images. They're in git history,
+and docs still use them as examples. Until a new set is built, the page shows the vector face.
+
 `expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
 their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,
 or leave it on **auto**, which picks smile, sad, surprised or angry from keywords in the text.
 Faces drawn at a very different size (big "shocked" eyes, for example) align poorly and
 are best left out.
-
-`placeholder` is a rough set cut from a two-panel reference image by
-`scripts/placeholder_from_panels.py`, just to exercise the pipeline.
 
 ## The avatar agent
 
@@ -143,8 +144,8 @@ provider (the default) or any local OpenAI-compatible server, such as Ollama wit
 vision model.
 
 ```sh
-node agent/bin/avatar-agent.js elf                         # offline
-node agent/bin/avatar-agent.js elf --provider ollama       # with a local vision model
+node agent/bin/avatar-agent.js myface                      # offline
+node agent/bin/avatar-agent.js myface --provider ollama    # with a local vision model
 ```
 
 See [docs/agent.md](docs/agent.md).
@@ -152,13 +153,10 @@ See [docs/agent.md](docs/agent.md).
 ## Inochi2D puppets
 
 Rigged 2D puppets bend a layered drawing instead of switching pictures: the mouth opens
-smoothly, the eyelids close, the head turns, and the hair swings. Two example puppets, Aka and
-Midori (CC-BY-4.0, by seagetch), run in the page through Inox2D compiled to WebAssembly:
-
-```sh
-scripts/get-puppets.sh        # once: downloads the puppets (about 38 MB, not in git)
-# then pick "aka (Inochi2D)" in the Avatar menu, or open /?avatar=puppet:aka
-```
+smoothly, the eyelids close, the head turns, and the hair swings. The page can run them
+through Inox2D compiled to WebAssembly. Put an `.inx`/`.inp` file in `web/puppets/` and list
+it in `web/puppets/index.json`; it then shows as "<name> (Inochi2D)" in the Avatar menu.
+The example puppets used to build this (Aka and Midori) were removed on 2026-12-23.
 
 See [docs/inochi2d-puppets.md](docs/inochi2d-puppets.md). The evaluation that led there is in
 [docs/inochi2d-trial.md](docs/inochi2d-trial.md). A puppet of your own needs layered art and a
@@ -176,5 +174,4 @@ rig made in Inochi Creator.
 | Node.js (avatar agent; no npm dependencies at runtime) | MIT |
 | [Inox2D](https://github.com/Inochi2D/inox2d) (puppet renderer, compiled to WebAssembly) | BSD-2-Clause |
 | Rust crates in the wasm module (wasm-bindgen, glow, glam, image…) | MIT / Apache-2.0 / Zlib / BSD |
-| Example puppets Aka and Midori (seagetch), downloaded separately | CC-BY-4.0 |
 | Avatar art and code in this repo | yours |

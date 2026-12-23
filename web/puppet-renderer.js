@@ -36,7 +36,7 @@ export class PuppetRenderer {
     if (!entry) throw new Error(`puppet "${name}" not found in puppets/index.json`);
     wasmReady ??= init();
     const [res] = await Promise.all([fetch('puppets/' + entry.file), wasmReady]);
-    if (!res.ok) throw new Error(`puppets/${entry.file} is missing; run scripts/get-puppets.sh`);
+    if (!res.ok) throw new Error(`puppets/${entry.file} is missing; put it in web/puppets/ (see docs/inochi2d-puppets.md)`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     return new PuppetRenderer(container, entry, bytes);
   }

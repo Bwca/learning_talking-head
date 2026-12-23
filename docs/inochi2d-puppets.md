@@ -9,12 +9,35 @@ between mouth pictures, a puppet bends a layered drawing with meshes:
 - the head turns and tilts
 - the hair swings with physics
 
-Pick **aka (Inochi2D)** or **midori (Inochi2D)** in the Avatar menu, or open
-`http://localhost:8000/?avatar=puppet:aka`.
+> **2026-12-23:** the example puppets (Aka and Midori) were removed along with all image
+> sets, to start over with a fresh face. `web/puppets/index.json` is empty. The renderer
+> and this page stay; "Adding a puppet" below shows how to bring one back.
 
-```sh
-scripts/get-puppets.sh     # once: downloads the example puppets (about 38 MB, not in git)
+A listed puppet shows as **<name> (Inochi2D)** in the Avatar menu, or at
+`http://localhost:8000/?avatar=puppet:<name>`.
+
+## Adding a puppet
+
+Put the `.inx` or `.inp` file in `web/puppets/` (git-ignored, as puppets are large) and add an
+entry to `web/puppets/index.json`. This is the one Aka had:
+
+```json
+[
+  {
+    "name": "aka",
+    "file": "Aka.inx",
+    "credit": "Aka by seagetch (design and rigging), CC-BY-4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+    "camera": { "x": 67, "y": 1560, "height": 1500 },
+    "persona": { "name": "Aka", "lines": ["Hello! I'm Aka. Welcome to the shrine."] }
+  }
+]
 ```
+
+`camera` is the centre of the view and the visible height, in puppet units; find them with
+`web/puppet/test.html?p=<file without .inx>&x=…&y=…&s=…`. Aka and Midori were downloaded from
+`https://media.githubusercontent.com/media/Inochi2D/example-models/main/<name>.inx`
+(SHA-256 `dbf82ffb…81e0f` and `bfa33997…c870a`).
 
 ## How it works
 
@@ -56,7 +79,7 @@ speech cues ─► Avatar (web/avatar.js) ─► smoothed mouth {open, width, ro
   | breathing | `Breath` |
 
   The mouth test works with it: held sounds show the puppet's version of each shape.
-- **`web/puppets/index.json`** lists the puppets for each one:
+- **`web/puppets/index.json`** lists the puppets, with this for each one:
   - the file
   - the credit line, shown on the stage
   - the camera (centre and visible height, in puppet units)
@@ -68,8 +91,7 @@ speech cues ─► Avatar (web/avatar.js) ─► smoothed mouth {open, width, ro
 
 [Aka and Midori](https://github.com/Inochi2D/example-models) are by seagetch (design and
 rigging), licensed **CC-BY-4.0**. They can be used and shared with credit, which the stage
-shows. `scripts/get-puppets.sh` fetches them from the project's Git LFS and checks their
-SHA-256.
+shows. They were used to build and test this, and have since been removed.
 
 Both use the same parameter names (`Mouth:: Shape`, `Eye:: Left:: Blink`,
 `Head:: Yaw-Pitch` …), which are the usual Inochi2D rig. A puppet with other names needs a
