@@ -185,13 +185,16 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     mouth = ellipse_mask(im.size, [(mx, my + 6 * k, 26 * k, 22 * k)]) > 0
     ring = (ellipse_mask(im.size, [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~mouth
     skin = np.median(a[ring], axis=0)
-    not_skin = np.abs(a - skin).max(axis=2) > 60
+    teeth = (v > 225) & (s < 35)
+    # Teeth count as opening too: next to very pale skin, white differs by less than the
+    # threshold (on the "female" set, a mouth full of teeth measured as closed).
+    not_skin = (np.abs(a - skin).max(axis=2) > 60) | teeth
     xs = np.nonzero(mouth & not_skin)[1]
     width = float(np.percentile(xs, 97) - np.percentile(xs, 3)) / k if len(xs) >= 10 else 0.0
     return {
         "eye_open": round(float((eyes & (white | iris)).sum() / eyes.sum()), 3),
         "mouth_open": round(float((mouth & not_skin).sum() / mouth.sum()), 3),
-        "teeth": round(float((mouth & (v > 225) & (s < 35)).sum() / mouth.sum()), 3),
+        "teeth": round(float((mouth & teeth).sum() / mouth.sum()), 3),
         "mouth_w": round(width, 1),
     }
 
@@ -205,14 +208,20 @@ class Transplant:
     metrics: dict
 
 
-def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry, base: np.ndarray | None = None,
+                     variant: np.ndarray | None = None) -> np.ndarray:
     """Two fixes for mouth layers, on top of the 'what changed' mask `m`.
 
     Solid core: the lips and the shadow under the lower lip are replaced outright.
     Blending them by how much changed left the base's lip shadow half visible
     under an open mouth (a second shadow, or one overlapping the lower lip).
 
-    Lip band: see below.
+    Lip band: along the lip line out to the corners (50 k), the base's line is replaced
+    where the variant has none there. Generated mouths have the old line painted out to
+    40-44 k (scripts/inpaint_crop.py), and a wide-mouthed base showed its line ends as
+    dashes beside the new mouth. Only pixels where the base is clearly darker than the
+    variant (the line) are taken: replacing the whole band brought the variant's skin
+    along, a grey stripe when it was a little darker (the "female" set).
 
     Nose guard: nothing above a line just under the nostrils (26 k above the
     mouth on the elf) comes from the variant. The dilated, feathered edge of `m`
@@ -222,11 +231,13 @@ def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     k = geo.k
     mx, my = geo.lm.mouth
     h, w = m.shape
-    # plus a flat band along the lip line out to the corners: generated mouths have the
-    # base's lip line painted out to 40-44 k (scripts/inpaint_crop.py), and a wide-mouthed
-    # base would otherwise show its line ends as faint dashes beside the new mouth
-    core = feather(ellipse_mask((w, h), [(mx, my + 8 * k, 27 * k, 20 * k), (mx, my + 2 * k, 50 * k, 9 * k)]), 2.5 * k)
+    core = feather(ellipse_mask((w, h), [(mx, my + 8 * k, 27 * k, 20 * k)]), 2.5 * k)
     m = np.maximum(m, core)
+    if base is not None and variant is not None:
+        line = (variant.mean(axis=2) - base.mean(axis=2)) > 12
+        line_im = Image.fromarray((line * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(10 * k) | 1))
+        band = ellipse_mask((w, h), [(mx, my + 2 * k, 50 * k, 9 * k)])
+        m = np.maximum(m, feather(band * (np.asarray(line_im, dtype=np.float32) / 255.0), 1.5 * k))
     yy = np.arange(h, dtype=np.float32)[:, None]
     guard = np.clip((yy - (my - 20 * k)) / (4 * k), 0.0, 1.0)
     return m * guard
@@ -270,7 +281,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     changed = np.asarray(changed_im, dtype=np.float32) / 255.0
     m = feather(region_m * changed, feather_r * k)
     if region == "mouth":
-        m = mouth_layer_mask(m, geo)
+        m = mouth_layer_mask(m, geo, base_np, al)
     m = m[..., None]
     out = base_np * (1 - m) + al * m
 

@@ -21,12 +21,24 @@ def diff_mask(base: Image.Image, var: Image.Image, threshold: int = 22, grow: in
               feather: float = 3.0) -> Image.Image:
     a = np.asarray(base, dtype=np.int16)
     b = np.asarray(var, dtype=np.int16)
-    changed = (np.abs(a - b).max(axis=2) > threshold).astype(np.uint8) * 255
+    changed = np.abs(a - b).max(axis=2) > threshold
+    # drop compression speckle: pixels with fewer than 3 changed pixels in their 3x3
+    # neighbourhood (themselves included). A median filter did this before, but it
+    # also erased thin lines, such as the ends of a wide base mouth's line painted out
+    # by a small round mouth, which then showed faintly through the layer's edge.
+    p = np.pad(changed, 1).astype(np.uint8)
+    count = sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx]
+                for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+    changed = (changed & (count >= 3)).astype(np.uint8) * 255
     m = Image.fromarray(changed, "L")
-    m = m.filter(ImageFilter.MedianFilter(5))              # drop compression speckle
     m = m.filter(ImageFilter.MaxFilter(grow * 2 + 1))      # close gaps, cover edges
     m = m.filter(ImageFilter.MinFilter(max(1, grow // 2) * 2 + 1))
-    return m.filter(ImageFilter.GaussianBlur(feather))
+    soft = np.asarray(m.filter(ImageFilter.GaussianBlur(feather)))
+    # changed pixels must be fully covered: around a thin change (a painted-out line)
+    # the blur leaves the alpha well under 1, and the base's line showed through
+    solid = np.asarray(Image.fromarray(changed, "L").filter(ImageFilter.MaxFilter(5))
+                       .filter(ImageFilter.GaussianBlur(1)))
+    return Image.fromarray(np.maximum(soft, solid), "L")
 
 
 def pack(name: str, base: Image.Image, layers: dict[str, Image.Image], crop=None, scale: float = 1.0,

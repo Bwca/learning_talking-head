@@ -124,7 +124,9 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
             add("error", "content", f"mouth is too open for {role_name} (openness {mo:.2f})")
         elif warn_hi is not None and mo > warn_hi:
             add("warn", "content", f"mouth is more open than expected for {role_name} (openness {mo:.2f})")
-        if raw_mo < metrics.get("mouth_open_base", 0) + 0.015:
+        shows_teeth = role_name in NEEDS_TEETH and metrics.get("teeth", 0) >= 0.015
+        if raw_mo < metrics.get("mouth_open_base", 0) + 0.015 and not shows_teeth:
+            # (f/v is nearly closed by design; its teeth are what set it apart)
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")

@@ -119,6 +119,11 @@ redraw the region with an image generator than generate whole new images.
    - The lips and the shadow under the lower lip are always replaced in full. Blending
      them by "how much changed" left the base's lip shadow half visible under an open
      mouth, like a second shadow.
+   - Beside the mouth, a thin band along the base's lip line is replaced too, but only
+     on pixels where that line actually is (where the base is darker than the variant).
+     Otherwise the base's closed line showed as short dashes at the corners of an open
+     mouth. The band used to be a solid ellipse; on the `female` set, whose variants
+     have slightly darker skin than the base, it showed as a grey stripe across the cheeks.
    - Nothing above a line just under the nostrils is taken. The grown edge of the mask
      used to reach the nose, and a variant's slightly shifted nostrils showed as a
      second pair while that mouth was on screen.
@@ -128,7 +133,10 @@ redraw the region with an image generator than generate whole new images.
    the base mouth. Separately generated mouths often drift by a few pixels, which looks
    like the mouth jumping during speech.
 5. **Diff and pack.** `build` diffs each composited layer against the base and writes it as
-   a feathered RGBA PNG, cropped to the changed area, plus `manifest.json`.
+   a feathered RGBA PNG, cropped to the changed area, plus `manifest.json`. Isolated
+   changed pixels (JPEG speckle) are dropped, but thin lines are kept, and every changed
+   pixel is fully opaque: with a plain median filter and blur, the painted-out ends of the
+   `female` base's wide lip line showed through a small round mouth as faint whiskers.
 
 Results are cached in `.cache/avatars/<name>/`, keyed by the image contents, landmarks,
 role and nudge, so re-checking and rebuilding are fast. Changing a threshold doesn't
@@ -146,6 +154,10 @@ the elf's closed mouth measures 0.07, bald-dude's thick dark lips 0.23. So openn
 compared relative to each avatar's own base (`relative_open`): the per-role ranges are
 for a base of 0.07, and an avatar whose base measures more is shifted down by the
 difference. Without that, every open bald-dude mouth was rejected as "too open".
+
+Teeth count as open too. On pale skin (the `female` set) teeth are close to the skin
+colour, so a smile with teeth measured as closed and `mouth_B`/`mouth_G` were rejected
+with "mouth looks closed". Those two roles now skip that error when they show teeth.
 
 | code | catches | metric |
 |---|---|---|
