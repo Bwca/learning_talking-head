@@ -16,6 +16,7 @@ class Role:
     prompt: str            # what the image should show (generation prompt fragment)
     required: bool = False
     visemes: tuple[str, ...] = field(default_factory=tuple)
+    auto: bool = False     # made from the base by the pipeline; an image is optional
 
 
 ROLES: dict[str, Role] = {r.name: r for r in [
@@ -36,7 +37,8 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "teeth, as when saying 'l'", visemes=("H",)),
     Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
     Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
-    Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged"),
+    # made by moving the base's own brows up; an image of it only sets how far
+    Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged", auto=True),
     Role("expr_smile", "expr", "friendly smile, closed or slightly open mouth, happy eyes"),
     Role("expr_sad", "expr", "sad, sympathetic expression, brows tilted up in the middle"),
     Role("expr_surprised", "expr", "pleasantly surprised, brows raised, small open mouth"),

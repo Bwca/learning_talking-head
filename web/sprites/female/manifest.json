@@ -4,6 +4,13 @@
   "height": 672,
   "base": "base.png",
   "layers": {
+    "brows_up": {
+      "file": "brows_up.png",
+      "x": 151,
+      "y": 180,
+      "w": 252,
+      "h": 59
+    },
     "expr_angry": {
       "file": "expr_angry.png",
       "x": 150,

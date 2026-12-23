@@ -1,7 +1,7 @@
 """Turn transplant metrics into a verdict with human-readable problems.
 
 Anything "error" means the layer would look broken; "warn" means it is usable but worth
-a look. Alignment, tone and leak limits are for 768-1024 px images. Mouth shapes are
+a look; "info" says what was ignored (it never affects which image is picked). Alignment, tone and leak limits are for 768-1024 px images. Mouth shapes are
 judged against the avatar's own closed mouth and the set's other mouths (`relations`).
 """
 
@@ -155,6 +155,13 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
         if role_name == "mouth_F" and metrics.get("mouth_w_ratio", 0) >= 1.0:
             add("warn", "shape", f"mouth_F isn't narrower than the closed mouth "
                                  f"(x{metrics['mouth_w_ratio']:.2f}); it should be puckered")
+
+    # informational: what was ignored because the role may not change it
+    lc = metrics.get("locked_change")
+    if lc is not None and region == "eyes" and lc > 0.15:
+        add("info", "locked", f"the brows differ from the base ({lc:.0%} of them); they're kept from the base")
+    elif lc is not None and region == "mouth" and lc > 0.05:
+        add("info", "locked", f"the eyes or brows differ from the base ({lc:.0%}); only the mouth is used")
 
     ok = not any(p["level"] == "error" for p in problems)
     return {"ok": ok, "problems": problems}

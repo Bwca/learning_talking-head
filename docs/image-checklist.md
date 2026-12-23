@@ -78,7 +78,7 @@ extension; spaces are fine but underscores are safer).
 
 | file | what it shows | used for |
 |---|---|---|
-| `brows_up.png` | Brows **raised** slightly, drawn exactly like the base's (same thickness and colour), everything else as the base. | questions |
+| `brows_up.png` | Not needed: the pipeline makes it by moving the base's own brows up. An image of brows **raised** only sets how far. | questions |
 | `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
 | `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |
 | `expr_surprised.png` | Pleasantly surprised: brows raised, small open mouth. | "Oh!", "impressive"... |

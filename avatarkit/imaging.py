@@ -246,6 +246,155 @@ def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry, base: np.ndarray | None =
     return m * guard
 
 
+def _components(mask: np.ndarray) -> list[np.ndarray]:
+    """4-connected components of a small boolean mask, as lists of (y, x)."""
+    seen = np.zeros_like(mask, bool)
+    out = []
+    h, w = mask.shape
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        stack, pts = [(y0, x0)], []
+        seen[y0, x0] = True
+        while stack:
+            y, x = stack.pop()
+            pts.append((y, x))
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= ny < h and 0 <= nx < w and mask[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    stack.append((ny, nx))
+        out.append(np.array(pts))
+    return out
+
+
+def find_brows(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """Boolean mask of the brows (with any shading attached) above each eye.
+
+    Dark shapes in a box above each eye, keeping the wide ones that touch neither the
+    box's top (hair coming down) nor its bottom (lashes). Works on the base and on
+    aligned variants alike.
+    """
+    k = geo.k
+    h, w = arr.shape[:2]
+    out = np.zeros((h, w), bool)
+    found, candidates = [], []
+    for ex, ey in (geo.lm.eye_left, geo.lm.eye_right):
+        y0, y1 = max(0, int(ey - 75 * k)), int(ey - 24 * k)
+        x0, x1 = max(0, int(ex - 50 * k)), min(w, int(ex + 50 * k))
+        box = arr[y0:y1, x0:x1].astype(np.float32)
+        skin = np.median(box.reshape(-1, 3), axis=0)
+        # not skin by colour, not brightness: brow shading can be as bright as skin
+        dark = (np.abs(box - skin).max(axis=2) > 25) & (box.mean(axis=2) < skin.mean())
+        # hair hanging over a brow joins it into one shape: in the shapes that come down
+        # from the top of the box, drop the hair's colour (learnt from the top rows,
+        # which are only hair) and keep what's left of them
+        rows = max(2, int(3 * k))
+        if dark[:rows].sum() > 3 * rows:
+            hair = np.median(box[:rows][dark[:rows]], axis=0)
+            hairlike = np.abs(box - hair).max(axis=2) <= 25
+            for pts in _components(dark):
+                if pts[:, 0].min() == 0:
+                    sel = hairlike[pts[:, 0], pts[:, 1]]
+                    dark[pts[sel, 0], pts[sel, 1]] = False
+        side = np.zeros((h, w), bool)
+        for pts in _components(dark):
+            ys, xs = pts[:, 0], pts[:, 1]
+            if ys.min() == 0 or ys.max() == box.shape[0] - 1:
+                continue
+            if xs.max() - xs.min() < 15 * k or len(pts) < 20 * k:
+                continue
+            side[y0 + ys, x0 + xs] = True
+        cand = np.zeros((h, w), bool)
+        cand[y0:y1, x0:x1] = dark
+        found.append(side)
+        candidates.append(cand)
+    # a brow joined to hair (its strands' outlines look like brow) isn't found on its
+    # own: mirror the other brow across the face and keep the not-skin pixels there
+    (lx, ly), (rx, ry) = geo.lm.eye_left, geo.lm.eye_right
+    for i in (0, 1):
+        other = found[1 - i]
+        if found[i].sum() < 0.3 * other.sum() and other.any():
+            ys, xs = np.nonzero(other)
+            mx = np.clip(np.round(lx + rx - xs).astype(int), 0, w - 1)
+            my = np.clip(ys + int(round((ly - ry) if i == 0 else (ry - ly))), 0, h - 1)
+            mirror = np.zeros((h, w), bool)
+            mirror[my, mx] = True
+            grow = int(2 * k) * 2 + 1
+            mirror = np.asarray(Image.fromarray((mirror * 255).astype(np.uint8)).filter(
+                ImageFilter.MaxFilter(grow))) > 0
+            found[i] = mirror & candidates[i]
+    return found[0] | found[1]
+
+
+def skin_colour(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """Median colour of the bridge of the nose, between the eyes: reliably skin."""
+    k = geo.k
+    (lx, ly), (rx, ry) = geo.lm.eye_left, geo.lm.eye_right
+    cx, cy = (lx + rx) / 2, (ly + ry) / 2
+    patch = arr[int(cy - 8 * k):int(cy + 8 * k), int(cx - 8 * k):int(cx + 8 * k)]
+    return np.median(patch.reshape(-1, 3), axis=0)
+
+
+def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
+    """The base with its own brows moved up by `lift` px (the raised-brow frame).
+
+    Made from the base rather than copied from a "brows raised" image, so the brows
+    keep exactly their look: image editors redraw brows thinner, greyer or lower.
+    Where the brows were, skin is filled in by interpolating each column between the
+    skin just above and just below them.
+    """
+    k = geo.k
+    brows = find_brows(base, geo)
+    out = base.copy()
+    if not brows.any():
+        return out
+    grown = np.asarray(Image.fromarray((brows * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(int(2 * k) * 2 + 1)), dtype=np.float32) / 255.0
+    pad = int(2 * k) + 2
+    # fill the old brows with skin, column by column: between the skin just above and
+    # just below. A side that isn't skin (hair above, lashes below) takes the other
+    # side's colour; the end colours are smoothed across columns so no streaks show.
+    cols = np.nonzero(grown.any(axis=0))[0]
+    skin = skin_colour(base, geo)
+    spans, ends = [], []
+    for x in cols:
+        ys = np.nonzero(grown[:, x] > 0)[0]
+        top, bot = max(0, ys.min() - pad), min(base.shape[0] - 1, ys.max() + pad)
+        above, below = base[top, x], base[bot, x]
+        ok_a = np.abs(above - skin).max() < 30
+        ok_b = np.abs(below - skin).max() < 30
+        if not ok_a:
+            above = below if ok_b else skin
+        if not ok_b:
+            below = above if ok_a else skin
+        spans.append((x, top, bot))
+        ends.append((above, below))
+    if spans:
+        ends_a = np.array(ends, dtype=np.float32)
+        kern = np.ones(int(3 * k) * 2 + 1, np.float32)
+        kern /= kern.sum()
+        for c in range(2):
+            for ch in range(3):
+                v = ends_a[:, c, ch]
+                padded = np.pad(v, len(kern) // 2, mode="edge")
+                ends_a[:, c, ch] = np.convolve(padded, kern, mode="valid")
+        for (x, top, bot), (above, below) in zip(spans, ends_a):
+            t = np.linspace(0, 1, bot - top + 1)[:, None]
+            out[top:bot + 1, x] = above * (1 - t) + below * t
+    # paste the brows (soft-edged) moved up
+    soft = feather(grown, 0.8 * k)
+    dy = int(round(lift))
+    shifted_rgb = np.roll(base, -dy, axis=0)
+    shifted_a = np.roll(soft, -dy, axis=0)[..., None]
+    return out * (1 - shifted_a) + shifted_rgb * shifted_a
+
+
+def brow_height(arr: np.ndarray, geo: FaceGeometry) -> float | None:
+    """Mean y of the brows' pixels, or None when none are found."""
+    m = find_brows(arr, geo)
+    return float(np.nonzero(m)[0].mean()) if m.any() else None
+
+
 def brow_guard(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     """1 where a blink layer may change the image, 0 on and above the base's brows.
 
@@ -341,6 +490,19 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     outside = all_regions[y0:y1, x0:x1] < 0.5
     leak = float(raw_changed[outside].mean()) if outside.any() else 0.0
 
+    # what the image changed where its role may not: the brows for a blink, the eyes
+    # and brows for a mouth. Those parts are always kept from the base; the share is
+    # reported so it's clear what was ignored.
+    locked_change = None
+    if region in ("eyes", "mouth"):
+        if region == "eyes":
+            zone = np.asarray(Image.fromarray((find_brows(base_np, geo) * 255).astype(np.uint8)).filter(
+                ImageFilter.MaxFilter(int(3 * k) * 2 + 1))) > 0
+        else:
+            zone = ellipse_mask(base.size, geo.ellipses("upper")) > 0.5
+        if zone.any():
+            locked_change = round(float((diff[zone] > 40).mean()), 3)
+
     region_px = float(region_m.sum())
     f_base, f_var = features(base, geo), features(al_img, geo)
     metrics = {
@@ -357,6 +519,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         "mouth_open_base": f_base["mouth_open"],
         "teeth": f_var["teeth"],
         "mouth_w_ratio": round(f_var["mouth_w"] / max(f_base["mouth_w"], 1.0), 2),
+        "locked_change": locked_change,
     }
     return Transplant(Image.fromarray(out.astype(np.uint8)), Image.fromarray(al.astype(np.uint8)), metrics)
 

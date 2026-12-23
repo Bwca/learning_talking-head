@@ -88,7 +88,7 @@ in the **Avatar** dropdown, or open `/?avatar=<name>`.
    | `mouth_F` | small rounded "oo" pucker |
    | `eyes_half` | eyes half closed (optional, smoother blinks) |
    | `eyes_closed` | eyes closed |
-   | `brows_up` | brows raised (optional, used on questions) |
+   | `brows_up` | brows raised, for questions (optional: made automatically from the base; an image only sets how far) |
 
 2. Put them in a folder as `.png`, `.webp` or `.jpg`, then run:
 

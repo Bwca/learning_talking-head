@@ -15,12 +15,13 @@ from PIL import Image, ImageDraw
 
 from . import checks, sprites
 from .config import AvatarConfig
-from .imaging import FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment
+from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
+                      brow_height, lift_brows)
 from .roles import role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 14  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 15  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -93,6 +94,48 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
               "all_metrics": metrics_all, "verdict": verdict, "aligned": str(aligned_path)}
     meta_path.write_text(json.dumps(result, indent=2))
     return result
+
+
+BROW_LIFT = (2.0, 6.0, 14.0)   # in eye-distance units (k): least, default, most
+
+
+def brows_up(cfg: AvatarConfig, file: str | None = None) -> dict:
+    """The raised-brow frame, made from the base's own brows moved up.
+
+    Image editors redraw brows (thinner, greyer, lower), so the brows of a "brows
+    raised" image never matched the rest of the set. Only how far it raises them is
+    taken from it, when it shows a plausible raise; otherwise a default lift is used.
+    The image is the role's assigned file, else a file named brows_up.* in the folder.
+    """
+    geo = _require_landmarks(cfg)
+    k = geo.k
+    lo, default, hi = BROW_LIFT
+    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    b = np.asarray(base, dtype=np.float32)
+    if file is None:
+        spec = cfg.roles.get("brows_up", {})
+        file = spec.get("file") or next((p.name for p in sorted(cfg.dir.iterdir())
+                                         if p.stem.lower() == "brows_up" and p.suffix.lower() in
+                                         (".png", ".jpg", ".jpeg", ".webp")), None)
+    h_base = brow_height(b, geo)
+    if h_base is None:
+        return {"image": None, "lift_px": 0.0, "file": file,
+                "note": "no brows found on the base, so there is no raised-brow frame"}
+    lift, note = default * k, f"default lift ({default:g} k)"
+    if file:
+        var = Image.open(cfg.file(file)).convert("RGB")
+        if var.size != base.size:
+            var = var.resize(base.size, Image.LANCZOS)
+        a = align(base, var, geo, ellipse_mask(base.size, geo.ellipses("brows")))
+        al = np.asarray(transform(var, a.scale, a.dx, a.dy, *geo.centre), dtype=np.float32)
+        h_var = brow_height(al, geo)
+        if h_var is not None and lo * k <= h_base - h_var <= hi * k:
+            lift, note = h_base - h_var, f"lift measured on {file}"
+        else:
+            shown = "no brows found" if h_var is None else f"it moves them {h_base - h_var:+.0f} px"
+            note = f"{file} doesn't show a plausible raise ({shown}); default lift ({default:g} k) used"
+    img = Image.fromarray(np.clip(lift_brows(b, geo, lift), 0, 255).astype(np.uint8))
+    return {"image": img, "lift_px": round(float(lift), 1), "file": file, "note": note}
 
 
 def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, dict]:
@@ -170,6 +213,11 @@ def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = Tru
 
 
 def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = None, nudge=(0, 0)) -> dict:
+    if lookup_role(role_name).auto:
+        bu = brows_up(cfg, file)
+        return {"role": role_name, "file": file, "ok": bu["image"] is not None,
+                "problems": [{"level": "info", "code": "auto", "message": bu["note"]}],
+                "metrics": {"brow_lift_px": bu["lift_px"]}}
     res = process(cfg, role_name, file, nudge=nudge)
     problems = list(res["verdict"]["problems"])
     if role_name in checks.OPEN_DELTA:
@@ -212,7 +260,7 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
     base = Image.open(cfg.file(cfg.base)).convert("RGB")
     layers, report, metrics = {}, {}, {}
     for role_name, spec in cfg.roles.items():
-        if not spec.get("file"):
+        if not spec.get("file") or lookup_role(role_name).auto:
             continue
         res = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))
         report[role_name] = {"ok": res["verdict"]["ok"], "problems": list(res["verdict"]["problems"])}
@@ -222,6 +270,11 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             continue
         for k, p in res["layers"].items():
             layers[k] = Image.open(p)
+    bu = brows_up(cfg)
+    report["brows_up"] = {"ok": bu["image"] is not None,
+                          "problems": [{"level": "info", "code": "auto", "message": bu["note"]}]}
+    if bu["image"] is not None:
+        layers["brows_up"] = bu["image"]
     mouths = {r: m for r, m in metrics.items() if r in checks.OPEN_DELTA}
     for r, probs in checks.relations(mouths).items():
         report[r]["problems"] += probs

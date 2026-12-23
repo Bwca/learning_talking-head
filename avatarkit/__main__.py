@@ -74,7 +74,8 @@ def cmd_status(a):
         "assigned": assigned,
         "skipped": skipped,
         "missing_required": [n for n, r in ROLES.items() if r.required and n not in done],
-        "missing_optional": [n for n, r in ROLES.items() if not r.required and n not in done],
+        "missing_optional": [n for n, r in ROLES.items() if not r.required and not r.auto and n not in done],
+        "automatic": [n for n, r in ROLES.items() if r.auto],
         "unused_images": [i for i in images if i not in used],
     }
 

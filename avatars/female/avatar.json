@@ -30,9 +30,6 @@
       "note": "agent: named after the role and passed the checks; warnings: content, shape"
     },
     "eyes_half": {"file": "eyes_half.jpg", "note": "agent: passed every check with no warnings"},
-    "brows_up": {
-      "skipped": "brows_up.jpg draws the brows lower than the base, not raised, and in another style"
-    },
     "expr_smile": {
       "file": "expr_smile.jpg",
       "note": "agent: named after the role and passed the checks; warnings: content"

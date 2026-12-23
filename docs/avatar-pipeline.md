@@ -35,7 +35,7 @@ with a prompt describing each one.
 | `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
 | `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth |
 | `eyes_half` | eyes | no | smoother blinks |
-| `brows_up` | brows | no | questions |
+| `brows_up` | brows | automatic | questions: the base's own brows moved up (an image only sets how far) |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
 
 An `expr_*` image produces two layers: `expr_<name>` (eyes and brows, kept while talking)
@@ -55,7 +55,6 @@ and `exprm_<name>` (its mouth, shown only while silent).
     "mouth_B": {"file": "mouth_B.jpg"},
     "mouth_D": {"file": "mouth_E.jpg", "note": "swapped: the most open of the set"},
     "mouth_H": {"file": "mouth_H.png", "nudge": [0, 1]},
-    "brows_up": {"skipped": "brows drawn lower than the base, not raised"},
     "expr_scared": {"file": "scared.jpeg", "force": true}
   }
 }
@@ -155,6 +154,34 @@ would damage: those whose brows or lids reach into the area just above the eyes 
 blink layer paints (angry, sad and surprised in the `female` set). The page doesn't blink
 during those. `brows_up` is shown whole or not at all: fading it in part-way showed both
 pairs of brows.
+
+### Normalising to the base
+
+The aim is a pipeline that needs no adjusting afterwards, so each role may only change
+its own part of the face, and everything else always comes from the base:
+
+| role | may change | kept from the base |
+|---|---|---|
+| mouths | lips, teeth, jaw opening | nose (nose guard), eyes, brows |
+| blinks | lids, lashes | brows (cut per column under them) |
+| `brows_up` | nothing is copied | made from the base: its brows moved up |
+| expressions | brows, eyes, mouth | everything outside those regions |
+
+**`brows_up` is made, not copied.** Image editors redraw brows (thinner, greyer, lower),
+so a "brows raised" image never matched the rest of the set. `find_brows` locates the
+base's brows: dark-by-colour shapes above each eye (brow shading can be as bright as skin,
+but not the same colour), dropping shapes that come down from above (hair, whose colour is
+learnt from the top of the search box) or reach the lashes; a brow joined to hair is
+found by mirroring the other one across the face. `lift_brows` moves them up, filling
+where they were with skin interpolated between above and below. The lift is measured on a
+`brows_up` image (the assigned one, or one named `brows_up.*`) when it shows a plausible
+raise (2–14 k); otherwise 6 k is used. The `female` set's `brows_up.jpg` lowers the brows
+by 11 px, so it gets the default, with a note saying so.
+
+**What was ignored is reported** as `info` (never a warning, so it doesn't affect which
+image is picked): a blink image whose brows differ from the base ("kept from the base"),
+a mouth image whose eyes or brows differ ("only the mouth is used"). The measure is
+`locked_change`, the share of those pixels that differ by more than 40 levels.
 
 Results are cached in `.cache/avatars/<name>/`, keyed by the image contents, landmarks,
 role and nudge, so re-checking and rebuilding are fast. Changing a threshold doesn't
