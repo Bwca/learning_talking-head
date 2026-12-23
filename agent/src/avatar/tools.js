@@ -13,12 +13,12 @@
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { kit } from "./avatarkit.js";
-import { hintScore } from "./hints.js";
+import { hintScore, namedForOther } from "./hints.js";
 
 /**
  * @typedef {import("../core/index.js").Tool} Tool
  * @typedef {{ region: string, prompt: string, required: boolean }} RoleInfo
- * @typedef {{ file: string, hint: number, assigned_to?: string }} Candidate
+ * @typedef {{ file: string, hint: number, assigned_to?: string, named_for?: string }} Candidate
  * @typedef {{ role: string, required: boolean, prompt: string, candidates: Candidate[] }} CandidateList
  * @typedef {{ role: string, file: string, ok: boolean, problems: { level: string, code: string, message: string }[], metrics: Record<string, unknown>, preview?: string }} CheckResult
  * @typedef {object} Generator
@@ -105,10 +105,14 @@ export function roleTools(ctx) {
           .filter((f, i, a) => IMAGE.test(f) && a.indexOf(f) === i && f !== status.base && !(ctx.exclude ?? []).includes(f));
         /** @type {Candidate[]} */
         const candidates = files
-          .map((file) => ({ file, hint: hintScore(ctx.role, file), ...(owner[file] && { assigned_to: owner[file] }) }))
+          .map((file) => {
+            // a file named after another role ("expr_surprised.jpg") is meant for that one
+            const namedFor = namedForOther(ctx.role, file);
+            return { file, hint: hintScore(ctx.role, file), ...(owner[file] && { assigned_to: owner[file] }), ...(namedFor && { named_for: namedFor }) };
+          })
           .sort((a, b) => b.hint - a.hint || Number(!!a.assigned_to) - Number(!!b.assigned_to) || a.file.localeCompare(b.file));
         const lines = candidates.map(
-          (c) => `- ${c.file}${c.hint >= 3 ? "  (named after this role)" : c.hint ? "  (name suggests this role)" : ""}${c.assigned_to ? `  (already used for ${c.assigned_to})` : ""}`,
+          (c) => `- ${c.file}${c.hint >= 3 ? "  (named after this role)" : c.hint ? "  (name suggests this role)" : ""}${c.named_for ? `  (named after ${c.named_for})` : ""}${c.assigned_to ? `  (already used for ${c.assigned_to})` : ""}`,
         );
         const text = candidates.length
           ? `Candidates for ${ctx.role}:\n${lines.join("\n")}`

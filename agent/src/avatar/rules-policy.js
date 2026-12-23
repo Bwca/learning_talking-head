@@ -8,13 +8,15 @@
  *   2. check them in order (likely names first). Images whose name doesn't suggest
  *      the role are only checked for mouth and eye roles, which the automatic
  *      content checks can judge; expressions and brows need a name hint (or a
- *      vision model)
+ *      vision model). Images named after another role ("expr_surprised.jpg") are
+ *      left to that role: an expression's open mouth isn't a speech mouth
  *   3. accept the first one that passes with no warnings, or the image named after
  *      the role if it passes (the person who named it has seen it; warnings are
  *      heuristics, so a passing own-name file beats a cleaner-measuring stranger);
  *      once the candidates or
  *      the check budget run out, accept the best that passed (fewest warnings,
- *      then lowest alignment error)
+ *      then lowest alignment error) -- except for an optional role, where a
+ *      stranger with warnings is worse than none (a missing L falls back to C)
  *   4. if none passed and a generator is available, generate and check new ones
  *   5. otherwise skip, saying why the candidates failed
  * Review task: it can't see images, so it finishes and relies on the checks.
@@ -65,7 +67,7 @@ export function avatarPolicy({ messages, tools }) {
   if (!outOfChecks) {
     const queue = [
       ...generated,
-      ...list.candidates.filter((c) => c.hint > 0 || (measurable && !c.assigned_to)).map((c) => c.file),
+      ...list.candidates.filter((c) => c.hint > 0 || (measurable && !c.assigned_to && !c.named_for)).map((c) => c.file),
     ].filter((f) => !checkedFiles.has(f));
     if (queue.length) return { calls: [{ name: "check_candidate", arguments: { file: queue[0] } }] };
   }
@@ -73,14 +75,19 @@ export function avatarPolicy({ messages, tools }) {
   if (passed.length) {
     const best = [...passed].sort((a, b) => warnings(a) - warnings(b) || num(a.metrics.align_error) - num(b.metrics.align_error))[0];
     const warns = best.problems.filter((p) => p.level === "warn").map((p) => p.code).join(", ");
-    return accept(best, `best of ${checks.length} checked; warnings: ${warns}`);
+    if (list.required || generated.includes(best.file)) return accept(best, `best of ${checks.length} checked; warnings: ${warns}`);
   }
 
   if (tools.has("generate_candidate") && !outOfGenerations && !outOfChecks) {
     return { calls: [{ name: "generate_candidate", arguments: { prompt: list.prompt } }] };
   }
 
-  const reason = checks.length
+  const closest = passed.length
+    ? [...passed].sort((a, b) => warnings(a) - warnings(b) || num(a.metrics.align_error) - num(b.metrics.align_error))[0]
+    : null;
+  const reason = closest
+    ? `no image of its own; the closest, ${closest.file}, passed only with warnings (${closest.problems.filter((p) => p.level === "warn").map((p) => p.code).join(", ")}), and a wrong image is worse than none for an optional role`
+    : checks.length
     ? `no candidate passed: ${checks.map((c) => `${c.file} (${c.problems.filter((p) => p.level === "error").map((p) => p.code).join(", ")})`).join("; ")}`
     : measurable
       ? "no candidate images left to check"

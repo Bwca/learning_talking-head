@@ -1,7 +1,7 @@
 // @ts-check
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hintScore } from "../src/avatar/hints.js";
+import { hintScore, namedForOther } from "../src/avatar/hints.js";
 import { splitWords } from "../src/avatar/generators.js";
 import { avatarPolicy } from "../src/avatar/rules-policy.js";
 import { imagePrompt, resolveFile } from "../src/avatar/tools.js";
@@ -27,10 +27,10 @@ test("generator templates split like a shell, without running one", () => {
 
 const roleTools = new Map(["list_candidates", "check_candidate", "accept_candidate", "skip_role"].map((n) => [n, /** @type {any} */ ({})]));
 
-/** @param {string} role @param {{file: string, hint: number, assigned_to?: string}[]} candidates @param {any[]} checks @param {any[]} extra */
-function history(role, candidates, checks = [], extra = []) {
+/** @param {string} role @param {{file: string, hint: number, assigned_to?: string, named_for?: string}[]} candidates @param {any[]} checks @param {any[]} extra */
+function history(role, candidates, checks = [], extra = [], required = true) {
   const results = [
-    { name: "list_candidates", isError: false, content: "", data: { role, required: true, prompt: "p", candidates } },
+    { name: "list_candidates", isError: false, content: "", data: { role, required, prompt: "p", candidates } },
     ...checks.map((c) => ({ name: "check_candidate", isError: false, content: "", data: c })),
     ...extra,
   ];
@@ -71,6 +71,29 @@ test("rules: unnamed images are checked for mouths but not for expressions", () 
   const c = [{ file: "img1.png", hint: 0 }, { file: "img2.png", hint: 0, assigned_to: "mouth_C" }];
   assert.equal(decide(history("mouth_E", c))?.arguments.file, "img1.png");
   assert.equal(decide(history("expr_smile", c))?.name, "skip_role");
+});
+
+test("rules: images named after another role are left to it", () => {
+  // the surprised face's open mouth measured like an "l" mouth and was taken for mouth_H
+  const c = [{ file: "expr_surprised.jpg", hint: 0, named_for: "expr_surprised" }, { file: "img1.png", hint: 0 }];
+  assert.equal(decide(history("mouth_H", c))?.arguments.file, "img1.png");
+  assert.equal(decide(history("mouth_H", c, [check("img1.png", false)]))?.name, "skip_role");
+});
+
+test("rules: an optional role isn't filled with a stranger that has warnings", () => {
+  const c = [{ file: "img1.png", hint: 0 }];
+  const d = decide(history("mouth_H", c, [check("img1.png", true, 1)], [], false));
+  assert.equal(d?.name, "skip_role");
+  assert.match(String(d?.arguments.reason), /img1\.png, passed only with warnings/);
+  // a required one still takes the best it has
+  assert.equal(decide(history("mouth_D", c, [check("img1.png", true, 1)]))?.name, "accept_candidate");
+});
+
+test("namedForOther: files named after another role, custom expressions included", () => {
+  assert.equal(namedForOther("mouth_H", "expr_surprised.jpg"), "expr_surprised");
+  assert.equal(namedForOther("mouth_H", "expr_wink.png"), "expr_wink");
+  assert.equal(namedForOther("mouth_H", "mouth_H.png"), undefined);
+  assert.equal(namedForOther("mouth_H", "img1.png"), undefined);
 });
 
 test("rules: generate when nothing passed and a generator exists; stop at the budget", () => {

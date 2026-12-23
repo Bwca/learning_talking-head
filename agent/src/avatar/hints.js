@@ -47,3 +47,20 @@ export function hintScore(role, file) {
   const hints = [...(HINTS[/** @type {keyof typeof HINTS} */ (role)] ?? []), ...custom].map((h) => h.replace(/[^a-z]/g, ""));
   return hints.some((h) => w.includes(h) || w.join("").includes(h) && h.length >= 5) ? 1 : 0;
 }
+
+/**
+ * The other role a file is named after, if any ("expr_surprised.jpg" for mouth_H:
+ * "expr_surprised"). Such files are meant for that role: an expression's open mouth
+ * is not a speech mouth, even when it measures like one.
+ * @param {string} role   the role being filled
+ * @param {string} file
+ * @returns {string | undefined}
+ */
+export function namedForOther(role, file) {
+  if (hintScore(role, file) >= 3) return undefined;
+  const known = Object.keys(HINTS).find((r) => r !== role && hintScore(r, file) >= 3);
+  if (known) return known;
+  const w = words(file);
+  const i = w.indexOf("expr");          // custom expressions: expr_<name>
+  return i >= 0 && w[i + 1] ? `expr_${w[i + 1]}` : undefined;
+}
