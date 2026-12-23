@@ -108,14 +108,14 @@ Negative prompt, if the tool has one: *smile, grin, hands, text, tilted head*.
 ## Then
 
 ```sh
-mkdir mychar && cp ~/Downloads/*.png mychar/
-.venv/bin/python -m avatarkit init mychar --name mychar --base neutral.png
+mkdir -p avatars/mychar && cp ~/Downloads/*.png avatars/mychar/
+.venv/bin/python -m avatarkit init avatars/mychar --name mychar --base neutral.png
 # open http://localhost:8000/studio.html, pick mychar, click the eyes, the mouth and
 # the crop corners, save
-node agent/bin/avatar-agent.js mychar     # checks every image, picks, builds
+node agent/bin/avatar-agent.js avatars/mychar     # checks every image, picks, builds
 # open http://localhost:8000/?avatar=mychar and use the Mouth test
 ```
 
-Add `"persona": {"name": ..., "lines": [...]}` to `mychar/avatar.json` for its own
+Add `"persona": {"name": ..., "lines": [...]}` to `avatars/mychar/avatar.json` for its own
 lines (see [avatar-pipeline.md](avatar-pipeline.md)). Missing mouths can be generated
 instead (see [agent.md](agent.md), "Generating missing images").

@@ -12,8 +12,8 @@ Every step goes through the same tools, whether the "model" is an offline rule s
 local vision LLM.
 
 ```sh
-node agent/bin/avatar-agent.js elf                         # offline, no model needed
-node agent/bin/avatar-agent.js elf --provider ollama       # local vision model
+node agent/bin/avatar-agent.js avatars/female              # offline, no model needed
+node agent/bin/avatar-agent.js avatars/female --provider ollama   # local vision model
 ```
 
 Node 22+, no npm dependencies. It calls `python -m avatarkit` for all image work, so the
@@ -364,12 +364,13 @@ Typical sessions:
 
 ```sh
 # a new character
-.venv/bin/python -m avatarkit init mychar --name mychar --base neutral.png
+mkdir -p avatars/mychar && cp ~/Downloads/*.png avatars/mychar/
+.venv/bin/python -m avatarkit init avatars/mychar --name mychar --base neutral.png
 # open http://localhost:8000/studio.html and click the eyes and mouth
-node agent/bin/avatar-agent.js mychar
+node agent/bin/avatar-agent.js avatars/mychar
 
 # the mouth looks off: redo it with a vision model, allowing more checks
-node agent/bin/avatar-agent.js mychar --roles mouth_C --redo --provider ollama --checks 10
+node agent/bin/avatar-agent.js avatars/mychar --roles mouth_C --redo --provider ollama --checks 10
 ```
 
 ## Code layout
@@ -409,8 +410,8 @@ The tests cover:
 - the loop: terminal tools, reminders, tool errors, budgets
 - the OpenAI-compatible wire format, including images, against a fake local server
 - the rules policy
-- an end-to-end run on a copy of the elf images. It is skipped when those or `.venv`
-  are missing.
+- an end-to-end run on a copy of `avatars/female`. It is skipped when those images or
+  `.venv` are missing.
 
 `npm run typecheck` needs `npm install` first, for `typescript` and `@types/node`.
 

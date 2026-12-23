@@ -1,6 +1,6 @@
 """avatar.json: everything needed to rebuild one avatar from its source images.
 
-Lives next to the images (e.g. elf/avatar.json). Paths inside are relative to it.
+Lives next to the images (e.g. avatars/female/avatar.json). Paths inside are relative to it.
 
     {
       "name": "elf",                         # sprite set name (web/sprites/<name>/)

@@ -108,13 +108,14 @@ images can't be diffed directly. The `avatarkit` package handles this. It aligns
 image's face to the base, copies only the mouth, eyes or expression region onto the base,
 colour-matches the skin and feathers the edge. It also checks every candidate and rejects
 images that would look broken (hands over the face, a different face size, the wrong
-mouth shape). The avatar is described by an `avatar.json` next to the images:
+mouth shape). Each image set lives in its own folder under `avatars/`, described by an
+`avatar.json` next to the images:
 
 ```sh
-.venv/bin/python -m avatarkit status myface          # what's assigned, missing, unused
-.venv/bin/python -m avatarkit check myface mouth_D mouth_D.jpeg --preview /tmp/c.png
-.venv/bin/python -m avatarkit assign myface mouth_D mouth_D.jpeg
-.venv/bin/python -m avatarkit build myface           # writes web/sprites/myface/
+.venv/bin/python -m avatarkit status avatars/myface    # what's assigned, missing, unused
+.venv/bin/python -m avatarkit check avatars/myface mouth_D mouth_D.jpeg --preview /tmp/c.png
+.venv/bin/python -m avatarkit assign avatars/myface mouth_D mouth_D.jpeg
+.venv/bin/python -m avatarkit build avatars/myface     # writes web/sprites/myface/
 ```
 
 Eye and mouth positions are set by clicking on the base image at
@@ -129,7 +130,7 @@ The image sets made so far (elf, elf-gen, bald-dude, placeholder) were removed o
 2026-12-23 to start over with a fresh face and better mouth images. They're in git history,
 and docs still use them as examples.
 
-The current set is `female` (`?avatar=female`): a base and edited variants made with an
+The current set is `avatars/female` (`?avatar=female`): a base and edited variants made with an
 online image editor, one image per mouth shape, eye state and expression. Its `l` mouth
 (`mouth_H`) was generated with FLUX (see [docs/agent.md](docs/agent.md)).
 
@@ -148,8 +149,8 @@ provider (the default) or any local OpenAI-compatible server, such as Ollama wit
 vision model.
 
 ```sh
-node agent/bin/avatar-agent.js myface                      # offline
-node agent/bin/avatar-agent.js myface --provider ollama    # with a local vision model
+node agent/bin/avatar-agent.js avatars/myface                      # offline
+node agent/bin/avatar-agent.js avatars/myface --provider ollama    # with a local vision model
 ```
 
 See [docs/agent.md](docs/agent.md).

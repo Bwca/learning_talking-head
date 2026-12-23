@@ -1,6 +1,6 @@
 """Avatar studio API: lets the browser page web/studio.html set landmarks and crop.
 
-Only folders directly inside the project that contain an avatar.json are exposed,
+Only folders directly inside avatars/ that contain an avatar.json are exposed,
 and only the landmarks and crop of their avatar.json can be written.
 """
 
@@ -15,14 +15,15 @@ from pydantic import BaseModel, Field
 from avatarkit.config import AvatarConfig, Landmarks
 
 ROOT = Path(__file__).resolve().parent.parent
+AVATARS = ROOT / "avatars"      # one folder per image set
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 router = APIRouter(prefix="/api/studio")
 
 
 def _avatars() -> dict[str, Path]:
-    """folder name -> avatar.json, for project subfolders that have one"""
-    return {p.parent.name: p for p in sorted(ROOT.glob("*/avatar.json"))}
+    """folder name -> avatar.json, for the folders in avatars/ that have one"""
+    return {p.parent.name: p for p in sorted(AVATARS.glob("*/avatar.json"))}
 
 
 def _load(folder: str) -> AvatarConfig:
