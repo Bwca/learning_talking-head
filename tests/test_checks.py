@@ -1,0 +1,66 @@
+import unittest
+
+from avatarkit import checks
+
+
+def mouth(open_, width=0.6, teeth=0.0, base=0.08):
+    return {"mouth_open": open_, "mouth_open_base": base, "mouth_w_ratio": width, "teeth": teeth}
+
+
+# a well-made set: D biggest, F narrowest, B/F/G small, G no more open than B
+GOOD = {
+    "mouth_B": mouth(0.20, 0.93, 0.11),
+    "mouth_C": mouth(0.29, 0.61),
+    "mouth_D": mouth(0.45, 0.55),
+    "mouth_E": mouth(0.39, 0.52),
+    "mouth_F": mouth(0.14, 0.34),
+    "mouth_G": mouth(0.09, 0.67, 0.02),
+    "mouth_H": mouth(0.29, 0.61),
+}
+
+
+class Relations(unittest.TestCase):
+    def test_good_set_has_no_warnings(self):
+        self.assertEqual({r: p for r, p in checks.relations(GOOD).items() if p}, {})
+
+    def test_same_set_on_another_scale_too(self):
+        # thick dark lips: everything, the closed mouth included, measures 0.15 more
+        shifted = {r: {**m, "mouth_open": m["mouth_open"] + 0.15, "mouth_open_base": 0.23} for r, m in GOOD.items()}
+        self.assertEqual({r: p for r, p in checks.relations(shifted).items() if p}, {})
+
+    def test_swapped_d_and_e_warn_on_both(self):
+        swapped = {**GOOD, "mouth_D": GOOD["mouth_E"], "mouth_E": GOOD["mouth_D"]}
+        rel = checks.relations(swapped)
+        self.assertTrue(any("biggest" in p["message"] for p in rel["mouth_D"]))
+        self.assertTrue(any("biggest" in p["message"] for p in rel["mouth_E"]))
+
+    def test_wide_f_warns(self):
+        rel = checks.relations({**GOOD, "mouth_F": mouth(0.14, 0.9)})
+        self.assertTrue(any("narrowest" in p["message"] for p in rel["mouth_F"]))
+
+    def test_partial_sets_compare_what_is_there(self):
+        self.assertEqual(checks.relations({"mouth_F": GOOD["mouth_F"]}), {"mouth_F": []})
+
+
+class PerImage(unittest.TestCase):
+    def metrics(self, **m):
+        base = {"scale_at_limit": False, "align_error": 300, "change_ratio": 0.3, "mouth_offset_px": 0,
+                "tone_shift": 2, "leak": 0.1}
+        return {**base, **m}
+
+    def test_closed_d_is_an_error(self):
+        v = checks.evaluate("mouth_D", "mouth", self.metrics(**mouth(0.12)))
+        self.assertFalse(v["ok"])
+
+    def test_teeth_count_for_a_nearly_closed_g(self):
+        v = checks.evaluate("mouth_G", "mouth", self.metrics(**mouth(0.09, 0.67, 0.02)))
+        self.assertTrue(v["ok"], v)
+
+    def test_openness_is_relative_to_the_base(self):
+        # 0.30 is wide open for a base of 0.08 but only slightly open for 0.23
+        self.assertFalse(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.40, 0.3)))["ok"])
+        self.assertTrue(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.40, 0.3, base=0.23)))["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -73,7 +73,7 @@ and `exprm_<name>` (its mouth, shown only while silent).
 ## Workflow
 
 ```sh
-A=female                                              # folder with the images
+A=avatars/female                                      # folder with the images
 .venv/bin/python -m avatarkit init $A --name female --base neutral.jpeg
 .venv/bin/python -m avatarkit landmarks $A --eye-left 312,322 --eye-right 444,320 \
     --mouth 379,420 --preview /tmp/lm.png            # look at /tmp/lm.png
@@ -88,8 +88,8 @@ A=female                                              # folder with the images
 Instead of typing coordinates, open **`http://localhost:8000/studio.html`** while the
 server runs. Click the two eyes and the mouth on the base (and optionally two corners of
 the area to show), check that the drawn regions cover the features, and save. This
-writes `landmarks` and `crop` into `avatar.json`. The studio lists every folder directly
-inside the project that has an `avatar.json`, and it can't write anything else.
+writes `landmarks` and `crop` into `avatar.json`. The studio lists every folder in
+`avatars/` that has an `avatar.json`, and it can't write anything else.
 
 Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
 open `http://localhost:8000/?avatar=female`.
@@ -160,15 +160,29 @@ invalidate the cache: verdicts are recomputed from the stored metrics.
 ## Checks
 
 `check` returns `{ok, problems: [{level, code, message}], metrics}`. An **error** means the
-layer would look broken; a **warn** means it's usable but worth a look. The thresholds are
-in `avatarkit/checks.py`. They were tuned on the elf set (768 px images, about 115 px
-between the eyes).
+layer would look broken; a **warn** means it's usable but worth a look. The limits are
+in `avatarkit/checks.py`; alignment, tone and leak limits are for 768–1024 px images.
 
-Mouth openness (the share of the mouth region that isn't skin) depends on the art style:
-the elf's closed mouth measures 0.07, bald-dude's thick dark lips 0.23. So openness is
-compared relative to each avatar's own base (`relative_open`): the per-role ranges are
-for a base of 0.07, and an avatar whose base measures more is shifted down by the
-difference. Without that, every open bald-dude mouth was rejected as "too open".
+Nothing in the mouth checks is tuned to one set of drawings. Mouth openness (the share of
+the mouth region that isn't skin) depends on the art style: one set's closed mouth
+measures 0.07, thick dark lips 0.23. So a mouth is measured by its `open_delta`, the
+opening beyond the avatar's own closed mouth. Per image, only gross misses are errors (a
+"wide open" D barely open, a puckered F wide open). Whether the shapes are right is
+judged by comparing the set's mouths with each other (`relations`), which holds in any
+style:
+
+| relation | catches |
+|---|---|
+| D is the most open mouth | D and E (or C) swapped |
+| B, F and G are less open than C, E and H | a lips-apart shape drawn wide open |
+| F is the narrowest of the open mouths, and narrower than at rest | an "oo" that isn't puckered |
+| G is no more open than B | an f/v mouth drawn open |
+| E is no wider than C | an "aw" without its corners drawn in |
+| H is at least as open as C (less 0.02) | an "l" drawn nearly closed |
+
+These are warnings, naming both mouths, since either may be the wrong one. `check` compares
+a candidate with the mouths already assigned, and `build` reports them for the whole set.
+In the `female` set they flagged the editor's swapped D and E (0.37 vs 0.31).
 
 Teeth count as open too. On pale skin (the `female` set) teeth are close to the skin
 colour, so a smile with teeth measured as closed and `mouth_B`/`mouth_G` were rejected
@@ -188,13 +202,11 @@ The **content** checks are colour heuristics, not image understanding:
 
 - `eye_open_ratio`: how much eye white and iris is visible, relative to the base.
   `eyes_closed` must be below 0.25. `eyes_half` must be at most 0.88 (warn above 0.7).
-- `mouth_open`: the share of the mouth region that isn't skin (the base is about 0.07).
-  Each mouth role has its own range in `MOUTH_OPEN`. For example, `mouth_D` must be at
-  least 0.25, and `mouth_F` at most 0.28.
-- `mouth_w_ratio`: width of the mouth's line work relative to the base. With
-  `mouth_open` and `teeth`, it places a mouth near one of the typical shapes in
-  `MOUTH_SHAPES`. A candidate closer to another shape gets a `shape` warning, for
-  example a round "oh" offered as the half-open "eh". B and G count as one shape.
+- `mouth_open`: the share of the mouth region that isn't skin; checks use `open_delta`,
+  its difference from the base. `OPEN_DELTA` holds the gross limits: for example a
+  `mouth_D` opening less than 0.15 is an error, and so is a `mouth_F` opening more than 0.25.
+- `mouth_w_ratio`: width of the mouth's line work relative to the base, used by the
+  relations above.
 - `teeth`: bright, unsaturated pixels in the mouth. `mouth_B` and `mouth_G` warn when
   there are none.
 

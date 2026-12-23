@@ -156,7 +156,7 @@
       measures <b>0.07</b>. This face has thick, dark lips: his <i>closed</i> mouth measures <b>0.23</b>, so every open mouth
       looked "too open".</p>
     <p><b>Fix 1</b> — openness is now measured relative to the avatar's own closed mouth (<code>avatarkit/checks.py</code>,
-      <code>relative_open</code>). After the fix all six named mouths pass.</p>
+      <code>relative_open</code> then, <code>open_delta</code> now). After the fix all six named mouths pass.</p>
     <p><b>Fix 2</b> — a file named after the role that passes the checks now wins over another file with fewer warnings
       (<code>agent/src/avatar/rules-policy.js</code>). The warnings are guesses, and whoever named the file has seen it.</p>
   </div>
@@ -375,9 +375,9 @@ avatarkit build bald-dude</code></pre>
     <p>Two gaps: the editor's D and E were the wrong way round (the "E" opened wider, so the files were swapped),
       and it couldn't draw a raised tongue tip for L without the tongue sticking out. FLUX repaints came out in
       another style, so <code>mouth_H</code> is <code>mouth_C</code> with the tongue tip painted in by hand.</p>
-    <pre><code>avatarkit assign female mouth_D mouth_E.jpg --force
-avatarkit assign female mouth_E mouth_D.jpg --force
-avatarkit assign female mouth_H mouth_H.png</code></pre>
+    <pre><code>avatarkit assign avatars/female mouth_D mouth_E.jpg --force
+avatarkit assign avatars/female mouth_E mouth_D.jpg --force
+avatarkit assign avatars/female mouth_H mouth_H.png</code></pre>
     <p class="note">Her pale skin needed two pipeline fixes: teeth now count as an open mouth, and only the base's old
       lip line is replaced beside the mouth (darker variant skin showed as a grey stripe).</p>
   </div>

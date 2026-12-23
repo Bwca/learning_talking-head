@@ -95,10 +95,26 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     return result
 
 
+def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, dict]:
+    """role -> metrics for the mouth roles assigned in avatar.json (cached results)."""
+    out = {}
+    for role_name, spec in cfg.roles.items():
+        if role_name == exclude or role_name not in checks.OPEN_DELTA or not spec.get("file"):
+            continue
+        out[role_name] = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))["metrics"]
+    return out
+
+
 def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = None, nudge=(0, 0)) -> dict:
     res = process(cfg, role_name, file, nudge=nudge)
+    problems = list(res["verdict"]["problems"])
+    if role_name in checks.OPEN_DELTA:
+        # how it compares with the set's other mouths: e.g. a "D" less open than the "E"
+        mouths = assigned_mouths(cfg, exclude=role_name)
+        mouths[role_name] = res["metrics"]
+        problems += checks.relations(mouths)[role_name]
     out = {"role": role_name, "file": file, "ok": res["verdict"]["ok"],
-           "problems": res["verdict"]["problems"], "metrics": res["metrics"]}
+           "problems": problems, "metrics": res["metrics"]}
     if preview:
         candidate_preview(cfg, res, preview)
         out["preview"] = str(preview)
@@ -130,17 +146,21 @@ def candidate_preview(cfg: AvatarConfig, res: dict, path: Path, size: int = 220)
 def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
     """Process every role in the config and write web/sprites/<name>/."""
     base = Image.open(cfg.file(cfg.base)).convert("RGB")
-    layers, report = {}, {}
+    layers, report, metrics = {}, {}, {}
     for role_name, spec in cfg.roles.items():
         if not spec.get("file"):
             continue
         res = process(cfg, role_name, spec["file"], nudge=tuple(spec.get("nudge", (0, 0))))
-        report[role_name] = {"ok": res["verdict"]["ok"], "problems": res["verdict"]["problems"]}
+        report[role_name] = {"ok": res["verdict"]["ok"], "problems": list(res["verdict"]["problems"])}
+        metrics[role_name] = res["metrics"]
         if not res["verdict"]["ok"] and not spec.get("force"):
             report[role_name]["skipped"] = True
             continue
         for k, p in res["layers"].items():
             layers[k] = Image.open(p)
+    mouths = {r: m for r, m in metrics.items() if r in checks.OPEN_DELTA}
+    for r, probs in checks.relations(mouths).items():
+        report[r]["problems"] += probs
     extra = {"noBlink": no_blink(cfg, base, layers)}
     manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona,
                             extra=extra)

@@ -1,7 +1,8 @@
 """Turn transplant metrics into a verdict with human-readable problems.
 
-Thresholds were tuned on the elf set (separately generated 768px images). Anything
-"error" means the layer would look broken; "warn" means it is usable but worth a look.
+Anything "error" means the layer would look broken; "warn" means it is usable but worth
+a look. Alignment, tone and leak limits are for 768-1024 px images. Mouth shapes are
+judged against the avatar's own closed mouth and the set's other mouths (`relations`).
 """
 
 from __future__ import annotations
@@ -16,54 +17,78 @@ TONE_SHIFT_FAIL = 28.0
 LEAK_WARN = 0.45              # share of the face outside the regions that changed
 LEAK_FAIL = 0.65              # e.g. hands or hair in front of the face, different pose
 
-# Content expectations per role, from features(). They are heuristics tuned on one
-# anime set: clear misses are errors, borderline values only warnings.
+# Content expectations per role, from features():
 #   eye_open_ratio: eye white + iris visible, relative to the base
-#   mouth_open:     share of the mouth region that isn't skin (base is ~0.07)
-# Openness is compared relative to the avatar's own base: thick or dark lips count as
-# "not skin", so a closed mouth measures 0.07 on the elf but 0.23 on bald-dude. The
-# ranges below are for a base of REFERENCE_BASE_OPEN; other avatars are shifted.
-REFERENCE_BASE_OPEN = 0.07
-MOUTH_OPEN = {             # role: (error below, warn below, warn above, error above)
-    "mouth_B": (None, 0.09, 0.30, 0.40),
-    "mouth_C": (0.12, 0.15, 0.40, 0.50),
-    "mouth_D": (0.25, 0.35, None, None),
-    "mouth_E": (0.15, 0.20, 0.50, None),
-    "mouth_F": (None, None, 0.20, 0.28),
-    "mouth_G": (None, 0.09, 0.30, 0.40),
-    "mouth_H": (0.15, 0.20, 0.55, None),
+#   mouth_open:     share of the mouth region that isn't skin
+# Mouths are judged against the avatar's own closed mouth (thick or dark lips count as
+# "not skin": a closed mouth measures 0.07 on one set, 0.23 on another), so only
+# `open_delta`, the opening beyond the base, is used. Per image, only gross misses are
+# errors; how the mouths of a set should compare with each other (D the most open, F the
+# narrowest...) is checked across the set, in `relations`, not against numbers taken
+# from one set of drawings.
+OPEN_DELTA = {             # role: (error below, error above), in open_delta
+    "mouth_B": (None, 0.30),
+    "mouth_C": (0.05, None),
+    "mouth_D": (0.15, None),
+    "mouth_E": (0.05, None),
+    "mouth_F": (None, 0.25),
+    "mouth_G": (None, 0.30),
+    "mouth_H": (0.05, None),
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
+OPEN_TOL = 0.02            # openness differences below this count as equal
+WIDTH_TOL = 0.03
 
-# Typical (mouth_open, mouth_w_ratio, teeth) of each mouth shape, measured on the elf set.
-# A candidate whose measurements are closer to another shape gets a "shape" warning,
-# e.g. a round "oh" offered as the half-open "eh". B and G look alike, so they count as one.
-MOUTH_SHAPES = {
-    "mouth_B": (0.135, 1.28, 0.045),
-    "mouth_C": (0.22, 1.00, 0.02),
-    "mouth_D": (0.54, 1.10, 0.10),
-    "mouth_E": (0.33, 0.93, 0.03),
-    "mouth_F": (0.10, 1.02, 0.0),
-    "mouth_G": (0.125, 1.30, 0.05),
-    "mouth_H": (0.30, 1.02, 0.02),     # estimate (no measured set yet): between C and D
-}
-SHAPE_SCALE = (0.08, 0.15, 0.04)   # how much each measure may differ before it counts
-SHAPE_FAMILY = {"mouth_G": "mouth_B", "mouth_H": "mouth_C"}   # look-alikes count as one
+# Look-alikes per shape in the reference: lips apart (B, F, G) and open (C, D, E, H).
+LIPS_APART = ("mouth_B", "mouth_F", "mouth_G")
+OPEN_MOUTHS = ("mouth_C", "mouth_D", "mouth_E", "mouth_H")
 
 
-def relative_open(metrics: dict) -> float:
-    """Mouth openness moved onto the elf's scale, so one set of ranges fits every avatar."""
-    base = metrics.get("mouth_open_base")
-    shift = (base - REFERENCE_BASE_OPEN) if base is not None and base > REFERENCE_BASE_OPEN else 0.0
-    return round(metrics["mouth_open"] - shift, 3)
+def open_delta(metrics: dict) -> float:
+    """How much more open than the avatar's own closed mouth."""
+    return round(metrics["mouth_open"] - metrics.get("mouth_open_base", 0.0), 3)
 
 
-def closest_mouth(metrics: dict) -> tuple[str, dict[str, float]]:
-    """The mouth shape whose typical measurements are nearest, and the distance to each."""
-    v = (relative_open(metrics), metrics.get("mouth_w_ratio", 1.0), metrics.get("teeth", 0.0))
-    dist = {r: round(sum(((a - b) / sc) ** 2 for a, b, sc in zip(v, p, SHAPE_SCALE)) ** 0.5, 2)
-            for r, p in MOUTH_SHAPES.items()}
-    return min(dist, key=dist.get), dist
+def relations(mouths: dict[str, dict]) -> dict[str, list[dict]]:
+    """How the mouths of one set compare with each other, from the reference shapes.
+
+    `mouths` maps role -> metrics for the mouths assigned (or being tried). Returns
+    role -> warnings; each warning names the other role, so either may be the wrong
+    one. Holds for any art style: nothing here depends on the size of the numbers.
+    """
+    o = {r: open_delta(m) for r, m in mouths.items() if "mouth_open" in m}
+    w = {r: m["mouth_w_ratio"] for r, m in mouths.items() if "mouth_w_ratio" in m}
+    out: dict[str, list[dict]] = {r: [] for r in mouths}
+
+    def warn(roles, msg):
+        for r in roles:
+            out[r].append({"level": "warn", "code": "shape", "message": msg})
+
+    if "mouth_D" in o:
+        for r in o:
+            if r != "mouth_D" and o[r] > o["mouth_D"] + OPEN_TOL:
+                warn((r, "mouth_D"), f"{r} is more open than mouth_D ({o[r]:.2f} vs {o['mouth_D']:.2f}); "
+                                     "D should be the biggest mouth (swapped files?)")
+    for a in LIPS_APART:
+        for b in OPEN_MOUTHS:
+            if a in o and b in o and b != "mouth_D" and o[a] > o[b] + OPEN_TOL:
+                warn((a, b), f"{a} is more open than {b} ({o[a]:.2f} vs {o[b]:.2f}); "
+                             f"{a} should be the smaller opening")
+    if "mouth_F" in w:
+        for b in OPEN_MOUTHS:
+            if b in w and w["mouth_F"] > w[b] + WIDTH_TOL:
+                warn(("mouth_F", b), f"mouth_F is wider than {b} (x{w['mouth_F']:.2f} vs x{w[b]:.2f} of the base); "
+                                     "F should be the narrowest, puckered")
+    if "mouth_G" in o and "mouth_B" in o and o["mouth_G"] > o["mouth_B"] + OPEN_TOL:
+        warn(("mouth_G", "mouth_B"), f"mouth_G is more open than mouth_B ({o['mouth_G']:.2f} vs {o['mouth_B']:.2f}); "
+                                     "G should be nearly closed")
+    if "mouth_E" in w and "mouth_C" in w and w["mouth_E"] > w["mouth_C"] + WIDTH_TOL:
+        warn(("mouth_E", "mouth_C"), f"mouth_E is wider than mouth_C (x{w['mouth_E']:.2f} vs x{w['mouth_C']:.2f}); "
+                                     "E should have its corners drawn in")
+    if "mouth_H" in o and "mouth_C" in o and o["mouth_H"] < o["mouth_C"] - OPEN_TOL:
+        warn(("mouth_H", "mouth_C"), f"mouth_H is less open than mouth_C ({o['mouth_H']:.2f} vs {o['mouth_C']:.2f}); "
+                                     "H should be open a little more than C")
+    return out
 
 
 def evaluate(role_name: str, region: str, metrics: dict) -> dict:
@@ -113,28 +138,23 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
         elif region in ("mouth", "upper", "expr") and eyes < 0.5:
             add("warn", "content", f"eyes look partly closed ({eyes:.0%} of the base); the face may blink oddly")
     raw_mo = metrics.get("mouth_open")
-    if raw_mo is not None and role_name in MOUTH_OPEN:
-        mo = relative_open(metrics)
-        err_lo, warn_lo, warn_hi, err_hi = MOUTH_OPEN[role_name]
-        if err_lo is not None and mo < err_lo:
-            add("error", "content", f"mouth is not open enough for {role_name} (openness {mo:.2f})")
-        elif warn_lo is not None and mo < warn_lo:
-            add("warn", "content", f"mouth is less open than expected for {role_name} (openness {mo:.2f})")
-        if err_hi is not None and mo > err_hi:
-            add("error", "content", f"mouth is too open for {role_name} (openness {mo:.2f})")
-        elif warn_hi is not None and mo > warn_hi:
-            add("warn", "content", f"mouth is more open than expected for {role_name} (openness {mo:.2f})")
+    if raw_mo is not None and role_name in OPEN_DELTA:
+        d = open_delta(metrics)
+        lo, hi = OPEN_DELTA[role_name]
+        if lo is not None and d < lo:
+            add("error", "content", f"mouth is not open enough for {role_name} "
+                                    f"(opening {d:.2f} beyond the closed mouth)")
+        if hi is not None and d > hi:
+            add("error", "content", f"mouth is too open for {role_name} (opening {d:.2f} beyond the closed mouth)")
         shows_teeth = role_name in NEEDS_TEETH and metrics.get("teeth", 0) >= 0.015
-        if raw_mo < metrics.get("mouth_open_base", 0) + 0.015 and not shows_teeth:
+        if d < 0.015 and not shows_teeth:
             # (f/v is nearly closed by design; its teeth are what set it apart)
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")
-        if role_name in MOUTH_SHAPES and "mouth_w_ratio" in metrics:
-            best, dist = closest_mouth(metrics)
-            if SHAPE_FAMILY.get(best, best) != SHAPE_FAMILY.get(role_name, role_name) and dist[best] < dist[role_name] - 0.3:
-                add("warn", "shape", f"the mouth looks more like {best} than {role_name} "
-                                     f"(openness {mo:.2f}, width x{metrics['mouth_w_ratio']:.2f} of the base)")
+        if role_name == "mouth_F" and metrics.get("mouth_w_ratio", 0) >= 1.0:
+            add("warn", "shape", f"mouth_F isn't narrower than the closed mouth "
+                                 f"(x{metrics['mouth_w_ratio']:.2f}); it should be puckered")
 
     ok = not any(p["level"] == "error" for p in problems)
     return {"ok": ok, "problems": problems}

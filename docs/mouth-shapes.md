@@ -45,8 +45,10 @@ Made by editing one base in an image editor (see [image-checklist.md](image-chec
 | G | ✓ upper teeth on the lower lip |
 | H | ✓ `mouth_C` with the tongue tip painted in by hand |
 
-The shape check still warns on B, C and H: its typical shapes come from the elf set
-(below) and should be recalibrated on this one.
+The shape check passes the set without warnings. It compares the mouths of a set with
+each other (D the most open, F the narrowest...), so it doesn't depend on any one set:
+see [avatar-pipeline.md](avatar-pipeline.md), "Checks". It caught the editor's swapped
+D and E.
 
 ## The elves, compared with the reference (December 2026)
 
@@ -63,6 +65,6 @@ These sets were removed on 2026-12-23; the comparison is kept for the record.
 | G | ✗ a grin with teeth, like B | ✓ upper teeth on the lower lip |
 | H (= C) | ✓ | ✓ |
 
-The automatic shape check in avatarkit (`MOUTH_SHAPES` in `avatarkit/checks.py`) was
-calibrated on the hand-made elf set, so it accepts its wide B and G and its open E. It
-should be recalibrated on images that match the reference.
+The shape check of the time compared each mouth with typical values measured on the
+hand-made elf set, so it accepted that set's wide B and G and its open E. It was
+replaced by comparisons within each set.
