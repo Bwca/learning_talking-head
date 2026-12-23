@@ -1,0 +1,209 @@
+# From images to a talking avatar: the whole process
+
+This is the runbook. It needs this repository, a terminal and a browser, and nothing else:
+no Claude, no cloud service, no AI model. The decisions are made by the project's own
+agent (`agent/`). Its default `rules` provider is plain code: it runs the checks and
+applies fixed rules. A local vision model can be plugged in, but it's optional.
+
+Tested end to end on 2026-12-23. The test started from the `female` set's original images
+(no `avatar.json`, no hand-painted `l` mouth), followed these steps exactly, and finished
+with a complete avatar and nothing to adjust by hand. It took about 2.5 minutes on 8 CPU
+cores.
+
+The other documents go deeper:
+[image-checklist.md](image-checklist.md) (what images to make),
+[avatar-pipeline.md](avatar-pipeline.md) (how images become layers, every check),
+[agent.md](agent.md) (the agent, providers, image generation),
+[mouth-shapes.md](mouth-shapes.md) (what each mouth shape is for).
+The slide guide at `/guide/` shows earlier runs, which still had manual steps.
+
+## 0. Once per machine
+
+```sh
+scripts/setup.sh                      # Python venv, packages, Piper voice
+node --version                        # the agent needs Node.js 22 or newer
+HOST=0.0.0.0 scripts/run.sh           # server on port 8000; leave it running
+```
+
+Plain `scripts/run.sh` listens on 127.0.0.1 only. Use Chrome or Chromium.
+
+## 1. Make the images
+
+Follow [image-checklist.md](image-checklist.md). In short:
+
+- one **base**: neutral face, eyes open, mouth closed, front view, plain background;
+- **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
+- **recommended**: mouth G (`f`/`v`), eyes half closed;
+- **optional**: mouth H (`l`), a raised-brows image, expressions `expr_<word>`.
+
+Best results come from editing the base (inpainting only the mouth or the eyes) rather than
+generating each image separately. Separate images work too; the pipeline aligns each one
+to the base and copies only the region that matters.
+
+**Name each file after its role** (`mouth_D.jpg`, `eyes_closed.png`, `expr_smile.webp`).
+The agent checks files named after a role first. It still checks the measurements, so a
+mislabelled file is caught (see step 5). Files with other names are checked as possible
+mouths. They are never used as expressions, and they aren't used for a role another file
+is named after.
+
+## 2. Put them in a folder
+
+```sh
+mkdir -p avatars/mychar
+cp ~/Downloads/mychar/* avatars/mychar/
+```
+
+The folder name is the avatar's name. Use lowercase letters, digits and dashes.
+
+## 3. Describe the folder
+
+```sh
+.venv/bin/python -m avatarkit init avatars/mychar --name mychar --base neutral.png
+```
+
+This writes `avatars/mychar/avatar.json`. `--base` is the base image's file name.
+
+## 4. Mark the eyes and the mouth
+
+Open `http://localhost:8000/studio.html`, pick `mychar`, then click:
+
+1. the centre of the left eye;
+2. the centre of the right eye;
+3. the centre of the mouth;
+4. optionally, two corners of the area to show (the crop).
+
+Check that the drawn regions cover the features, then save.
+
+Without a browser, use the command line instead and look at the preview:
+
+```sh
+.venv/bin/python -m avatarkit landmarks avatars/mychar \
+    --eye-left 312,322 --eye-right 444,320 --mouth 379,420 --preview /tmp/lm.png
+```
+
+This is the only step that needs a person. Everything after it is automatic.
+
+## 5. Run the agent
+
+```sh
+node agent/bin/avatar-agent.js avatars/mychar
+```
+
+For every role, the agent:
+
+1. lists the candidate images;
+2. checks them: alignment, mouth openness and width, teeth, skin tone, leaks outside the
+   region;
+3. accepts the best one, or skips the role.
+
+It then compares the mouths with each other and swaps images between mouth roles when they
+are clearly the wrong way round. Finally, it builds the sprites into `web/sprites/mychar/`
+and reviews the result, redoing any role that looks wrong.
+
+Raised brows (`brows_up`) are always made from the base's own brows. A raised-brows image
+only sets how far they move. The eyes and mouth layers keep the base's brows, so they
+can't drift between frames.
+
+The tested run printed, among other lines:
+
+```
+Mouth set: swapped mouth_D <-> mouth_E (now mouth_D: mouth_E.jpg, mouth_E: mouth_D.jpg; relation warnings 1 -> 0)
+[mouth_H] skipped (agent: no candidate images left to check)
+Built web/sprites/fresh: 19 layers
+Review: nothing flagged
+Avatar is complete.
+```
+
+In that set, the images named `mouth_D` and `mouth_E` showed each other's shapes, so the
+agent swapped them. There was no `l` mouth image, so `mouth_H` was skipped.
+
+## 6. Read the result
+
+- **`Avatar is complete.`** means every required role has an image that passed. If
+  required roles are missing, the line names them; see step 8.
+- **Skipped optional roles are fine.** The page falls back to the nearest shape:
+  - H (`l`) to C;
+  - G (`f`/`v`) to B;
+  - no half-closed eyes: the blink goes straight to closed.
+
+  An optional role is left empty rather than given an image that only passed with
+  warnings, because a wrong mouth looks worse than a fallback.
+- **Warnings** on an accepted image mean it passed, but something measured outside the
+  usual range (`tone`, `content`, `shape`). Expressions often get `content`, which is
+  expected: they're meant to differ.
+- **Notes (level `info`)** never change which image is picked. For example: "brows differ
+  by 57%, kept from the base". They're listed in the build report:
+
+  ```sh
+  .venv/bin/python -m avatarkit build avatars/mychar
+  ```
+
+  It prints JSON, with each role's `problems` and their `level`.
+
+What was decided, by whom and on which code version is recorded in
+`avatars/mychar/agent-runs.jsonl`, and in the `by` field of each role in `avatar.json`.
+See [agent.md](agent.md), "Records".
+
+## 7. Look at it
+
+```sh
+.venv/bin/python -m avatarkit sheet avatars/mychar /tmp/sheet.png   # every layer on one image
+```
+
+Open `http://localhost:8000/?avatar=mychar` (it is also in the **Avatar** dropdown) and:
+
+- use the **Mouth test**: each button holds one sound's mouth shape, so you can compare
+  it with [mouth-shapes.md](mouth-shapes.md) without guessing from running speech;
+- type a sentence and press **Speak**;
+- try each entry in the **Expression** dropdown, and a question ending in `?` (brows up).
+
+## 8. When something is missing or wrong
+
+Fix it with a better input, not by hand. Then rerun only that role:
+
+```sh
+# a better image: add it to the folder (named after the role), then
+node agent/bin/avatar-agent.js avatars/mychar --roles mouth_D --redo
+
+# let a local vision model judge instead of the rules (see agent.md, "Providers")
+node agent/bin/avatar-agent.js avatars/mychar --roles mouth_D --redo --provider ollama --model <vision model>
+
+# let the agent generate missing images with a local FOSS image model
+# (see agent.md, "Generating missing images"; tested with stable-diffusion.cpp + FLUX.1-schnell)
+node agent/bin/avatar-agent.js avatars/mychar --roles mouth_H --gen-cmd '<command template>'
+```
+
+As a last resort, you can pick an image yourself:
+`avatarkit assign avatars/mychar ROLE FILE`, then `avatarkit build avatars/mychar`.
+The assignment is recorded without `by`, i.e. as made by hand. That's a manual step, so
+also note what the pipeline got wrong, so that it can be fixed for every set.
+
+## 9. Optional: its own lines
+
+Add a persona to `avatar.json`. Its lines appear as buttons on the page:
+
+```json
+"persona": {"name": "Ada", "lines": ["Hello, I'm Ada.", "..."]}
+```
+
+Without one, the page offers neutral test sentences.
+
+## 10. Keep it
+
+Commit the folder and the built sprites:
+
+```sh
+git add avatars/mychar web/sprites/mychar web/sprites/index.json
+git commit -m "Add the mychar avatar"
+```
+
+That covers the images, `avatar.json` and `agent-runs.jsonl`. Anyone with the repository
+can rebuild the sprites with `avatarkit build` and get the same layers.
+
+## Known gaps
+
+- **The `l` mouth (`mouth_H`)**: image editors tend to draw a tongue sticking out. Without
+  a usable image, H falls back to C. For `female`, H was painted by hand from C and isn't
+  reproducible. The other route is generation with FLUX via `--gen-cmd`.
+- **Landmarks** (step 4) are clicked by a person. Automatic face landmarks would need a
+  FOSS detector whose weights are also under an open licence; none has been added yet.

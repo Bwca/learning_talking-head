@@ -75,70 +75,38 @@ mid-sentence says the sentence again at the new speed.
 Besides the vector face, the page can animate a set of images (PNGtuber style). Choose one
 in the **Avatar** dropdown, or open `/?avatar=<name>`.
 
-1. Generate one **base** image: neutral face, eyes open, mouth closed. Then use
-   inpainting on the same image to make variants where *only* the mouth or eyes change.
-   The framing must stay pixel-identical.
-
-   | file | what changes |
-   |---|---|
-   | `base` | neutral, eyes open, mouth closed (required) |
-   | `mouth_B` | lips slightly apart, teeth visible (s, t, ee) |
-   | `mouth_C` | mouth half open (eh, uh) |
-   | `mouth_D` | mouth wide open (ah) |
-   | `mouth_F` | small rounded "oo" pucker |
-   | `eyes_half` | eyes half closed (optional, smoother blinks) |
-   | `eyes_closed` | eyes closed |
-   | `brows_up` | brows raised, for questions (optional: made automatically from the base; an image only sets how far) |
-
-2. Put them in a folder as `.png`, `.webp` or `.jpg`, then run:
-
-   ```sh
-   .venv/bin/python scripts/make_sprites.py path/to/folder myavatar [--crop x0,y0,x1,y1]
-   ```
-
-   The script diffs each variant against the base, cuts out only the changed region as
-   a feathered layer, and writes `web/sprites/myavatar/` plus an entry in
-   `web/sprites/index.json`. The browser crossfades the layers by viseme weight, and the
-   whole image gets a slight sway and breathing motion.
-
-### Images generated separately (not inpainted)
-
-If each image was generated on its own, hair, jewellery and clothes won't match, so the
-images can't be diffed directly. The `avatarkit` package handles this. It aligns each
-image's face to the base, copies only the mouth, eyes or expression region onto the base,
-colour-matches the skin and feathers the edge. It also checks every candidate and rejects
-images that would look broken (hands over the face, a different face size, the wrong
-mouth shape). Each image set lives in its own folder under `avatars/`, described by an
-`avatar.json` next to the images:
+**[docs/workflow.md](docs/workflow.md) is the end-to-end runbook**: images, then folder,
+eye and mouth clicks, the agent, reading the result, checking, committing. It needs no
+cloud service and no AI model. In short:
 
 ```sh
-.venv/bin/python -m avatarkit status avatars/myface    # what's assigned, missing, unused
-.venv/bin/python -m avatarkit check avatars/myface mouth_D mouth_D.jpeg --preview /tmp/c.png
-.venv/bin/python -m avatarkit assign avatars/myface mouth_D mouth_D.jpeg
-.venv/bin/python -m avatarkit build avatars/myface     # writes web/sprites/myface/
+mkdir -p avatars/mychar && cp ~/Downloads/mychar/* avatars/mychar/   # images named after roles
+.venv/bin/python -m avatarkit init avatars/mychar --name mychar --base neutral.png
+# http://localhost:8000/studio.html: click the eyes and the mouth, save
+node agent/bin/avatar-agent.js avatars/mychar      # checks, picks, builds, reviews
+# http://localhost:8000/?avatar=mychar, use the Mouth test
 ```
 
-Eye and mouth positions are set by clicking on the base image at
-`http://localhost:8000/studio.html`. The full workflow, the roles and the checks are described in
-[docs/avatar-pipeline.md](docs/avatar-pipeline.md).
+Each image set lives in its own folder under `avatars/`, described by an `avatar.json`.
+The images can be generated separately: `avatarkit` aligns each face to the base and copies
+only the mouth, eyes or expression region onto it. It colour-matches the skin and rejects
+images that would look broken. Which images to make: [docs/image-checklist.md](docs/image-checklist.md).
+How it works, and every check: [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
-A step-by-step walkthrough with screenshots of real runs (the `bald-dude` folder, from
-images to a talking, tested avatar, and the `female` set made in an image editor) is at `http://localhost:8000/guide/`
-([web/guide/index.html](web/guide/index.html)). Arrow keys move between slides.
+`expr_<name>` images become expressions. Their eyes and brows stay while the avatar
+talks, and their mouth gives way to the speech mouths. Pick one in the **Expression**
+dropdown, or leave it on **auto**, which picks smile, sad, surprised or angry from keywords
+in the text.
 
-The image sets made so far (elf, elf-gen, bald-dude, placeholder) were removed on
-2026-12-23 to start over with a fresh face and better mouth images. They're in git history,
-and docs still use them as examples.
+The current set is `avatars/female` (`?avatar=female`): a base and edited variants made with
+an online image editor. Its `l` mouth (`mouth_H`) was painted by hand from `mouth_C`, the
+one manual image; see "Known gaps" in the workflow. Earlier sets (elf, elf-gen, bald-dude,
+placeholder) were removed on 2026-12-23 and remain in git history. The slide guide at
+`http://localhost:8000/guide/` ([web/guide/index.html](web/guide/index.html)) shows those
+earlier runs, which still had manual steps.
 
-The current set is `avatars/female` (`?avatar=female`): a base and edited variants made with an
-online image editor, one image per mouth shape, eye state and expression. Its `l` mouth
-(`mouth_H`) was generated with FLUX (see [docs/agent.md](docs/agent.md)).
-
-`expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
-their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,
-or leave it on **auto**, which picks smile, sad, surprised or angry from keywords in the text.
-Faces drawn at a very different size (big "shocked" eyes, for example) align poorly and
-are best left out.
+`scripts/make_sprites.py` is the older route, for variants inpainted on the base with
+pixel-identical framing. It diffs each image against the base directly.
 
 ## The avatar agent
 

@@ -107,6 +107,8 @@ Negative prompt, if the tool has one: *smile, grin, hands, text, tilted head*.
 
 ## Then
 
+The full runbook is [workflow.md](workflow.md). In short:
+
 ```sh
 mkdir -p avatars/mychar && cp ~/Downloads/*.png avatars/mychar/
 .venv/bin/python -m avatarkit init avatars/mychar --name mychar --base neutral.png

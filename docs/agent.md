@@ -19,6 +19,8 @@ node agent/bin/avatar-agent.js avatars/female --provider ollama   # local vision
 Node 22+, no npm dependencies. It calls `python -m avatarkit` for all image work, so the
 project's `.venv` must exist (see the README).
 
+The whole process, from images to a committed avatar, is in [workflow.md](workflow.md).
+
 ## What it does
 
 ```
@@ -144,9 +146,16 @@ results instead of images:
 2. If a file named after the role (`mouth_C.jpeg` for `mouth_C`) passes, it takes that one,
    warnings or not: the warnings are heuristics, and whoever named the file has seen it.
    (On bald-dude, `mouth_G.jpeg` measured "cleaner" as C than `mouth_C.jpeg` did.)
-3. Otherwise, if every pass had warnings, it takes the one with the fewest warnings.
+3. Otherwise, if every pass had warnings, it takes the one with the fewest warnings,
+   but only for a required role, or if the image was generated for it. An optional role
+   (`mouth_G`, `mouth_H`, `eyes_half`, expressions) is skipped instead: the page falls back
+   to a neighbouring shape, and a wrong image is worse than that. (On a from-scratch run of
+   the `female` images without an `l` mouth, `mouth_H` took the surprised face's mouth
+   with a `shape` warning; the mouth set check then moved it into `mouth_D`.)
 4. For mouth and eye roles it also tries unnamed images. Their content can be measured
    (how open the eyes are; how open and wide the mouth is, and whether teeth show).
+   Images named after another role (`expr_surprised.jpg`, `mouth_D.jpg`) are left to
+   that role.
 5. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
    because rules can't tell a smile from a frown.
 

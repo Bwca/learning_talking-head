@@ -12,6 +12,9 @@ It is a plain command line tool. Every command prints JSON, so people and the
 .venv/bin/python -m avatarkit <command> ...     # from the project root
 ```
 
+The usual route is to let the [agent](agent.md) run these commands. See
+[workflow.md](workflow.md) for the whole process.
+
 ## Concepts
 
 **Base.** A neutral face: eyes open, mouth closed, looking at the camera. Every other
