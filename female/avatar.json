@@ -1,0 +1,50 @@
+{
+  "name": "female",
+  "base": "neutral.jpeg",
+  "landmarks": {"eye_left": [312.0, 322.0], "eye_right": [444.0, 320.0], "mouth": [379.0, 420.0]},
+  "crop": [99, 60, 659, 732],
+  "style": "anime illustration, young woman with short silver-grey bob hair and green eyes, navy t-shirt, plain light grey background",
+  "roles": {
+    "mouth_B": {
+      "file": "mouth_B.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: shape"
+    },
+    "mouth_C": {
+      "file": "mouth_C.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: shape"
+    },
+    "mouth_D": {
+      "file": "mouth_E.jpg",
+      "note": "swapped: mouth_E.jpg is the most open of the set (D is the biggest mouth)",
+      "force": true
+    },
+    "mouth_E": {
+      "file": "mouth_D.jpg",
+      "note": "swapped: mouth_D.jpg is smaller and rounder than mouth_E.jpg",
+      "force": true
+    },
+    "mouth_F": {"file": "mouth_F.jpg", "note": "agent: passed every check with no warnings"},
+    "eyes_closed": {"file": "eyes_closed.jpg", "note": "agent: passed every check with no warnings"},
+    "mouth_G": {
+      "file": "mouth_G.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: content, shape"
+    },
+    "eyes_half": {"file": "eyes_half.jpg", "note": "agent: passed every check with no warnings"},
+    "brows_up": {"file": "brows_up.jpg", "note": "agent: passed every check with no warnings"},
+    "expr_smile": {
+      "file": "expr_smile.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: content"
+    },
+    "expr_sad": {"file": "expr_sad.jpg", "note": "agent: passed every check with no warnings"},
+    "expr_surprised": {"file": "expr_surprised.jpg", "note": "agent: passed every check with no warnings"},
+    "expr_thinking": {"file": "expr_thinking.jpg", "note": "agent: passed every check with no warnings"},
+    "expr_angry": {
+      "file": "expr_angry.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: content"
+    },
+    "mouth_H": {
+      "file": "mouth_H.png",
+      "note": "mouth_C.jpg with the tongue tip painted up against the upper teeth (FLUX tries came out in a different style)"
+    }
+  }
+}

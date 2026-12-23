@@ -127,7 +127,11 @@ images to a talking, tested avatar) is at `http://localhost:8000/guide/`
 
 The image sets made so far (elf, elf-gen, bald-dude, placeholder) were removed on
 2026-12-23 to start over with a fresh face and better mouth images. They're in git history,
-and docs still use them as examples. Until a new set is built, the page shows the vector face.
+and docs still use them as examples.
+
+The current set is `female` (`?avatar=female`): a base and edited variants made with an
+online image editor, one image per mouth shape, eye state and expression. Its `l` mouth
+(`mouth_H`) was generated with FLUX (see [docs/agent.md](docs/agent.md)).
 
 `expr_<name>` images become expressions. Their eyes and brows stay while she talks, and
 their mouth gives way to the speech mouths. Pick one in the **Expression** dropdown,

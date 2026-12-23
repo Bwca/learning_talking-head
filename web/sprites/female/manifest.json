@@ -1,0 +1,148 @@
+{
+  "name": "female",
+  "width": 560,
+  "height": 672,
+  "base": "base.png",
+  "layers": {
+    "brows_up": {
+      "file": "brows_up.png",
+      "x": 150,
+      "y": 185,
+      "w": 251,
+      "h": 77
+    },
+    "expr_angry": {
+      "file": "expr_angry.png",
+      "x": 151,
+      "y": 187,
+      "w": 254,
+      "h": 112
+    },
+    "expr_sad": {
+      "file": "expr_sad.png",
+      "x": 153,
+      "y": 185,
+      "w": 251,
+      "h": 114
+    },
+    "expr_smile": {
+      "file": "expr_smile.png",
+      "x": 150,
+      "y": 184,
+      "w": 256,
+      "h": 116
+    },
+    "expr_surprised": {
+      "file": "expr_surprised.png",
+      "x": 152,
+      "y": 182,
+      "w": 251,
+      "h": 118
+    },
+    "expr_thinking": {
+      "file": "expr_thinking.png",
+      "x": 162,
+      "y": 190,
+      "w": 239,
+      "h": 103
+    },
+    "exprm_angry": {
+      "file": "exprm_angry.png",
+      "x": 232,
+      "y": 339,
+      "w": 98,
+      "h": 59
+    },
+    "exprm_sad": {
+      "file": "exprm_sad.png",
+      "x": 239,
+      "y": 345,
+      "w": 81,
+      "h": 48
+    },
+    "exprm_smile": {
+      "file": "exprm_smile.png",
+      "x": 227,
+      "y": 332,
+      "w": 106,
+      "h": 65
+    },
+    "exprm_surprised": {
+      "file": "exprm_surprised.png",
+      "x": 239,
+      "y": 334,
+      "w": 81,
+      "h": 80
+    },
+    "exprm_thinking": {
+      "file": "exprm_thinking.png",
+      "x": 239,
+      "y": 345,
+      "w": 81,
+      "h": 47
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.png",
+      "x": 153,
+      "y": 208,
+      "w": 250,
+      "h": 91
+    },
+    "eyes_half": {
+      "file": "eyes_half.png",
+      "x": 152,
+      "y": 208,
+      "w": 253,
+      "h": 91
+    },
+    "mouth_B": {
+      "file": "mouth_B.png",
+      "x": 231,
+      "y": 341,
+      "w": 100,
+      "h": 55
+    },
+    "mouth_C": {
+      "file": "mouth_C.png",
+      "x": 239,
+      "y": 342,
+      "w": 81,
+      "h": 58
+    },
+    "mouth_D": {
+      "file": "mouth_D.png",
+      "x": 239,
+      "y": 337,
+      "w": 81,
+      "h": 78
+    },
+    "mouth_E": {
+      "file": "mouth_E.png",
+      "x": 239,
+      "y": 341,
+      "w": 81,
+      "h": 70
+    },
+    "mouth_F": {
+      "file": "mouth_F.png",
+      "x": 239,
+      "y": 341,
+      "w": 81,
+      "h": 57
+    },
+    "mouth_G": {
+      "file": "mouth_G.png",
+      "x": 239,
+      "y": 346,
+      "w": 81,
+      "h": 50
+    },
+    "mouth_H": {
+      "file": "mouth_H.png",
+      "x": 239,
+      "y": 342,
+      "w": 81,
+      "h": 58
+    }
+  }
+}

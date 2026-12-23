@@ -413,3 +413,13 @@ The tests cover:
   are missing.
 
 `npm run typecheck` needs `npm install` first, for `typescript` and `@types/node`.
+
+### `female`: the `l` mouth (`mouth_H`), 2026-12-23
+
+The online editor used for this set couldn't draw a raised tongue tip without the tongue
+sticking out. Three FLUX runs (`--sketch mouth_H`, strength 0.55, seeds 11, 23, 37, about
+5 minutes each) all came out in a different style: hard grey outlines round the lips, unlike
+the set's soft lineless mouths. `mouth_H.png` was made by hand instead: `mouth_C.jpg` with a
+tongue tip painted in, in the colour of its own tongue, reaching up to the upper teeth.
+When the set has its own style, editing a neighbouring mouth beats generating one.
+
