@@ -25,6 +25,28 @@ brows. What it needs:
   or "vary region", repaint only the mouth (or eyes) of the base image. Everything else
   then matches exactly.
 
+## Using an image editor (what the `female` set taught)
+
+The `female` set was made by editing one generated base in an online AI image editor, one
+instruction per image. It is the most consistent set so far: every mouth passed on the
+first build. What to watch for:
+
+- **The editor redraws whatever it touches.** Asked to close the eyes, it also redrew
+  the brows (thinner, grey instead of brown, a few pixels lower), and it leaves faint
+  traces of what it erased. The page swaps layers, so the upper face is where this
+  shows: brows that change with every blink. Say what must stay: *"close the eyes,
+  keep the eyebrows exactly as they are"*.
+- **Check that the edit did what was asked.** Its `brows_up` lowered the brows, and its
+  `mouth_D` / `mouth_E` came out the wrong way round (D must be the biggest mouth).
+  Look at the contact sheet (`avatarkit sheet`) and swap or skip.
+- **Some shapes it can't do.** For L (`mouth_H`) every try stuck the tongue out. A tongue
+  tip painted into `mouth_C` by hand worked better than generating one (FLUX came out in
+  another style): see [agent.md](agent.md).
+- The instructions that worked for the mouths, B to G: *small smile with teeth* · *little
+  open, jaw lowered a little* · *open, jaw dropped a little* · *open, jaw dropped a little,
+  corners drawn in* · *lips forward, small round opening* · *upper teeth resting on the
+  lower lip, mouth nearly closed*. B came out as a small smile; that reads fine in speech.
+
 ## Name the files after the role
 
 With names like `mouth_B.png`, the agent finds them without guessing (any image
@@ -38,7 +60,7 @@ extension; spaces are fine but underscores are safer).
 |---|---|---|
 | `neutral.png` | **The base.** Neutral face, eyes open looking at the viewer, mouth closed and relaxed. Shapes A (m, b, p) and X (silence) use this mouth. | m b p, silence |
 | `mouth_B.png` | Lips slightly parted, **upper and lower teeth together**. The mouth is **no wider than at rest and the corners are not raised: not a smile.** | s z sh th, "ee" (cheese) |
-| `mouth_C.png` | Mouth open, jaw relaxed and dropped a little. Upper teeth may show a little. | "eh" (bed), "a" (cat), "uh" (cup), "i" (sit), l |
+| `mouth_C.png` | Mouth open, jaw relaxed and dropped a little. Upper teeth may show a little. | "eh" (bed), "a" (cat), "uh" (cup), "i" (sit), and t d n k |
 | `mouth_D.png` | **Wide** open, jaw dropped, tongue low. The biggest mouth of the set. | "ah" (father) |
 | `mouth_E.png` | Slightly rounded, corners drawn in a little, **opening no bigger than C**. | "aw" (law), "er" (bird), r |
 | `mouth_F.png` | Lips **puckered forward** with a **small round opening**, narrower than at rest. | "oo" (food), "oh" (go), w |
@@ -56,7 +78,7 @@ extension; spaces are fine but underscores are safer).
 
 | file | what it shows | used for |
 |---|---|---|
-| `brows_up.png` | Brows raised slightly, everything else as the base. | questions |
+| `brows_up.png` | Brows **raised** slightly, drawn exactly like the base's (same thickness and colour), everything else as the base. | questions |
 | `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
 | `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |
 | `expr_surprised.png` | Pleasantly surprised: brows raised, small open mouth. | "Oh!", "impressive"... |

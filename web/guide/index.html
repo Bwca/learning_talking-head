@@ -365,6 +365,39 @@ avatarkit build bald-dude</code></pre>
   </div>
 </section>
 
+<section id="female">
+  <div>
+    <p class="step">Step 9 · A set made in an image editor</p>
+    <h2>female: every image edited from one base</h2>
+    <p>The base was generated once; every other image is that base edited in an online AI image editor, one
+      instruction per image ("small smile with teeth", "lips forward, small round opening"...). The mouths matched
+      the base so well that every one passed on the first build.</p>
+    <p>Two gaps: the editor's D and E were the wrong way round (the "E" opened wider, so the files were swapped),
+      and it couldn't draw a raised tongue tip for L without the tongue sticking out. FLUX repaints came out in
+      another style, so <code>mouth_H</code> is <code>mouth_C</code> with the tongue tip painted in by hand.</p>
+    <pre><code>avatarkit assign female mouth_D mouth_E.jpg --force
+avatarkit assign female mouth_E mouth_D.jpg --force
+avatarkit assign female mouth_H mouth_H.png</code></pre>
+    <p class="note">Her pale skin needed two pipeline fixes: teeth now count as an open mouth, and only the base's old
+      lip line is replaced beside the mouth (darker variant skin showed as a grey stripe).</p>
+  </div>
+  <figure><img src="img/female-held.webp" alt="All 21 held sounds on female"><figcaption>
+    The Mouth test, every sound held.</figcaption></figure>
+</section>
+
+<section id="female-brows" class="wide">
+  <div>
+    <p class="step">Step 9 · A set made in an image editor</p>
+    <h2>The upper face: where the edits disagreed</h2>
+    <figure><img src="img/female-brows.webp" alt="Brows before and after the fixes"></figure>
+    <p>The editor redrew more than it was asked to: in every edited image the brows came out thinner, greyer and a little
+      lower, and it left faint traces of what it erased. <code>brows_up.jpg</code> even lowered them, so it is skipped.
+      Fixes: the raised-brow layer is shown whole or not at all (talking kept it at 10–30 %, showing two pairs),
+      blink layers stop under the base's brows, skin colour is matched on skin only, and the page doesn't blink
+      during expressions the blink frame would chop (<code>noBlink</code> in the manifest).</p>
+  </div>
+</section>
+
 <section id="summary" class="wide">
   <div>
     <h2>Summary</h2>
@@ -385,6 +418,9 @@ avatarkit build bald-dude</code></pre>
       <li>Name files after their roles. It is the strongest hint the offline agent has.</li>
       <li>Always look at the sheet. An image in another art style can pass every measurement.</li>
       <li>Repainting the mouth on the base beats generating whole new faces: nothing else can drift. Expect to pick from a few seeds.</li>
+      <li>Editing the base in an image editor gives the most consistent set, but tell it to keep the brows as they are:
+        it redraws whatever it touches, and the upper face is where swapped layers show it.</li>
+      <li>When generation can't match the set's style, edit a neighbouring image of the set instead.</li>
     </ul>
   </div>
 </section>

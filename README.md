@@ -121,8 +121,8 @@ Eye and mouth positions are set by clicking on the base image at
 `http://localhost:8000/studio.html`. The full workflow, the roles and the checks are described in
 [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
-A step-by-step walkthrough with screenshots of one real run (the `bald-dude` folder, from
-images to a talking, tested avatar) is at `http://localhost:8000/guide/`
+A step-by-step walkthrough with screenshots of real runs (the `bald-dude` folder, from
+images to a talking, tested avatar, and the `female` set made in an image editor) is at `http://localhost:8000/guide/`
 ([web/guide/index.html](web/guide/index.html)). Arrow keys move between slides.
 
 The image sets made so far (elf, elf-gen, bald-dude, placeholder) were removed on

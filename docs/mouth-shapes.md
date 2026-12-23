@@ -30,7 +30,27 @@ Where this project differs from Rhubarb, on purpose:
 Open the page's **Mouth test**, click a sound, and compare the held mouth with the
 reference description shown above the list (and Rhubarb's drawing of that shape).
 
+## `female`, compared with the reference (December 2026)
+
+Made by editing one base in an image editor (see [image-checklist.md](image-checklist.md)).
+
+| shape | `female` |
+|---|---|
+| A, X | ✓ base mouth |
+| B | ~ a small smile with teeth, as asked; wider than the reference but reads fine in speech |
+| C | ✓ |
+| D | ✓ (`mouth_E.jpg`: the editor's D and E came out the wrong way round) |
+| E | ✓ rounded, smaller than D |
+| F | ✓ small round opening |
+| G | ✓ upper teeth on the lower lip |
+| H | ✓ `mouth_C` with the tongue tip painted in by hand |
+
+The shape check still warns on B, C and H: its typical shapes come from the elf set
+(below) and should be recalibrated on this one.
+
 ## The elves, compared with the reference (December 2026)
+
+These sets were removed on 2026-12-23; the comparison is kept for the record.
 
 | shape | `elf` (hand-made images) | `elf-gen` (generated mouths) |
 |---|---|---|

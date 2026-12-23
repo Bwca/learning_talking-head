@@ -45,15 +45,17 @@ and `exprm_<name>` (its mouth, shown only while silent).
 
 ```json
 {
-  "name": "elf",
+  "name": "female",
   "base": "neutral.jpeg",
-  "landmarks": {"eye_left": [320, 272], "eye_right": [435, 275], "mouth": [377, 360]},
-  "crop": [120, 0, 648, 490],
-  "style": "anime elf, platinum hair, ...",
-  "persona": {"name": "Sylwen", "lines": ["Well met, traveller. ...", "..."]},
+  "landmarks": {"eye_left": [312, 322], "eye_right": [444, 320], "mouth": [379, 420]},
+  "crop": [99, 60, 659, 732],
+  "style": "anime illustration, young woman with short silver-grey bob hair, ...",
+  "persona": {"name": "Ada", "lines": ["Hi there, and thanks for joining us today. ...", "..."]},
   "roles": {
-    "mouth_B": {"file": "mouth_B.jpeg"},
-    "mouth_G": {"file": "mouth_G.jpeg", "nudge": [0, 1], "note": "..."},
+    "mouth_B": {"file": "mouth_B.jpg"},
+    "mouth_D": {"file": "mouth_E.jpg", "note": "swapped: the most open of the set"},
+    "mouth_H": {"file": "mouth_H.png", "nudge": [0, 1]},
+    "brows_up": {"skipped": "brows drawn lower than the base, not raised"},
     "expr_scared": {"file": "scared.jpeg", "force": true}
   }
 }
@@ -71,15 +73,15 @@ and `exprm_<name>` (its mouth, shown only while silent).
 ## Workflow
 
 ```sh
-A=elf                                                 # folder with the images
-.venv/bin/python -m avatarkit init $A --name elf --base neutral.jpeg
-.venv/bin/python -m avatarkit landmarks $A --eye-left 320,272 --eye-right 435,275 \
-    --mouth 377,360 --preview /tmp/lm.png            # look at /tmp/lm.png
+A=female                                              # folder with the images
+.venv/bin/python -m avatarkit init $A --name female --base neutral.jpeg
+.venv/bin/python -m avatarkit landmarks $A --eye-left 312,322 --eye-right 444,320 \
+    --mouth 379,420 --preview /tmp/lm.png            # look at /tmp/lm.png
 .venv/bin/python -m avatarkit status $A               # assigned / missing / unused images
-.venv/bin/python -m avatarkit check $A mouth_D mouth_D.jpeg --preview /tmp/c.png
-.venv/bin/python -m avatarkit assign $A mouth_D mouth_D.jpeg
+.venv/bin/python -m avatarkit check $A mouth_D mouth_E.jpg --preview /tmp/c.png
+.venv/bin/python -m avatarkit assign $A mouth_D mouth_E.jpg
 ...                                                   # repeat for each role
-.venv/bin/python -m avatarkit build $A                # writes web/sprites/elf/
+.venv/bin/python -m avatarkit build $A                # writes web/sprites/female/
 .venv/bin/python -m avatarkit sheet $A /tmp/sheet.png # every layer composited, for review
 ```
 
@@ -90,7 +92,7 @@ writes `landmarks` and `crop` into `avatar.json`. The studio lists every folder 
 inside the project that has an `avatar.json`, and it can't write anything else.
 
 Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
-open `http://localhost:8000/?avatar=elf`.
+open `http://localhost:8000/?avatar=female`.
 
 Other commands:
 
