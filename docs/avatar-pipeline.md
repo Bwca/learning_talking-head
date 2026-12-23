@@ -50,7 +50,7 @@ and `exprm_<name>` (its mouth, shown only while silent).
   "landmarks": {"eye_left": [312, 322], "eye_right": [444, 320], "mouth": [379, 420]},
   "crop": [99, 60, 659, 732],
   "style": "anime illustration, young woman with short silver-grey bob hair, ...",
-  "persona": {"name": "Ada", "lines": ["Hi there, and thanks for joining us today. ...", "..."]},
+  "persona": {"name": "Ada", "lines": ["Hello, I'm Ada. ...", "..."]},
   "roles": {
     "mouth_B": {"file": "mouth_B.jpg"},
     "mouth_D": {"file": "mouth_E.jpg", "note": "swapped: the most open of the set"},
@@ -66,7 +66,8 @@ and `exprm_<name>` (its mouth, shown only while silent).
 - `force`: build the role even though its check fails.
 - `persona` (optional): a name and the lines the web page offers as buttons for this
   avatar. `build` copies it into `manifest.json`. Avatars without one, and the vector
-  face, get the job interviewer. The page picks an expression from keywords in the text
+  face, get neutral default lines (`DEFAULT_PERSONA` in `web/main.js`) that set off no
+  expression. The page picks an expression from keywords in the text
   ("thank you" smiles, "sadly" looks sad, "Oh!" looks surprised, "How dare" looks angry),
   so give each expression the avatar has a line that uses it.
 

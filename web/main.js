@@ -11,15 +11,17 @@ avatar.pose = new URLSearchParams(location.search).get('pose');
 
 // What the page offers to say. A sprite avatar can bring its own persona
 // ("persona" in its avatar.json, copied into manifest.json); the vector face
-// and avatars without one get the interviewer.
+// and avatars without one get these neutral lines. None of them sets off an
+// automatic expression; pick one in the Expression list to see it.
 const DEFAULT_PERSONA = {
-  name: 'Ada',
+  name: '',
   lines: [
-    "Hi there, and thanks for joining us today. My name is Ada, and I'll be running your interview. Before we start, could you tell me a little about yourself?",
-    "Can you walk me through a project you're especially proud of?",
-    "Tell me about a time you disagreed with a colleague. How did you handle it?",
-    "Where do you see yourself in five years?",
-    "Brilliant. That's all from me for now. Do you have any questions for us?",
+    "Hello. This is a short test of the talking head. Whatever you type here is turned into speech, and the mouth follows along.",
+    "The quick brown fox jumps over the lazy dog, while five or six big jet planes zoom quietly by.",
+    "Rain is expected later this afternoon, with clear skies returning by the weekend.",
+    "Water boils at one hundred degrees Celsius at sea level, and freezes at zero.",
+    "Please read the instructions carefully, then choose one of the options below.",
+    "That is all for now.",
   ],
 };
 

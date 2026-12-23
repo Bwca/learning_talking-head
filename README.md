@@ -1,6 +1,6 @@
 # just a talking head
 
-A 2D talking avatar (think "virtual HR interviewer") built only from FOSS.
+A 2D talking avatar built only from FOSS.
 Type text → the avatar says it with lip sync, blinks, gaze, breathing and head motion.
 No LLM yet, that's the next step.
 
