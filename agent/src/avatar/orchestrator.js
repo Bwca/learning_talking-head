@@ -5,7 +5,12 @@
  * each step (which image, accept or skip, what looks broken), through tools.
  *
  *   status ──> for each missing role: role task (fresh agent, own budget, retried if unfinished)
+ *          ──> mouth set check (swap images between mouth roles if that fixes the set)
  *          ──> build ──> review task ──> redo flagged roles without the rejected image ──> rebuild
+ *
+ * The mouth set check is plain code, not a model decision: each image passes its own
+ * checks, but only the whole set shows that two files were labelled the wrong way
+ * round (D less open than E). It only swaps the agent's own assignments.
  *
  * Every decision is written to avatar.json by the tools, so an interrupted run
  * loses nothing and a second run only does what's left.
@@ -146,6 +151,22 @@ export async function buildAvatar(options) {
     emit({ type: "role_done", role, ...outcomes[role] });
   }
 
+  /** Swap mouth images between the agent's roles while that clears relation warnings. */
+  async function fixMouthSet() {
+    const res = await kit(["relations", config, "--fix"]);
+    for (const sw of res.swaps) {
+      emit({ type: "swap", roles: sw.roles, files: sw.files, before: sw.warnings_before, after: sw.warnings_after });
+      for (const [i, role] of sw.roles.entries()) {
+        if (outcomes[role]?.status === "accepted") {
+          outcomes[role] = { ...outcomes[role], file: sw.files[i], reason: `swapped with ${sw.roles[1 - i]} to fix the mouth set` };
+        }
+      }
+    }
+    if (Object.keys(res.warnings).length) emit({ type: "mouth_warnings", warnings: res.warnings });
+  }
+
+  if (plan.some((r) => r.startsWith("mouth_"))) await fixMouthSet();
+
   /** @type {any} */
   let built = null;
   /** @type {Record<string, string>} */
@@ -175,6 +196,7 @@ export async function buildAvatar(options) {
         outcomes[role] = await fillRole(role, file ? [{ file, reason }] : []);
         emit({ type: "role_done", role, redo: true, ...outcomes[role] });
       }
+      if ([...flagged.keys()].some((r) => r.startsWith("mouth_"))) await fixMouthSet();
       built = await kit(["build", config, ...buildArgs]);
       emit({ type: "build", layers: built.layers, path: built.path });
     }

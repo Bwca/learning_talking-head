@@ -22,9 +22,10 @@ project's `.venv` must exist (see the README).
 ## What it does
 
 ```
-status ─┬─> role task for each missing role ──> build ──> review ──> redo flagged roles ──> rebuild
-        │   (fresh agent, own budget,                     (agent looks    (without the rejected
-        │    retried if it doesn't decide)                 at the sheet)    image)
+status ─┬─> role task for each missing role ──> mouth set check ──> build ──> review ──> redo flagged roles ──> rebuild
+        │   (fresh agent, own budget,          (swap mouth images              (agent looks    (without the rejected
+        │    retried if it doesn't decide)      between roles if                at the sheet)    image)
+        │                                       that fixes the set)
         └─ landmarks missing? stop: set them in studio.html first
 ```
 
@@ -66,6 +67,16 @@ is passed on to the redo.
   as unfinished.
 - **Tool errors are returned to the model**, never thrown, so it can correct itself:
   a wrong file name, an over-budget call or bad JSON arguments.
+- **Mouth set check.** Each image is checked on its own, but some mistakes only show
+  across the set: the image editor's `mouth_D.jpg` and `mouth_E.jpg` were labelled the
+  wrong way round, each passed, and the rules policy accepted both by name. After the
+  roles are filled (and after mouths are redone in review), `avatarkit relations --fix`
+  tries swapping images between pairs of mouth roles. It keeps the swap that removes the
+  most relation warnings (D the most open, F the narrowest...; see
+  [avatar-pipeline.md](avatar-pipeline.md), "Checks"), only if both images still pass in
+  their new roles, and repeats while that helps. It only moves the agent's own
+  assignments (notes starting `agent:`); images you assigned by hand stay. Swaps and
+  warnings that remain are printed and written to the log.
 - **Persistent state.** Every decision is in `avatar.json`, so a second run only does
   what's left. To redo a role, use `--roles mouth_C --redo`.
 
@@ -410,8 +421,9 @@ The tests cover:
 - the loop: terminal tools, reminders, tool errors, budgets
 - the OpenAI-compatible wire format, including images, against a fake local server
 - the rules policy
-- an end-to-end run on a copy of `avatars/female`. It is skipped when those images or
-  `.venv` are missing.
+- two end-to-end runs on a copy of `avatars/female`: filling roles, building and
+  reviewing; and the mouth set check swapping the editor's mislabelled D and E. They are
+  skipped when those images or `.venv` are missing.
 
 `npm run typecheck` needs `npm install` first, for `typescript` and `@types/node`.
 

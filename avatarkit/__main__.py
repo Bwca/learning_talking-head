@@ -8,6 +8,9 @@
   assign CONFIG ROLE FILE [--nudge DX,DY] [--note TEXT] [--force]
   skip CONFIG ROLE --reason TEXT        record that a role has no usable image (build ignores it)
   unassign CONFIG ROLE                  forget an assignment or a skip
+  relations CONFIG [--fix] [--all]      how the assigned mouths compare; --fix swaps images between
+                                        mouth roles while that removes warnings (only the agent's
+                                        assignments, unless --all)
   build CONFIG [--out-root DIR]         write web/sprites/<name>/ (or DIR/<name>/)
   sheet CONFIG OUT.png                  contact sheet of all built roles
   thumbs CONFIG OUT.png FILE...         contact sheet of candidate images' faces
@@ -140,6 +143,10 @@ def cmd_build(a):
     return pipeline.build(cfg, Path(a.out_root)) if a.out_root else pipeline.build(cfg)
 
 
+def cmd_relations(a):
+    return pipeline.fix_relations(AvatarConfig.load(a.config), apply=a.fix, only_agent=not a.all)
+
+
 def cmd_sheet(a):
     return pipeline.sheet(AvatarConfig.load(a.config), Path(a.out))
 
@@ -187,6 +194,8 @@ def main(argv=None):
 
     p = sub.add_parser("build"); p.set_defaults(fn=cmd_build); p.add_argument("config")
     p.add_argument("--out-root", help="sprite sets folder (default web/sprites)")
+    p = sub.add_parser("relations"); p.set_defaults(fn=cmd_relations); p.add_argument("config")
+    p.add_argument("--fix", action="store_true"); p.add_argument("--all", action="store_true")
     p = sub.add_parser("sheet"); p.set_defaults(fn=cmd_sheet); p.add_argument("config"); p.add_argument("out")
     p = sub.add_parser("thumbs"); p.set_defaults(fn=cmd_thumbs)
     p.add_argument("config"); p.add_argument("out"); p.add_argument("files", nargs="+")

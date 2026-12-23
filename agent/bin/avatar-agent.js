@@ -114,6 +114,17 @@ function show(e) {
     case "role_unfinished":
       console.log(`${who}no decision (${e.reason})`);
       break;
+    case "swap": {
+      const [a, b] = /** @type {string[]} */ (e.roles);
+      const [fa, fb] = /** @type {string[]} */ (e.files);
+      console.log(`\nMouth set: swapped ${a} <-> ${b} (now ${a}: ${fa}, ${b}: ${fb}; relation warnings ${e.before} -> ${e.after})`);
+      break;
+    }
+    case "mouth_warnings":
+      for (const [role, msgs] of Object.entries(/** @type {Record<string, string[]>} */ (e.warnings))) {
+        for (const m of msgs) console.log(`[${role}] mouth set: ${m}`);
+      }
+      break;
     case "build":
       console.log(`\nBuilt ${e.path}: ${/** @type {string[]} */ (e.layers).length} layers`);
       break;

@@ -99,6 +99,8 @@ Other commands:
 - `skip ROLE --reason TEXT` records that no usable image exists for a role. `status`
   lists it under `skipped` instead of `missing_*`, and `build` ignores it.
 - `unassign ROLE` forgets an assignment or a skip.
+- `relations [--fix] [--all]` compares the assigned mouths with each other and, with
+  `--fix`, swaps mislabelled ones (see "Checks").
 - `assign ... --force` builds the role even if its check fails.
 - `size` prints the base image's width and height.
 - `build --out-root DIR` writes `DIR/<name>/` instead of `web/sprites/<name>/`.
@@ -183,6 +185,11 @@ style:
 These are warnings, naming both mouths, since either may be the wrong one. `check` compares
 a candidate with the mouths already assigned, and `build` reports them for the whole set.
 In the `female` set they flagged the editor's swapped D and E (0.37 vs 0.31).
+
+`relations CONFIG` lists the warnings for the assigned mouths. With `--fix` it also swaps
+images between mouth roles while that removes warnings, as long as both images still pass
+in their new roles; it only moves assignments the agent made, unless `--all`. The agent
+runs it after filling roles (see [agent.md](agent.md)).
 
 Teeth count as open too. On pale skin (the `female` set) teeth are close to the skin
 colour, so a smile with teeth measured as closed and `mouth_B`/`mouth_G` were rejected

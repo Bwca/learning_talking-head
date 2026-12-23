@@ -42,3 +42,34 @@ test("rules provider fills roles, builds and reviews", { skip: !available && "av
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("mouth files labelled the wrong way round get swapped", { skip: !available && "avatars/female or .venv missing", timeout: 300_000 }, async () => {
+  // the image editor's mouth_D.jpg / mouth_E.jpg are swapped: each passes its own
+  // checks, only the set shows that "D" is less open than "E"
+  const tmp = mkdtempSync(join(tmpdir(), "avatar-it-"));
+  try {
+    const dir = join(tmp, "set");
+    cpSync(SET, dir, { recursive: true });
+    const cfg = JSON.parse(readFileSync(join(dir, "avatar.json"), "utf8"));
+    writeFileSync(join(dir, "avatar.json"), JSON.stringify({ ...cfg, name: "ittest-swap", roles: { mouth_C: { file: "mouth_C.jpg" } } }));
+    /** @type {any[]} */
+    const events = [];
+    const summary = await buildAvatar({
+      config: dir,
+      provider: "rules",
+      roles: ["mouth_D", "mouth_E"],
+      review: false,
+      spritesDir: join(tmp, "sprites"),
+      onEvent: (e) => events.push(e),
+    });
+    assert.equal(summary.outcomes.mouth_D.file, "mouth_E.jpg");
+    assert.equal(summary.outcomes.mouth_E.file, "mouth_D.jpg");
+    assert.ok(events.some((e) => e.type === "swap"));
+    const saved = JSON.parse(readFileSync(join(dir, "avatar.json"), "utf8"));
+    assert.equal(saved.roles.mouth_D.file, "mouth_E.jpg");
+    assert.match(saved.roles.mouth_D.note, /^agent: swapped with mouth_E/);
+    assert.equal(saved.roles.mouth_C.file, "mouth_C.jpg");   // assigned by hand: left alone
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});

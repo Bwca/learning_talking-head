@@ -105,6 +105,70 @@ def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, 
     return out
 
 
+def _warning_count(rel: dict[str, list[dict]]) -> int:
+    # each relation warns on both of its mouths; count each once
+    return len({p["message"] for probs in rel.values() for p in probs})
+
+
+def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = True) -> dict:
+    """Swap mouth images between roles while that clears relation warnings.
+
+    Files often come labelled the wrong way round (an image editor's "D" and "E"
+    swapped), and each one passes its own checks, so only the set shows it. Tries
+    every pair of mouth roles; keeps the swap that removes the most warnings, as
+    long as both images still pass their checks in their new roles; repeats until
+    no swap helps. With only_agent, roles assigned by hand (a note not starting
+    with "agent:") are left alone.
+    """
+    def swappable(role):
+        spec = cfg.roles.get(role, {})
+        return spec.get("file") and (not only_agent or str(spec.get("note", "")).startswith("agent:"))
+
+    files = {r: s["file"] for r, s in cfg.roles.items() if r in checks.OPEN_DELTA and s.get("file")}
+    cache: dict[tuple[str, str], dict] = {}
+
+    def res(role, file):
+        if (role, file) not in cache:
+            cache[(role, file)] = process(cfg, role, file)
+        return cache[(role, file)]
+
+    def count(fs):
+        return _warning_count(checks.relations({r: res(r, f)["metrics"] for r, f in fs.items()}))
+
+    current = count(files)
+    swaps = []
+    while current:
+        best = None
+        roles = sorted(r for r in files if swappable(r))
+        for i, a in enumerate(roles):
+            for b in roles[i + 1:]:
+                trial = {**files, a: files[b], b: files[a]}
+                if not (res(a, trial[a])["verdict"]["ok"] and res(b, trial[b])["verdict"]["ok"]):
+                    continue
+                n = count(trial)
+                if n < current and (best is None or n < best[0]):
+                    best = (n, a, b)
+        if not best:
+            break
+        n, a, b = best
+        swaps.append({"roles": [a, b], "files": [files[b], files[a]], "warnings_before": current, "warnings_after": n})
+        files[a], files[b] = files[b], files[a]
+        current = n
+
+    if apply:
+        for sw in swaps:
+            for role, file, other in ((sw["roles"][0], sw["files"][0], sw["roles"][1]),
+                                      (sw["roles"][1], sw["files"][1], sw["roles"][0])):
+                cfg.roles[role] = {"file": file, "note": f"agent: swapped with {other}: the set's mouths "
+                                                         f"compare better ({sw['warnings_before']} -> "
+                                                         f"{sw['warnings_after']} relation warnings)"}
+        if swaps:
+            cfg.save()
+    rel = checks.relations({r: res(r, f)["metrics"] for r, f in files.items()})
+    return {"swaps": swaps, "applied": apply and bool(swaps),
+            "warnings": {r: [p["message"] for p in probs] for r, probs in rel.items() if probs}}
+
+
 def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = None, nudge=(0, 0)) -> dict:
     res = process(cfg, role_name, file, nudge=nudge)
     problems = list(res["verdict"]["problems"])
