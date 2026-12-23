@@ -3,10 +3,10 @@
 /**
  * Fill an avatar's roles from its image folder, build it, and review it.
  *
- *   node agent/bin/avatar-agent.js elf                          (offline rules provider)
- *   node agent/bin/avatar-agent.js elf --provider ollama --model qwen2.5vl:7b
- *   node agent/bin/avatar-agent.js elf --provider openai-compatible --base-url http://localhost:8080/v1 --model any
- *   node agent/bin/avatar-agent.js elf --roles mouth_C,eyes_half --redo
+ *   node agent/bin/avatar-agent.js avatars/female                          (offline rules provider)
+ *   node agent/bin/avatar-agent.js avatars/female --provider ollama --model qwen2.5vl:7b
+ *   node agent/bin/avatar-agent.js avatars/female --provider openai-compatible --base-url http://localhost:8080/v1 --model any
+ *   node agent/bin/avatar-agent.js avatars/female --roles mouth_C,eyes_half --redo
  *
  * See docs/agent.md.
  */
