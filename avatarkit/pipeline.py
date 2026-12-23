@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from . import checks, sprites
@@ -19,7 +20,7 @@ from .roles import role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 8  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 14  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -140,9 +141,36 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             continue
         for k, p in res["layers"].items():
             layers[k] = Image.open(p)
-    manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona)
+    extra = {"noBlink": no_blink(cfg, base, layers)}
+    manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona,
+                            extra=extra)
     return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,
             "path": str((out_root / cfg.name).relative_to(ROOT)) if out_root.is_relative_to(ROOT) else str(out_root / cfg.name)}
+
+
+def no_blink(cfg: AvatarConfig, base: Image.Image, layers: dict[str, Image.Image]) -> list[str]:
+    """Expressions the blink frames would damage, so the page doesn't blink during them.
+
+    Blink frames are cut from the neutral face. An expression whose brows or lids
+    sit well above the eye where the blink layer paints (angry brows pulled down,
+    sad ones tilted, surprised lids) had them chopped by neutral skin mid-blink.
+    """
+    if "eyes_closed" not in layers:
+        return []
+    geo = _require_landmarks(cfg)
+    b = np.asarray(base, dtype=np.float32)
+    blink = np.abs(np.asarray(layers["eyes_closed"].convert("RGB"), dtype=np.float32) - b).max(axis=2) > 20
+    k = geo.k
+    top = min(geo.lm.eye_left[1], geo.lm.eye_right[1]) - 15 * k
+    blink[int(top):] = False
+    out = []
+    for key, im in layers.items():
+        if not key.startswith("expr_"):
+            continue
+        changed = np.abs(np.asarray(im.convert("RGB"), dtype=np.float32) - b).max(axis=2) > 40
+        if (blink & changed).sum() > 450 * k * k:
+            out.append(key[5:])
+    return sorted(out)
 
 
 def _grid(items: list[tuple[str, Image.Image]], box, path: Path, tile: int, cols: int = 5) -> None:

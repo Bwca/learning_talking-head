@@ -127,8 +127,15 @@ redraw the region with an image generator than generate whole new images.
    - Nothing above a line just under the nostrils is taken. The grown edge of the mask
      used to reach the nose, and a variant's slightly shifted nostrils showed as a
      second pair while that mouth was on screen.
-3. **Match colours.** Shift the patch's colours towards the skin colour of a ring around
-   the region on the base.
+   Blink layers (`eyes_closed`, `eyes_half`) stop just under the base's brows. The cut
+   follows the bottom of the brow column by column (`brow_guard`), because brow shading
+   and the top lashes can be only ~6 px apart. Otherwise brows drawn a little differently
+   in the blink image (thinner, grey instead of brown, in the `female` set) swapped in
+   with every blink.
+3. **Match colours.** Shift the patch's colours towards the base's skin colour. The
+   shift is the median difference over pixels that are skin in both images, in and
+   around the region. A plain mean over a ring took in hair and overstated it by up to 10
+   levels, which left a pale streak where the base's brow had been.
 4. **Centre mouths.** Shift the mouth horizontally so the centre of its line work sits on
    the base mouth. Separately generated mouths often drift by a few pixels, which looks
    like the mouth jumping during speech.
@@ -137,6 +144,12 @@ redraw the region with an image generator than generate whole new images.
    changed pixels (JPEG speckle) are dropped, but thin lines are kept, and every changed
    pixel is fully opaque: with a plain median filter and blur, the painted-out ends of the
    `female` base's wide lip line showed through a small round mouth as faint whiskers.
+
+`build` also lists in the manifest, as `noBlink`, the expressions the blink frames
+would damage: those whose brows or lids reach into the area just above the eyes where the
+blink layer paints (angry, sad and surprised in the `female` set). The page doesn't blink
+during those. `brows_up` is shown whole or not at all: fading it in part-way showed both
+pairs of brows.
 
 Results are cached in `.cache/avatars/<name>/`, keyed by the image contents, landmarks,
 role and nudge, so re-checking and rebuilding are fast. Changing a threshold doesn't

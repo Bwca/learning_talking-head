@@ -4,54 +4,47 @@
   "height": 672,
   "base": "base.png",
   "layers": {
-    "brows_up": {
-      "file": "brows_up.png",
-      "x": 150,
-      "y": 185,
-      "w": 251,
-      "h": 77
-    },
     "expr_angry": {
       "file": "expr_angry.png",
-      "x": 151,
-      "y": 187,
-      "w": 254,
-      "h": 112
+      "x": 150,
+      "y": 160,
+      "w": 256,
+      "h": 139
     },
     "expr_sad": {
       "file": "expr_sad.png",
-      "x": 153,
-      "y": 185,
-      "w": 251,
-      "h": 114
+      "x": 151,
+      "y": 157,
+      "w": 253,
+      "h": 142
     },
     "expr_smile": {
       "file": "expr_smile.png",
-      "x": 150,
-      "y": 184,
-      "w": 256,
-      "h": 116
+      "x": 148,
+      "y": 157,
+      "w": 259,
+      "h": 155
     },
     "expr_surprised": {
       "file": "expr_surprised.png",
-      "x": 152,
-      "y": 182,
-      "w": 251,
-      "h": 118
+      "x": 150,
+      "y": 164,
+      "w": 254,
+      "h": 149
     },
     "expr_thinking": {
       "file": "expr_thinking.png",
-      "x": 162,
-      "y": 190,
-      "w": 239,
-      "h": 103
+      "x": 154,
+      "y": 162,
+      "w": 247,
+      "h": 131
     },
     "exprm_angry": {
       "file": "exprm_angry.png",
       "x": 232,
       "y": 339,
       "w": 98,
-      "h": 59
+      "h": 58
     },
     "exprm_sad": {
       "file": "exprm_sad.png",
@@ -64,15 +57,15 @@
       "file": "exprm_smile.png",
       "x": 227,
       "y": 332,
-      "w": 106,
+      "w": 107,
       "h": 65
     },
     "exprm_surprised": {
       "file": "exprm_surprised.png",
       "x": 239,
-      "y": 334,
+      "y": 335,
       "w": 81,
-      "h": 80
+      "h": 79
     },
     "exprm_thinking": {
       "file": "exprm_thinking.png",
@@ -83,17 +76,17 @@
     },
     "eyes_closed": {
       "file": "eyes_closed.png",
-      "x": 153,
-      "y": 208,
-      "w": 250,
-      "h": 91
+      "x": 152,
+      "y": 213,
+      "w": 253,
+      "h": 86
     },
     "eyes_half": {
       "file": "eyes_half.png",
-      "x": 152,
-      "y": 208,
-      "w": 253,
-      "h": 91
+      "x": 150,
+      "y": 213,
+      "w": 257,
+      "h": 86
     },
     "mouth_B": {
       "file": "mouth_B.png",
@@ -105,9 +98,9 @@
     "mouth_C": {
       "file": "mouth_C.png",
       "x": 239,
-      "y": 342,
+      "y": 343,
       "w": 81,
-      "h": 58
+      "h": 57
     },
     "mouth_D": {
       "file": "mouth_D.png",
@@ -140,9 +133,14 @@
     "mouth_H": {
       "file": "mouth_H.png",
       "x": 239,
-      "y": 342,
+      "y": 343,
       "w": 81,
-      "h": 58
+      "h": 57
     }
-  }
+  },
+  "noBlink": [
+    "angry",
+    "sad",
+    "surprised"
+  ]
 }

@@ -13,7 +13,6 @@ const MOUTH_FOR = {
   H: ['mouth_H', 'mouth_C', 'mouth_B', 'mouth_D'],
 };
 const MOUTH_ORDER = ['mouth_B', 'mouth_G', 'mouth_C', 'mouth_H', 'mouth_E', 'mouth_F', 'mouth_D'];
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
 export class SpriteRenderer {
   static async load(container, name) {
@@ -112,11 +111,16 @@ export class SpriteRenderer {
 
     // Eyes: open -> half -> closed as discrete frames.
     const { eyes_half: half, eyes_closed: closed } = this.layers;
+    // Blink frames are cut from the neutral face; expressions listed in noBlink
+    // (brows pulled into the eye area) would be chopped by them, so don't blink then.
     let eyes = null;
-    if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
+    if (expr && (this.m.noBlink || []).includes(expr)) eyes = null;
+    else if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
     else if (st.blink > 0.25) eyes = half ? 'eyes_half' : st.blink > 0.45 && closed ? 'eyes_closed' : null;
     this.show(['eyes_half', 'eyes_closed'], eyes);
-    if (this.layers.brows_up) this.layers.brows_up.style.opacity = clamp01(st.brow).toFixed(3);
+    // Brows: a whole frame too. Faded in part-way, both pairs showed (the talking
+    // level kept it at 10-30 %). An expression brings its own brows.
+    this.show(['brows_up'], !expr && st.brow > 0.5 ? 'brows_up' : null);
 
     // Whole-image motion: one picture, so keep it subtle (sway and breathing).
     // No bob on loud syllables: on a flat image it reads as the mouth jumping.

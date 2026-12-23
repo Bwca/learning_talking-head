@@ -91,4 +91,13 @@ def say(req: SayRequest):
 
 app.include_router(studio_router)
 
+
+@app.middleware("http")
+async def revalidate(request, call_next):
+    # Sprites and scripts change whenever an avatar is rebuilt; without this, Chrome
+    # kept showing old layers from its cache. Unchanged files still cost only a 304.
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

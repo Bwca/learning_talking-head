@@ -36,8 +36,11 @@ class FaceGeometry:
         k = self.k
         (lx, ly), (rx, ry), (mx, my) = self.lm.eye_left, self.lm.eye_right, self.lm.mouth
         mouth = [(mx, my + 6 * k, 38 * k, 30 * k)]
-        eyes = [(lx, ly, 42 * k, 32 * k), (rx, ry, 42 * k, 32 * k)]
-        brows = [(lx, ly - 34 * k, 42 * k, 20 * k), (rx, ry - 34 * k, 42 * k, 20 * k)]
+        # tall enough that the top lashes (~29 k up) aren't in the feathered edge;
+        # blink layers are cut below the brows separately (brow_guard)
+        eyes = [(lx, ly, 46 * k, 38 * k), (rx, ry, 46 * k, 38 * k)]
+        # brows sit 43-52 k above the eyes; raised ("surprised") ones up to 80 k
+        brows = [(lx, ly - 46 * k, 44 * k, 32 * k), (rx, ry - 46 * k, 44 * k, 32 * k)]
         return {"mouth": mouth, "eyes": eyes, "brows": brows, "upper": eyes + brows,
                 "expr": mouth + eyes + brows}[region]
 
@@ -243,6 +246,39 @@ def mouth_layer_mask(m: np.ndarray, geo: FaceGeometry, base: np.ndarray | None =
     return m * guard
 
 
+def brow_guard(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """1 where a blink layer may change the image, 0 on and above the base's brows.
+
+    Blink images often have the brows drawn a little differently (thinner, another
+    colour, a few pixels lower in the "female" set), and they swapped in and out
+    with every blink. Brow shading and the top lashes can be only ~6 px apart, so
+    the cut follows the bottom of the base's brow in each column: scanning down from
+    well above the eye, past the first dark run, to the first skin pixel.
+    """
+    k = geo.k
+    h, w = base.shape[:2]
+    lum = base.mean(axis=2)
+    guard = np.ones((h, w), np.float32)
+    for ex, ey in (geo.lm.eye_left, geo.lm.eye_right):
+        y0, y1 = int(ey - 60 * k), int(ey - 26 * k)
+        x0, x1 = max(0, int(ex - 50 * k)), min(w, int(ex + 50 * k))
+        skin = np.percentile(lum[y0:y1, x0:x1], 75)
+        default = int(ey - 32 * k)
+        for x in range(x0, x1):
+            col = lum[y0:y1, x] < skin - 20
+            cut = default
+            dark = np.nonzero(col)[0]
+            if dark.size:
+                after = np.nonzero(~col[dark[0]:])[0]
+                if after.size:
+                    # first skin row below the brow, at least the default line
+                    cut = max(default, y0 + dark[0] + after[0] + 1)
+                    cut = min(cut, y1)
+            guard[:cut, x] = 0.0
+            guard[cut:cut + 2, x] = np.minimum(guard[cut:cut + 2, x], 0.5)
+    return guard
+
+
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
                feather_r: float = 5.0) -> Transplant:
@@ -271,7 +307,17 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     # colour-match the skin: mean difference in a ring just outside the region
     grown = feather(region_m, 10 * k) > 0.02
     ring = grown & (region_m < 0.5)
-    tone = (base_np[ring] - al[ring]).mean(axis=0)
+    # measured on skin only: pixels close to the ring's typical skin colour in both
+    # images, in and around the region. A plain mean over the ring took in hair and
+    # brows (the "female" set's grey hair beside the brows overstated the gap by up to
+    # 10 levels), and replaced skin then showed as a pale streak where the base's
+    # brow had been.
+    skin = np.median(base_np[ring], axis=0)
+    skin_px = grown & (np.abs(base_np - skin).max(axis=2) < 20) & (np.abs(al - skin).max(axis=2) < 35)
+    if skin_px.sum() > 200:
+        tone = np.median(base_np[skin_px] - al[skin_px], axis=0)
+    else:
+        tone = (base_np[ring] - al[ring]).mean(axis=0)
     al = np.clip(al + tone * 0.9, 0, 255)
 
     # take only what really changed (lips, lids...), not the surrounding skin
@@ -282,6 +328,8 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     m = feather(region_m * changed, feather_r * k)
     if region == "mouth":
         m = mouth_layer_mask(m, geo, base_np, al)
+    elif region == "eyes":
+        m = m * brow_guard(base_np, geo)
     m = m[..., None]
     out = base_np * (1 - m) + al * m
 
