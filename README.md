@@ -99,8 +99,8 @@ dropdown, or leave it on **auto**, which picks smile, sad, surprised or angry fr
 in the text.
 
 The current set is `avatars/female` (`?avatar=female`): a base and edited variants made with
-an online image editor. Its `l` mouth (`mouth_H`) was painted by hand from `mouth_C`, the
-one manual image; see "Known gaps" in the workflow. Earlier sets (elf, elf-gen, bald-dude,
+an online image editor. Its `l` mouth (`mouth_H`) is made by the pipeline from `mouth_C`
+(the editor couldn't draw one). Earlier sets (elf, elf-gen, bald-dude,
 placeholder) were removed on 2026-12-23 and remain in git history. The slide guide at
 `http://localhost:8000/guide/` ([web/guide/index.html](web/guide/index.html)) shows those
 earlier runs, which still had manual steps.

@@ -23,7 +23,8 @@ Where this project differs from Rhubarb, on purpose:
   the neighbouring vowel instead of always using B (`server/visemes.py`). With a wide B
   image, B on every consonant made the avatar look like it was grinning. With a B drawn
   as the reference describes, going back to B for these would also be fine.
-- **H** has its own optional role, `mouth_H`. Without it, H uses C, which the reference allows as a size.
+- **H** has its own optional role, `mouth_H`. Without an image, the build makes it from C with the
+  tongue tip raised; if that isn't possible, H uses C, which the reference allows as a size.
 
 ## Checking an avatar
 
@@ -43,7 +44,7 @@ Made by editing one base in an image editor (see [image-checklist.md](image-chec
 | E | ✓ rounded, smaller than D |
 | F | ✓ small round opening |
 | G | ✓ upper teeth on the lower lip |
-| H | ✓ `mouth_C` with the tongue tip painted in by hand |
+| H | ✓ made by the pipeline from `mouth_C`, tongue tip raised |
 
 The shape check passes the set without warnings. It compares the mouths of a set with
 each other (D the most open, F the narrowest...), so it doesn't depend on any one set:

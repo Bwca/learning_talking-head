@@ -375,7 +375,8 @@ avatarkit build bald-dude</code></pre>
       the base so well that every one passed on the first build.</p>
     <p>Two gaps: the editor's D and E were the wrong way round (the "E" opened wider, so the files were swapped),
       and it couldn't draw a raised tongue tip for L without the tongue sticking out. FLUX repaints came out in
-      another style, so <code>mouth_H</code> is <code>mouth_C</code> with the tongue tip painted in by hand.</p>
+      another style, so <code>mouth_H</code> was <code>mouth_C</code> with the tongue tip painted in. Since 2026-12-24 the pipeline
+      does this itself for any set without an L image, and swaps mislabelled D and E files automatically (see <code>docs/workflow.md</code>).</p>
     <pre><code>avatarkit assign avatars/female mouth_D mouth_E.jpg --force
 avatarkit assign avatars/female mouth_E mouth_D.jpg --force
 avatarkit assign avatars/female mouth_H mouth_H.png</code></pre>

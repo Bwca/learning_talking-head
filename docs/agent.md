@@ -102,7 +102,8 @@ Three records, from lasting to detailed:
 - **`avatars/<name>/agent-runs.jsonl`**, kept with the images and committed with them: one
   line per run with the run id and time, `provider`, `model`, `server` (the URL for
   `ollama` / `openai-compatible`), whether vision was on, the generator, budgets, the roles
-  planned, each role's outcome, mouth swaps, roles flagged in review, the number of layers
+  planned, each role's outcome, mouth swaps, layers the build made itself (`made`: raised
+  brows, an `l` mouth from C), roles flagged in review, the number of layers
   built, whether the avatar is complete, the code it ran on (`git` commit, uncommitted
   changes in `avatarkit/` or `agent/`, avatarkit's cache `VERSION`) and the path of the
   detailed log.
@@ -460,7 +461,10 @@ The tests cover:
 The online editor used for this set couldn't draw a raised tongue tip without the tongue
 sticking out. Three FLUX runs (`--sketch mouth_H`, strength 0.55, seeds 11, 23, 37, about
 5 minutes each) all came out in a different style: hard grey outlines round the lips, unlike
-the set's soft lineless mouths. `mouth_H.png` was made by hand instead: `mouth_C.jpg` with a
-tongue tip painted in, in the colour of its own tongue, reaching up to the upper teeth.
-When the set has its own style, editing a neighbouring mouth beats generating one.
+the set's soft lineless mouths. Claude then painted a tongue tip into `mouth_C.jpg` with a
+one-off script, in the colour of its own tongue, reaching up to the upper teeth. That
+worked so well that it became a pipeline step (`raise_tongue`, 2026-12-24). Without an
+`l` image, the build now makes H from C for every set, and `female` uses that instead of
+the painted file. When a set has its own style, editing a neighbouring mouth beats
+generating one.
 

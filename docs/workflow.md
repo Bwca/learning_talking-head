@@ -6,9 +6,9 @@ agent (`agent/`). Its default `rules` provider is plain code: it runs the checks
 applies fixed rules. A local vision model can be plugged in, but it's optional.
 
 Tested end to end on 2026-12-23. The test started from the `female` set's original images
-(no `avatar.json`, no hand-painted `l` mouth), followed these steps exactly, and finished
-with a complete avatar and nothing to adjust by hand. It took about 2.5 minutes on 8 CPU
-cores.
+(no `avatar.json`, no `l` mouth image), followed these steps exactly, and finished with
+a complete avatar of 20 layers and nothing to adjust by hand. It took about 2.5 minutes on
+8 CPU cores.
 
 The other documents go deeper:
 [image-checklist.md](image-checklist.md) (what images to make),
@@ -108,21 +108,27 @@ The tested run printed, among other lines:
 
 ```
 Mouth set: swapped mouth_D <-> mouth_E (now mouth_D: mouth_E.jpg, mouth_E: mouth_D.jpg; relation warnings 1 -> 0)
-[mouth_H] skipped (agent: no candidate images left to check)
-Built web/sprites/fresh: 19 layers
+[mouth_H] skipped (no candidate images left to check)
+Built /tmp/rb/sprites/fresh: 20 layers
+[brows_up] brows_up.jpg doesn't show a plausible raise (it moves them -11 px); default lift (6 k) used
+[mouth_H] made from mouth_C with the tongue tip raised (tongue colour from the mouth itself)
 Review: nothing flagged
 Avatar is complete.
 ```
 
 In that set, the images named `mouth_D` and `mouth_E` showed each other's shapes, so the
-agent swapped them. There was no `l` mouth image, so `mouth_H` was skipped.
+agent swapped them. There was no `l` mouth image, so the agent skipped `mouth_H`, and the
+build made it from `mouth_C` by raising the tongue tip inside its opening.
 
 ## 6. Read the result
 
 - **`Avatar is complete.`** means every required role has an image that passed. If
   required roles are missing, the line names them; see step 8.
+- **Lines like `[mouth_H] made from ...`** name layers the build made itself rather than
+  picked: raised brows (always) and the `l` mouth (when no image was accepted for it).
+  They're recorded under `made` in `agent-runs.jsonl`.
 - **Skipped optional roles are fine.** The page falls back to the nearest shape:
-  - H (`l`) to C;
+  - H (`l`) to C, if even making it from C failed (C shows no opening);
   - G (`f`/`v`) to B;
   - no half-closed eyes: the blink goes straight to closed.
 
@@ -202,8 +208,7 @@ can rebuild the sprites with `avatarkit build` and get the same layers.
 
 ## Known gaps
 
-- **The `l` mouth (`mouth_H`)**: image editors tend to draw a tongue sticking out. Without
-  a usable image, H falls back to C. For `female`, H was painted by hand from C and isn't
-  reproducible. The other route is generation with FLUX via `--gen-cmd`.
+- ~~The `l` mouth~~: closed on 2026-12-24. Without a usable image, the build makes H from C
+  (see [avatar-pipeline.md](avatar-pipeline.md), "Normalising to the base").
 - **Landmarks** (step 4) are clicked by a person. Automatic face landmarks would need a
   FOSS detector whose weights are also under an open licence; none has been added yet.

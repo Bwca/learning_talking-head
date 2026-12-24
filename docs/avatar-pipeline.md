@@ -36,7 +36,7 @@ with a prompt describing each one.
 | `mouth_F` | mouth | yes | puckered, small round opening (oo, oh, w) |
 | `eyes_closed` | eyes | yes | blinks |
 | `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
-| `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth |
+| `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth (made from `mouth_C` when no image is accepted) |
 | `eyes_half` | eyes | no | smoother blinks |
 | `brows_up` | brows | automatic | questions: the base's own brows moved up (an image only sets how far) |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
@@ -57,7 +57,7 @@ and `exprm_<name>` (its mouth, shown only while silent).
   "roles": {
     "mouth_B": {"file": "mouth_B.jpg"},
     "mouth_D": {"file": "mouth_E.jpg", "note": "swapped: the most open of the set"},
-    "mouth_H": {"file": "mouth_H.png", "nudge": [0, 1]},
+    "mouth_G": {"file": "mouth_G.jpg", "nudge": [0, 1]},
     "expr_scared": {"file": "scared.jpeg", "force": true}
   }
 }
@@ -168,6 +168,7 @@ its own part of the face, and everything else always comes from the base:
 | mouths | lips, teeth, jaw opening | nose (nose guard), eyes, brows |
 | blinks | lids, lashes | brows (cut per column under them) |
 | `brows_up` | nothing is copied | made from the base: its brows moved up |
+| `mouth_H` without an image | inside of C's opening | everything else, as C |
 | expressions | brows, eyes, mouth | everything outside those regions |
 
 **`brows_up` is made, not copied.** Image editors redraw brows (thinner, greyer, lower),
@@ -180,6 +181,22 @@ where they were with skin interpolated between above and below. The lift is meas
 `brows_up` image (the assigned one, or one named `brows_up.*`) when it shows a plausible
 raise (2–14 k); otherwise 6 k is used. The `female` set's `brows_up.jpg` lowers the brows
 by 11 px, so it gets the default, with a note saying so.
+
+**`mouth_H` is made from C when there's no image for it.** Image editors asked for an "l"
+draw the tongue sticking out, and generators change the style. So `raise_tongue` takes
+the built `mouth_C` layer and paints a raised tongue tip inside its opening, in the
+colour of its own tongue, from the top of the opening down. The tip is about 60% of the
+opening wide. The lips, teeth and line work stay exactly as in C. The opening is found
+against the skin around the mouth:
+
+- the cavity is the largest area clearly darker than the skin;
+- tongue pixels are redder than the skin and lie within the cavity's span in their
+  column, i.e. above the inner lower-lip line.
+
+Red lips without such a line are therefore never painted. If no tongue shows, a default
+deep pink is used. If C has no opening, nothing is made, and `l` uses C. The build report
+gives `mouth_H` an `auto` note saying which happened. On `female`, the result is hard to
+tell from a tip painted by hand.
 
 **What was ignored is reported** as `info` (never a warning, so it doesn't affect which
 image is picked): a blink image whose brows differ from the base ("kept from the base"),

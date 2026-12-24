@@ -39,9 +39,8 @@ first build. What to watch for:
 - **Check that the edit did what was asked.** Its `brows_up` lowered the brows, and its
   `mouth_D` / `mouth_E` came out the wrong way round (D must be the biggest mouth).
   Look at the contact sheet (`avatarkit sheet`) and swap or skip.
-- **Some shapes it can't do.** For L (`mouth_H`) every try stuck the tongue out. A tongue
-  tip painted into `mouth_C` by hand worked better than generating one (FLUX came out in
-  another style): see [agent.md](agent.md).
+- **Some shapes it can't do.** For L (`mouth_H`) every try stuck the tongue out. Leave it
+  out: the pipeline makes it from `mouth_C` by raising the tongue tip inside its opening.
 - The instructions that worked for the mouths, B to G: *small smile with teeth* · *little
   open, jaw lowered a little* · *open, jaw dropped a little* · *open, jaw dropped a little,
   corners drawn in* · *lips forward, small round opening* · *upper teeth resting on the
@@ -72,7 +71,7 @@ extension; spaces are fine but underscores are safer).
 |---|---|---|
 | `mouth_G.png` | **Upper teeth resting on the lower lip**, lower lip tucked under them slightly, mouth nearly closed, no lower teeth. | f, v |
 | `eyes_half.png` | Eyes half closed. | smoother blinks |
-| `mouth_H.png` | Mouth open a little more than C, **tongue tip raised** behind the upper teeth. | l (without it, l uses `mouth_C`) |
+| `mouth_H.png` | Mouth open a little more than C, **tongue tip raised** behind the upper teeth. | l (without it, made from `mouth_C`) |
 
 ### Optional
 
