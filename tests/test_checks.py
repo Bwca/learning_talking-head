@@ -7,12 +7,13 @@ def mouth(open_, width=0.6, teeth=0.0, base=0.08):
     return {"mouth_open": open_, "mouth_open_base": base, "mouth_w_ratio": width, "teeth": teeth}
 
 
-# a well-made set: D biggest, F narrowest, B/F/G small, G no more open than B
+# a well-made set: D biggest, F narrowest, B/F/G small, G no more open than B, E no more
+# open than C
 GOOD = {
     "mouth_B": mouth(0.20, 0.93, 0.11),
     "mouth_C": mouth(0.29, 0.61),
     "mouth_D": mouth(0.45, 0.55),
-    "mouth_E": mouth(0.39, 0.52),
+    "mouth_E": mouth(0.28, 0.52),
     "mouth_F": mouth(0.14, 0.34),
     "mouth_G": mouth(0.09, 0.67, 0.02),
     "mouth_H": mouth(0.29, 0.61),
@@ -33,6 +34,13 @@ class Relations(unittest.TestCase):
         rel = checks.relations(swapped)
         self.assertTrue(any("biggest" in p["message"] for p in rel["mouth_D"]))
         self.assertTrue(any("biggest" in p["message"] for p in rel["mouth_E"]))
+
+    def test_e_more_open_than_c_warns_but_isnt_a_swap_sign(self):
+        rel = checks.relations({**GOOD, "mouth_E": mouth(0.39, 0.52)})
+        e = [p for p in rel["mouth_E"] if p["code"] == "proportion"]
+        self.assertTrue(e and "more open than mouth_C" in e[0]["message"])
+        from avatarkit.pipeline import _warning_count
+        self.assertEqual(_warning_count(rel), 0)
 
     def test_wide_f_warns(self):
         rel = checks.relations({**GOOD, "mouth_F": mouth(0.14, 0.9)})
@@ -60,6 +68,16 @@ class PerImage(unittest.TestCase):
         # 0.30 is wide open for a base of 0.08 but only slightly open for 0.23
         self.assertFalse(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.40, 0.3)))["ok"])
         self.assertTrue(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.40, 0.3, base=0.23)))["ok"])
+
+
+class FTeeth(unittest.TestCase):
+    def test_teeth_in_an_oo_mouth_warn(self):
+        base = PerImage().metrics(**mouth(0.14, 0.34))
+        self.assertFalse(any(p["code"] == "teeth" for p in checks.evaluate("mouth_F", "mouth", {**base, "teeth_share": 0.05})["problems"]))
+        v = checks.evaluate("mouth_F", "mouth", {**base, "teeth_share": 0.16})
+        self.assertTrue(v["ok"] and any(p["code"] == "teeth" for p in v["problems"]))
+        # other mouths may show teeth
+        self.assertFalse(any(p["code"] == "teeth" for p in checks.evaluate("mouth_D", "mouth", {**PerImage().metrics(**mouth(0.45)), "teeth_share": 0.3})["problems"]))
 
 
 if __name__ == "__main__":

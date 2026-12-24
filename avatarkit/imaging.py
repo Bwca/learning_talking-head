@@ -176,6 +176,8 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     mouth_open: share of the mouth region that clearly isn't skin (opening, teeth, lips)
     teeth:      share of the mouth region that is bright, unsaturated (teeth)
     mouth_w:    width of the mouth's line work, in eye-distance/115 units
+    teeth_share: share of the mouth's inside (dark opening, teeth, tongue and lips) that
+                is teeth: an "oo" drawn with teeth measured 0.16, without 0.05
     """
     a = np.asarray(im.convert("RGB"), dtype=np.float32)
     hsv = np.asarray(im.convert("HSV"), dtype=np.float32)
@@ -192,6 +194,11 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     # Teeth count as opening too: next to very pale skin, white differs by less than the
     # threshold (on the "female" set, a mouth full of teeth measured as closed).
     not_skin = (np.abs(a - skin).max(axis=2) > 60) | teeth
+    lum = a.mean(axis=2)
+    sl = float(skin.mean())
+    bright = (lum > max(215.0, sl + 10)) & ((a.max(axis=2) - a.min(axis=2)) < 40)
+    red = ((a[..., 0] - a[..., 1]) - (skin[0] - skin[1]) > 20) & (np.abs(a - skin).max(axis=2) > 40)
+    inside = mouth & ((lum < min(sl - 30, 0.6 * sl)) | bright | red)
     xs = np.nonzero(mouth & not_skin)[1]
     width = float(np.percentile(xs, 97) - np.percentile(xs, 3)) / k if len(xs) >= 10 else 0.0
     return {
@@ -199,6 +206,7 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
         "mouth_open": round(float((mouth & not_skin).sum() / mouth.sum()), 3),
         "teeth": round(float((mouth & teeth).sum() / mouth.sum()), 3),
         "mouth_w": round(width, 1),
+        "teeth_share": round(float((inside & bright).sum() / max(1, inside.sum())), 3),
     }
 
 
@@ -737,6 +745,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         "mouth_open": f_var["mouth_open"],
         "mouth_open_base": f_base["mouth_open"],
         "teeth": f_var["teeth"],
+        "teeth_share": f_var["teeth_share"],
         "mouth_w_ratio": round(f_var["mouth_w"] / max(f_base["mouth_w"], 1.0), 2),
         "locked_change": locked_change,
     }

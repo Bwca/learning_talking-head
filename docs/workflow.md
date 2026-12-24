@@ -85,6 +85,19 @@ Without a browser, use the command line instead and look at the preview:
 
 This is the only step that needs a person. Everything after it is automatic.
 
+Optionally, look at the images with only the mouth or eyes changed:
+
+```sh
+.venv/bin/python -m avatarkit normalize avatars/mychar /tmp/mychar-normalized
+```
+
+Each mouth and eye image is written as the base with only that region taken from it. That
+makes a wrong mouth easy to spot without the stray brows or expressions an editor adds.
+The build does the same transplant by itself, so this step changes nothing in the result.
+To keep the normalized copies as the set's images, move the originals into a subfolder
+(subfolders are ignored) and copy the normalized ones in. `avatars/bald-dude` is set up
+this way.
+
 ## 5. Run the agent
 
 ```sh

@@ -105,6 +105,12 @@ Other commands:
 - `relations [--fix] [--all]` compares the assigned mouths with each other and, with
   `--fix`, swaps mislabelled ones (see "Checks").
 - `assign ... --force` builds the role even if its check fails.
+- `normalize OUT_DIR` writes, for each file named after a mouth or eye role, a copy that
+  is the base with only that region taken from the file, as `OUT_DIR/<role>.png`.
+  Everything else (brows, eyes or mouth, nose) is the base's, which removes the stray
+  emotion an image editor adds when asked for a mouth. It's the transplant `build` does
+  anyway; the copies are for looking at, comparing, or editing further, and build into
+  the same layers. Expressions are left out, since they're meant to differ.
 - `size` prints the base image's width and height.
 - `build --out-root DIR` writes `DIR/<name>/` instead of `web/sprites/<name>/`.
 - `thumbs OUT.png FILE...` writes a contact sheet of candidate faces, as drawn, with
@@ -242,9 +248,14 @@ style:
 | F is the narrowest of the open mouths, and narrower than at rest | an "oo" that isn't puckered |
 | G is no more open than B | an f/v mouth drawn open |
 | E is no wider than C | an "aw" without its corners drawn in |
+| E is no more open than C | an "aw" drawn as big as "ah" (Rhubarb: E is "not open wider than C") |
 | H is at least as open as C (less 0.02) | an "l" drawn nearly closed |
 
-These are warnings, naming both mouths, since either may be the wrong one. `check` compares
+These are warnings, naming both mouths, since either may be the wrong one. All but "E no
+more open than C" have the code `shape` and can point at swapped files. That one has the
+code `proportion`: a too-open E isn't a C, so it never drives a swap. Both sets made so far
+get it: `female`'s E measures 0.31 against C's 0.21, and bald-dude's original E 0.38
+against 0.16. `check` compares
 a candidate with the mouths already assigned, and `build` reports them for the whole set.
 In the `female` set they flagged the editor's swapped D and E (0.37 vs 0.31).
 
@@ -278,6 +289,10 @@ The **content** checks are colour heuristics, not image understanding:
   relations above.
 - `teeth`: bright, unsaturated pixels in the mouth. `mouth_B` and `mouth_G` warn when
   there are none.
+- `teeth_share`: the share of the mouth's inside (dark opening, teeth, tongue, lips) that is
+  teeth. `mouth_F` warns above 0.10 (code `teeth`), because Rhubarb's F is puckered lips
+  round a dark opening. bald-dude's first F, with a tooth showing in the opening, measured
+  0.14–0.16; `female`'s, without, 0.05.
 
 On the elf set, the checks pass every good image and reject these:
 

@@ -154,6 +154,10 @@ def cmd_relations(a):
                                   by=json.loads(a.by) if a.by else None)
 
 
+def cmd_normalize(a):
+    return pipeline.normalize(AvatarConfig.load(a.config), Path(a.out))
+
+
 def cmd_sheet(a):
     return pipeline.sheet(AvatarConfig.load(a.config), Path(a.out))
 
@@ -206,6 +210,7 @@ def main(argv=None):
     p = sub.add_parser("relations"); p.set_defaults(fn=cmd_relations); p.add_argument("config")
     p.add_argument("--fix", action="store_true"); p.add_argument("--all", action="store_true")
     p.add_argument("--by")
+    p = sub.add_parser("normalize"); p.set_defaults(fn=cmd_normalize); p.add_argument("config"); p.add_argument("out")
     p = sub.add_parser("sheet"); p.set_defaults(fn=cmd_sheet); p.add_argument("config"); p.add_argument("out")
     p = sub.add_parser("thumbs"); p.set_defaults(fn=cmd_thumbs)
     p.add_argument("config"); p.add_argument("out"); p.add_argument("files", nargs="+")

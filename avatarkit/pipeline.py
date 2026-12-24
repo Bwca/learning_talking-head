@@ -17,11 +17,11 @@ from . import checks, sprites
 from .config import AvatarConfig
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
                       brow_height, lift_brows, raise_tongue, half_close_eyes)
-from .roles import role as lookup_role
+from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 17  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 18  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -161,6 +161,32 @@ def eyes_half(cfg: AvatarConfig, base: Image.Image, closed: Image.Image) -> tupl
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), f"made from the base and eyes_closed ({how})"
 
 
+def normalize(cfg: AvatarConfig, out: Path) -> dict:
+    """Write copies of the mouth and eye images that are the base with only that region
+    taken from the image: everything else (brows, eyes or mouth, nose, hair) is the base's.
+
+    For looking at and comparing the set, or editing further, without the stray
+    emotion an image editor adds when asked for a mouth. Only files named after a mouth
+    or eye role are written, as <role>.png; expressions are meant to differ and are left
+    out. It's the same transplant that build does, so building from the copies gives the
+    same layers.
+    """
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for p in sorted(cfg.dir.iterdir()):
+        if p.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp") or p.name == cfg.base:
+            continue
+        name = next((n for n in ROLES if n.lower() == p.stem.lower()), None)
+        if name is None or ROLES[name].region not in ("mouth", "eyes") or ROLES[name].auto:
+            continue
+        res = process(cfg, name, p.name)
+        dest = out / f"{name}.png"
+        Image.open(next(iter(res["layers"].values()))).save(dest)
+        written.append({"file": p.name, "role": name, "wrote": str(dest), "ok": res["verdict"]["ok"],
+                        "problems": [q["message"] for q in res["verdict"]["problems"] if q["level"] != "info"]})
+    return {"written": written}
+
+
 def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, dict]:
     """role -> metrics for the mouth roles assigned in avatar.json (cached results)."""
     out = {}
@@ -172,8 +198,9 @@ def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, 
 
 
 def _warning_count(rel: dict[str, list[dict]]) -> int:
-    # each relation warns on both of its mouths; count each once
-    return len({p["message"] for probs in rel.values() for p in probs})
+    # each relation warns on both of its mouths; count each once. Only "shape" warnings
+    # point at swapped files ("proportion" ones say a shape is off, swapping won't help)
+    return len({p["message"] for probs in rel.values() for p in probs if p["code"] == "shape"})
 
 
 def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = True,

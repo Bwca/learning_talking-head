@@ -36,6 +36,7 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
     "mouth_H": (0.05, None),
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
+F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
 OPEN_TOL = 0.02            # openness differences below this count as equal
 WIDTH_TOL = 0.03
 
@@ -85,6 +86,12 @@ def relations(mouths: dict[str, dict]) -> dict[str, list[dict]]:
     if "mouth_E" in w and "mouth_C" in w and w["mouth_E"] > w["mouth_C"] + WIDTH_TOL:
         warn(("mouth_E", "mouth_C"), f"mouth_E is wider than mouth_C (x{w['mouth_E']:.2f} vs x{w['mouth_C']:.2f}); "
                                      "E should have its corners drawn in")
+    if "mouth_E" in o and "mouth_C" in o and o["mouth_E"] > o["mouth_C"] + OPEN_TOL:
+        # not a sign of swapped files (a rounded E isn't a C), so it doesn't drive swaps
+        for r in ("mouth_E", "mouth_C"):
+            out[r].append({"level": "warn", "code": "proportion",
+                           "message": f"mouth_E is more open than mouth_C ({o['mouth_E']:.2f} vs {o['mouth_C']:.2f}); "
+                                      "E should be slightly rounded and open no more than C"})
     if "mouth_H" in o and "mouth_C" in o and o["mouth_H"] < o["mouth_C"] - OPEN_TOL:
         warn(("mouth_H", "mouth_C"), f"mouth_H is less open than mouth_C ({o['mouth_H']:.2f} vs {o['mouth_C']:.2f}); "
                                      "H should be open a little more than C")
@@ -152,6 +159,9 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")
+        if role_name == "mouth_F" and metrics.get("teeth_share", 0) > F_TEETH_WARN:
+            add("warn", "teeth", f"teeth show in the opening ({metrics['teeth_share']:.0%} of it); "
+                                 "F (oo, w) is puckered lips round a dark opening, no teeth")
         if role_name == "mouth_F" and metrics.get("mouth_w_ratio", 0) >= 1.0:
             add("warn", "shape", f"mouth_F isn't narrower than the closed mouth "
                                  f"(x{metrics['mouth_w_ratio']:.2f}); it should be puckered")
