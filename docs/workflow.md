@@ -33,8 +33,10 @@ Follow [image-checklist.md](image-checklist.md). In short:
 
 - one **base**: neutral face, eyes open, mouth closed, front view, plain background;
 - **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
-- **recommended**: mouth G (`f`/`v`), eyes half closed;
-- **optional**: mouth H (`l`), a raised-brows image, expressions `expr_<word>`.
+- **recommended**: mouth G (`f`/`v`);
+- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions
+  `expr_<word>`. Without them, the build makes half-closed eyes, the `l` mouth and the
+  raised brows from the set's other images.
 
 Best results come from editing the base (inpainting only the mouth or the eyes) rather than
 generating each image separately. Separate images work too; the pipeline aligns each one
@@ -125,12 +127,14 @@ build made it from `mouth_C` by raising the tongue tip inside its opening.
 - **`Avatar is complete.`** means every required role has an image that passed. If
   required roles are missing, the line names them; see step 8.
 - **Lines like `[mouth_H] made from ...`** name layers the build made itself rather than
-  picked: raised brows (always) and the `l` mouth (when no image was accepted for it).
+  picked: raised brows (always), and the `l` mouth and half-closed eyes when no image was
+  accepted for them.
   They're recorded under `made` in `agent-runs.jsonl`.
 - **Skipped optional roles are fine.** The page falls back to the nearest shape:
   - H (`l`) to C, if even making it from C failed (C shows no opening);
   - G (`f`/`v`) to B;
-  - no half-closed eyes: the blink goes straight to closed.
+  - half-closed eyes, if even making them failed (no lid line found): the blink goes
+    straight to closed.
 
   An optional role is left empty rather than given an image that only passed with
   warnings, because a wrong mouth looks worse than a fallback.
@@ -207,6 +211,11 @@ That covers the images, `avatar.json` and `agent-runs.jsonl`. Anyone with the re
 can rebuild the sprites with `avatarkit build` and get the same layers.
 
 ## Known gaps
+
+- **Expressions can't be made**, only picked. An expression changes the eyes' shape and
+  direction, which needs real drawing, not rearranging the set's pixels (an attempt at
+  "thinking", irises moved up and aside, painted the eye outlines white). Without an
+  image, an expression just isn't offered.
 
 - ~~The `l` mouth~~: closed on 2026-12-24. Without a usable image, the build makes H from C
   (see [avatar-pipeline.md](avatar-pipeline.md), "Normalising to the base").

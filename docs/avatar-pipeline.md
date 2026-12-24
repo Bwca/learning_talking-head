@@ -37,7 +37,7 @@ with a prompt describing each one.
 | `eyes_closed` | eyes | yes | blinks |
 | `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
 | `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth (made from `mouth_C` when no image is accepted) |
-| `eyes_half` | eyes | no | smoother blinks |
+| `eyes_half` | eyes | no | smoother blinks (made from the base and `eyes_closed` when no image is accepted) |
 | `brows_up` | brows | automatic | questions: the base's own brows moved up (an image only sets how far) |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
 
@@ -169,6 +169,7 @@ its own part of the face, and everything else always comes from the base:
 | blinks | lids, lashes | brows (cut per column under them) |
 | `brows_up` | nothing is copied | made from the base: its brows moved up |
 | `mouth_H` without an image | inside of C's opening | everything else, as C |
+| `eyes_half` without an image | the upper lid's line work, lowered | everything else, as the base |
 | expressions | brows, eyes, mouth | everything outside those regions |
 
 **`brows_up` is made, not copied.** Image editors redraw brows (thinner, greyer, lower),
@@ -197,6 +198,19 @@ Red lips without such a line are therefore never painted. If no tongue shows, a 
 deep pink is used. If C has no opening, nothing is made, and `l` uses C. The build report
 gives `mouth_H` an `auto` note saying which happened. On `female`, the result is hard to
 tell from a tip painted by hand.
+
+**`eyes_half` is made when there's no image for it.** `half_close_eyes` fits the base's
+upper lid line (a parabola through the first very dark pixel of each column, ignoring
+points off it, such as a pupil touching the lid). It then moves the lid's line work down to
+half the eye's height: the lid line, the lashes above it, and the flicks past the corners,
+with their soft edges. Behind the lowered lid, the `eyes_closed` layer's lid skin shows,
+faded in from above so its edge doesn't show. The strip that moves stops under the brows.
+
+**Brows drawn low** (bald-dude's reach 20 k above the eye) used to be missed:
+`find_brows` threw out any shape touching the bottom of its search box, as lashes. Now a
+shape rising well above the bottom (12 k or more) counts as a brow, and is followed below
+the box by its strongly dark pixels, not the lighter lid shading under it. `brow_guard`
+also keeps every row the brows are found in, so blink frames don't notch them.
 
 **What was ignored is reported** as `info` (never a warning, so it doesn't affect which
 image is picked): a blink image whose brows differ from the base ("kept from the base"),

@@ -98,10 +98,15 @@ talks, and their mouth gives way to the speech mouths. Pick one in the **Express
 dropdown, or leave it on **auto**, which picks smile, sad, surprised or angry from keywords
 in the text.
 
-The current set is `avatars/female` (`?avatar=female`): a base and edited variants made with
-an online image editor. Its `l` mouth (`mouth_H`) is made by the pipeline from `mouth_C`
-(the editor couldn't draw one). Earlier sets (elf, elf-gen, bald-dude,
-placeholder) were removed on 2026-12-23 and remain in git history. The slide guide at
+The current sets, each a base and edited variants made with an online image editor:
+
+- `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
+  (the editor couldn't draw one).
+- `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):
+  its `l` mouth, half-closed eyes and raised brows are all made by the pipeline.
+
+Earlier sets (elf, elf-gen, the first bald-dude, placeholder) were removed on 2026-12-23
+and remain in git history. The slide guide at
 `http://localhost:8000/guide/` ([web/guide/index.html](web/guide/index.html)) shows those
 earlier runs, which still had manual steps.
 
