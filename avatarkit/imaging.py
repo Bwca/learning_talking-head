@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from .config import Landmarks
 
@@ -387,6 +387,93 @@ def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
     shifted_rgb = np.roll(base, -dy, axis=0)
     shifted_a = np.roll(soft, -dy, axis=0)[..., None]
     return out * (1 - shifted_a) + shifted_rgb * shifted_a
+
+
+def mouth_opening(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray, np.ndarray]:
+    """The open mouth's inside (cavity and tongue, not teeth or lips), and the tongue.
+
+    Everything is judged against the skin around the mouth, so pale and dark skins are
+    handled alike: the cavity is clearly darker than the skin, the tongue redder than it.
+    Only the largest dark area counts (stray line work doesn't). A tongue pixel must lie
+    within the cavity's vertical span in its column, between dark above and dark below
+    (the inner lip line): red lips border the cavity too, but outside that span. Where a
+    tongue meets the lip without a line, it isn't found, and the lips stay untouched.
+    """
+    k = geo.k
+    mx, my = geo.lm.mouth
+    h, w = arr.shape[:2]
+    inner = ellipse_mask((w, h), [(mx, my + 6 * k, 26 * k, 22 * k)]) > 0
+    ring = (ellipse_mask((w, h), [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~inner
+    skin = np.median(arr[ring], axis=0)
+    lum = arr @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    skin_lum = float(skin @ np.array([0.299, 0.587, 0.114]))
+    empty = np.zeros((h, w), bool)
+    dark = inner & (lum < min(skin_lum - 30, skin_lum * 0.6))
+    comps = _components(dark)
+    if not comps:
+        return empty, empty
+    big = max(comps, key=len)
+    if len(big) < 20 * k * k:
+        return empty, empty
+    cavity = empty.copy()
+    cavity[big[:, 0], big[:, 1]] = True
+    redness = (arr[..., 0] - arr[..., 1]) - (skin[0] - skin[1])
+    rows = np.arange(h)[:, None]
+    has = cavity.any(axis=0)
+    first = np.where(has, cavity.argmax(axis=0), h)
+    last = np.where(has, h - 1 - cavity[::-1].argmax(axis=0), -1)
+    span = (rows >= first) & (rows <= last)
+    tongue = inner & span & ~cavity & (redness > 20) & (np.abs(arr - skin).max(axis=2) > 40)
+    opening = cavity | tongue
+    closed = Image.fromarray((opening * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    return np.asarray(closed) > 0, tongue
+
+
+def raise_tongue(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray | None, str]:
+    """An "l" mouth made from an open mouth: the tongue tip raised to the upper teeth.
+
+    Only the inside of the opening is painted, in the colour of the image's own
+    tongue, so the lips, teeth and line work stay exactly as they were. Image editors
+    asked for this shape tend to draw the tongue sticking out, and generated ones come
+    out in another style; the open mouth it starts from already matches the set.
+    """
+    k = geo.k
+    opening, tongue = mouth_opening(arr, geo)
+    if not opening.any():
+        return None, "no open mouth found to raise a tongue in"
+    ys, xs = np.nonzero(opening)
+    xl, xr = np.percentile(xs, [5, 95])
+    width = xr - xl
+    if width < 12 * k or ys.max() - ys.min() < 6 * k:
+        return None, "the mouth opening is too small to raise a tongue in"
+    cx = (xl + xr) / 2
+    centre = np.abs(xs - cx) <= max(2.0, 0.15 * width)
+    top, bot = float(ys[centre].min()), float(ys[centre].max())
+    if tongue.sum() >= 4 * k * k:
+        colour, note = np.median(arr[tongue], axis=0) * 0.93, "tongue colour from the mouth itself"
+    else:   # no tongue showing: a deep pink from the cavity and the lips' red
+        cav = arr[opening & ~tongue].mean(axis=0)
+        colour, note = np.clip(cav * 0.4 + np.array([200.0, 95.0, 105.0]) * 0.6, 0, 255), "default tongue colour"
+    # the tip: a rounded shape, about 60% of the opening wide, from the top of the
+    # opening down, kept inside the opening; drawn at 4x for smooth edges
+    hgt, wid = arr.shape[:2]
+    S = 4
+    rx, ry = 0.31 * width, max(bot - top, 8 * k) * 1.15
+    tip = Image.new("L", (wid * S, hgt * S), 0)
+    ImageDraw.Draw(tip).ellipse([(cx - rx) * S, top * S, (cx + rx) * S, (top + 2 * ry) * S], fill=255)
+    tip = tip.resize((wid, hgt), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.5 * k))
+    t = np.asarray(tip, dtype=np.float32) / 255.0
+    inside = feather(opening.astype(np.float32), 0.7 * k) * opening   # soft inside, never past the edge
+    m = t * inside
+    yy, xx = np.mgrid[0:hgt, 0:wid]
+    shade = np.clip(1.0 + 0.06 * (1 - np.hypot((xx - cx) / rx, (yy - (top + 0.2 * ry)) / (0.6 * ry))), 0.9, 1.12)
+    paint = np.clip(colour[None, None, :] * shade[..., None], 0, 255)
+    out = arr * (1 - m[..., None]) + paint * m[..., None]
+    # a thin darker rim along the tip's edge, so it reads against the tongue behind it
+    rim = np.clip(np.asarray(tip.filter(ImageFilter.MaxFilter(int(1.5 * k) * 2 + 1)), np.float32) / 255.0 - t, 0, 1)
+    out = out * (1 - 0.35 * (rim * inside)[..., None])
+    return out, note
 
 
 def brow_height(arr: np.ndarray, geo: FaceGeometry) -> float | None:

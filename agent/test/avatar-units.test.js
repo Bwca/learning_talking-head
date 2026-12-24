@@ -124,3 +124,18 @@ test("imagePrompt removes sounds and quoted words that image models would draw a
   assert.equal(imagePrompt('small round mouth "O" shape, no teeth'), "small round mouth shape, no teeth");
   assert.equal(imagePrompt("eyes fully closed, relaxed"), "eyes fully closed, relaxed");
 });
+
+test("madeLayers: layers the build made, with how", async () => {
+  const { madeLayers } = await import("../src/avatar/orchestrator.js");
+  const built = {
+    layers: ["mouth_C", "mouth_H", "brows_up"],
+    roles: {
+      mouth_C: { ok: true, problems: [] },
+      mouth_H: { ok: true, problems: [{ level: "info", code: "auto", message: "made from mouth_C" }] },
+      brows_up: { ok: true, problems: [{ level: "info", code: "auto", message: "default lift" }] },
+      eyes_half: { ok: false, problems: [{ level: "info", code: "auto", message: "not built" }] },
+    },
+  };
+  assert.deepEqual(madeLayers(built), { mouth_H: "made from mouth_C", brows_up: "default lift" });
+  assert.deepEqual(madeLayers(undefined), {});
+});

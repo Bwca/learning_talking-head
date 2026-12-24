@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 from . import checks, sprites
 from .config import AvatarConfig
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
-                      brow_height, lift_brows)
+                      brow_height, lift_brows, raise_tongue)
 from .roles import role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,6 +136,19 @@ def brows_up(cfg: AvatarConfig, file: str | None = None) -> dict:
             note = f"{file} doesn't show a plausible raise ({shown}); default lift ({default:g} k) used"
     img = Image.fromarray(np.clip(lift_brows(b, geo, lift), 0, 255).astype(np.uint8))
     return {"image": img, "lift_px": round(float(lift), 1), "file": file, "note": note}
+
+
+def tongue_up(cfg: AvatarConfig, mouth_c: Image.Image) -> tuple[Image.Image | None, str]:
+    """mouth_H (l) made from mouth_C's layer, for sets without a usable "l" image.
+
+    Image editors draw the tongue sticking out and generators change the style; C with
+    the tongue tip raised inside its own opening keeps the set's look.
+    """
+    out, how = raise_tongue(np.asarray(mouth_c.convert("RGB"), dtype=np.float32), _require_landmarks(cfg))
+    if out is None:
+        return None, f"no image for mouth_H and none could be made from mouth_C ({how}); l uses mouth_C"
+    return (Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)),
+            f"made from mouth_C with the tongue tip raised ({how})")
 
 
 def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, dict]:
@@ -277,6 +290,12 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
                           "problems": [{"level": "info", "code": "auto", "message": bu["note"]}]}
     if bu["image"] is not None:
         layers["brows_up"] = bu["image"]
+    if "mouth_H" not in layers and "mouth_C" in layers:
+        h_img, note = tongue_up(cfg, layers["mouth_C"])
+        report["mouth_H"] = {"ok": h_img is not None, "problems": report.get("mouth_H", {}).get("problems", []) +
+                             [{"level": "info", "code": "auto", "message": note}]}
+        if h_img is not None:
+            layers["mouth_H"] = h_img
     mouths = {r: m for r, m in metrics.items() if r in checks.OPEN_DELTA}
     for r, probs in checks.relations(mouths).items():
         report[r]["problems"] += probs

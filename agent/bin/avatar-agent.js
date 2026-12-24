@@ -127,6 +127,9 @@ function show(e) {
       break;
     case "build":
       console.log(`\nBuilt ${e.path}: ${/** @type {string[]} */ (e.layers).length} layers`);
+      for (const [role, how] of Object.entries(/** @type {Record<string, string>} */ (e.made ?? {}))) {
+        console.log(`[${role}] ${how}`);
+      }
       break;
     case "review_done":
       console.log(`Review: ${Object.keys(/** @type {object} */ (e.flagged)).length ? `flagged ${JSON.stringify(e.flagged)}` : "nothing flagged"}`);

@@ -57,6 +57,22 @@ import { reviewTools, roleTools } from "./tools.js";
 /**
  * @param {BuildOptions} options
  */
+/**
+ * Layers the build made itself rather than from an assigned image (raised brows from the
+ * base, an "l" mouth from mouth_C), with how: their report entry has an "auto" note.
+ * @param {any} built avatarkit build output
+ * @returns {Record<string, string>}
+ */
+export function madeLayers(built) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const [role, r] of Object.entries(built?.roles ?? {})) {
+    const note = (/** @type {any} */ (r).problems ?? []).find((/** @type {any} */ p) => p.code === "auto");
+    if (note && built.layers?.includes(role)) out[role] = note.message;
+  }
+  return out;
+}
+
 export async function buildAvatar(options) {
   const {
     provider,
@@ -183,7 +199,7 @@ export async function buildAvatar(options) {
   let flaggedAll = {};
   if (build) {
     built = await kit(["build", config, ...buildArgs]);
-    emit({ type: "build", layers: built.layers, path: built.path });
+    emit({ type: "build", layers: built.layers, path: built.path, made: madeLayers(built) });
 
     for (let round = 1; review && round <= reviewRounds; round++) {
       const roles = Object.keys((await kit(["status", config])).assigned);
@@ -208,7 +224,7 @@ export async function buildAvatar(options) {
       }
       if ([...flagged.keys()].some((r) => r.startsWith("mouth_"))) await fixMouthSet();
       built = await kit(["build", config, ...buildArgs]);
-      emit({ type: "build", layers: built.layers, path: built.path });
+      emit({ type: "build", layers: built.layers, path: built.path, made: madeLayers(built) });
     }
   }
 
@@ -244,6 +260,7 @@ export async function buildAvatar(options) {
       swaps,
       flagged: flaggedAll,
       layers: built?.layers?.length ?? null,
+      made: built ? madeLayers(built) : {},
       complete: summary.complete,
       code: codeVersion(),
       log: options.logFile ? relative(ROOT, options.logFile) : null,
