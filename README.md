@@ -102,8 +102,8 @@ The current sets, each a base and edited variants made with an online image edit
 
 - `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
   (the editor couldn't draw one).
-- `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):
-  its `l` mouth, half-closed eyes and raised brows are all made by the pipeline.
+- `avatars/bald-dude` (a new set of 2026-12-24 reusing an old name): source images only,
+  not built yet. Some mouths are being redone (F showed teeth).
 
 Earlier sets (elf, elf-gen, the first bald-dude, placeholder) were removed on 2026-12-23
 and remain in git history. The slide guide at
