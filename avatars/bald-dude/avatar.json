@@ -1,0 +1,74 @@
+{
+  "name": "bald-dude",
+  "base": "neutral.jpeg",
+  "landmarks": {"eye_left": [325.0, 258.0], "eye_right": [440.0, 257.0], "mouth": [382.0, 373.0]},
+  "roles": {
+    "mouth_B": {
+      "file": "mouth_B.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "mouth_C": {
+      "file": "mouth_C.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "mouth_D": {
+      "file": "mouth_D.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "mouth_E": {
+      "file": "mouth_E.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "mouth_F": {
+      "file": "mouth_F.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "mouth_G": {
+      "file": "mouth_G.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "expr_smile": {
+      "file": "expr_smile.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: content",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "expr_sad": {
+      "file": "expr_sad.jpg",
+      "note": "agent: named after the role and passed the checks; warnings: content",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "expr_surprised": {
+      "file": "expr_surprised.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "expr_thinking": {
+      "skipped": "agent: no image is named like this role; the rules provider can't judge expressions by eye (name the file after the role, or use a vision model)",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "expr_angry": {
+      "file": "expr_angry.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:36:01.267Z"}
+    },
+    "eyes_half": {
+      "skipped": "agent: no candidate images left to check",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:47:41.503Z"}
+    },
+    "mouth_H": {
+      "skipped": "agent: no candidate images left to check",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T21:47:41.503Z"}
+    }
+  }
+}
