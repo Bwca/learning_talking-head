@@ -29,6 +29,20 @@ class Brows(unittest.TestCase):
         self.assertGreater(m[166:172, 220:290].mean(), 0.9)
         self.assertFalse(m[:160].any() or m[180:].any())
 
+    def test_low_brows_are_found_but_not_lashes(self):
+        img, geo = face()
+        img[166:172] = SKIN
+        for ex in (140, 255):
+            img[180:199, ex - 35:ex + 35] = BROW      # 40-21 k above the eye: past the box bottom
+            img[199:203, ex - 35:ex + 35] = (225, 170, 150)   # lighter lid shading under it
+        m = find_brows(img, geo)
+        self.assertGreater(m[180:199, 110:170].mean(), 0.9)
+        self.assertFalse(m[199:].any())                # the shading stays
+        img2, _ = face()
+        img2[192:198, 110:170] = BROW                  # lashes: only 4 k up into the box
+        img2[166:172] = SKIN
+        self.assertFalse(find_brows(img2, geo)[192:198].any())
+
     def test_brow_under_hair_is_found_by_mirroring(self):
         img, geo = face(hair_over_left=True)
         m = find_brows(img, geo)

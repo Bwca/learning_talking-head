@@ -16,12 +16,12 @@ from PIL import Image, ImageDraw
 from . import checks, sprites
 from .config import AvatarConfig
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
-                      brow_height, lift_brows, raise_tongue)
+                      brow_height, lift_brows, raise_tongue, half_close_eyes)
 from .roles import role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 15  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 17  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -149,6 +149,16 @@ def tongue_up(cfg: AvatarConfig, mouth_c: Image.Image) -> tuple[Image.Image | No
         return None, f"no image for mouth_H and none could be made from mouth_C ({how}); l uses mouth_C"
     return (Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)),
             f"made from mouth_C with the tongue tip raised ({how})")
+
+
+def eyes_half(cfg: AvatarConfig, base: Image.Image, closed: Image.Image) -> tuple[Image.Image | None, str]:
+    """eyes_half (mid-blink) made from the base and the eyes_closed layer, for sets
+    without a usable half-closed image."""
+    out, how = half_close_eyes(np.asarray(base, dtype=np.float32),
+                               np.asarray(closed.convert("RGB"), dtype=np.float32), _require_landmarks(cfg))
+    if out is None:
+        return None, f"no image for eyes_half and none could be made ({how}); blinks go straight to closed"
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), f"made from the base and eyes_closed ({how})"
 
 
 def assigned_mouths(cfg: AvatarConfig, exclude: str | None = None) -> dict[str, dict]:
@@ -296,6 +306,12 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
                              [{"level": "info", "code": "auto", "message": note}]}
         if h_img is not None:
             layers["mouth_H"] = h_img
+    if "eyes_half" not in layers and "eyes_closed" in layers:
+        e_img, note = eyes_half(cfg, base, layers["eyes_closed"])
+        report["eyes_half"] = {"ok": e_img is not None, "problems": report.get("eyes_half", {}).get("problems", []) +
+                               [{"level": "info", "code": "auto", "message": note}]}
+        if e_img is not None:
+            layers["eyes_half"] = e_img
     mouths = {r: m for r, m in metrics.items() if r in checks.OPEN_DELTA}
     for r, probs in checks.relations(mouths).items():
         report[r]["problems"] += probs

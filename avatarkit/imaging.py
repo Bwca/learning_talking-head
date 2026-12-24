@@ -270,8 +270,8 @@ def _components(mask: np.ndarray) -> list[np.ndarray]:
 def find_brows(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     """Boolean mask of the brows (with any shading attached) above each eye.
 
-    Dark shapes in a box above each eye, keeping the wide ones that touch neither the
-    box's top (hair coming down) nor its bottom (lashes). Works on the base and on
+    Dark shapes in a box above each eye, keeping the wide ones that don't touch the box's
+    top (hair coming down), and don't come up from its bottom only a little (lashes). Works on the base and on
     aligned variants alike.
     """
     k = geo.k
@@ -297,13 +297,26 @@ def find_brows(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
                     sel = hairlike[pts[:, 0], pts[:, 1]]
                     dark[pts[sel, 0], pts[sel, 1]] = False
         side = np.zeros((h, w), bool)
+        bottom = box.shape[0] - 1
+        lum = arr.astype(np.float32).mean(axis=2)
         for pts in _components(dark):
             ys, xs = pts[:, 0], pts[:, 1]
-            if ys.min() == 0 or ys.max() == box.shape[0] - 1:
+            if ys.min() == 0:
                 continue
+            if ys.max() == bottom and bottom - ys.min() < 12 * k:
+                continue    # lashes reaching up into the box
             if xs.max() - xs.min() < 15 * k or len(pts) < 20 * k:
                 continue
             side[y0 + ys, x0 + xs] = True
+            if ys.max() == bottom:
+                # a brow drawn low (bald-dude: 25 k above the eye) goes on below the box:
+                # follow its strongly dark pixels down, not the lid shading under it
+                strong = skin.mean() * 0.55
+                for x in np.unique(xs[ys == bottom]):
+                    y = y1
+                    while y < min(h, y1 + int(8 * k)) and lum[y, x0 + x] < strong:
+                        side[y, x0 + x] = True
+                        y += 1
         cand = np.zeros((h, w), bool)
         cand[y0:y1, x0:x1] = dark
         found.append(side)
@@ -356,10 +369,20 @@ def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
     # side's colour; the end colours are smoothed across columns so no streaks show.
     cols = np.nonzero(grown.any(axis=0))[0]
     skin = skin_colour(base, geo)
+    # the brow's lowest row per column, the deepest over neighbouring columns too, so
+    # a ragged edge (a mirrored brow under hair) doesn't leave specks unfilled
+    has = brows.any(axis=0)
+    bottom = np.where(has, base.shape[0] - 1 - brows[::-1].argmax(axis=0), -1)
+    r = int(2 * k)
+    low = np.array([bottom[max(0, x - r):x + r + 1].max() for x in range(base.shape[1])])
     spans, ends = [], []
     for x in cols:
         ys = np.nonzero(grown[:, x] > 0)[0]
         top, bot = max(0, ys.min() - pad), min(base.shape[0] - 1, ys.max() + pad)
+        if low[x] >= 0:
+            # stop just under the brow itself: lid shading or a crease line drawn close
+            # below it (bald-dude) was cut flat by a fill reaching further down
+            bot = min(bot, int(low[x]) + 2)
         above, below = base[top, x], base[bot, x]
         ok_a = np.abs(above - skin).max() < 30
         ok_b = np.abs(below - skin).max() < 30
@@ -476,6 +499,108 @@ def raise_tongue(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray | None,
     return out, note
 
 
+def _fit_curve(xs, ys, tol: float, deg: int = 2):
+    """A polynomial through (xs, ys), refitted without the points far off it."""
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+    keep = np.ones(len(xs), bool)
+    for _ in range(3):
+        c = np.polyfit(xs[keep], ys[keep], deg)
+        err = np.abs(np.polyval(c, xs) - ys)
+        keep = err <= max(tol, 2.5 * float(np.std(err[keep])))
+    return c, keep
+
+
+def eye_curves(base: np.ndarray, geo: FaceGeometry) -> list[tuple]:
+    """Per eye: (top, bottom, x_left, x_right, lid_thickness). top and bottom are
+    polynomials (np.polyval) for the upper lid line's top edge and the eye's lowest
+    drawn row in each column.
+
+    The top is fitted (a parabola) to the first very dark pixel in each column above the
+    eye, ignoring points off the curve, so a pupil touching the lid line doesn't pull it
+    down; the bottom to the lowest not-skin pixel below the eye's centre.
+    """
+    k = geo.k
+    h, w = base.shape[:2]
+    lum = base.mean(axis=2)
+    skin = skin_colour(base, geo)
+    sl = float(skin.mean())
+    out = []
+    for ex, ey in (geo.lm.eye_left, geo.lm.eye_right):
+        ya, ye, yb = max(0, int(ey - 22 * k)), int(ey), min(h, int(ey + 20 * k))
+        X, top_pts, bot_pts = [], [], []
+        for x in range(max(0, int(ex - 32 * k)), min(w, int(ex + 32 * k))):
+            d = np.nonzero(lum[ya:ye, x] < 0.4 * sl)[0]
+            ns = np.nonzero(np.abs(base[ye:yb, x] - skin).max(axis=1) > 40)[0]
+            if d.size and ns.size:
+                X.append(x)
+                top_pts.append(ya + d[0])
+                bot_pts.append(ye + ns.max())
+        if len(X) < 10 * k:
+            continue
+        ct, kt = _fit_curve(X, top_pts, 1.5 * k)
+        cb, kb = _fit_curve(X, bot_pts, 1.5 * k)
+        xs = np.array(X)[kt & kb]
+        if not xs.size:
+            continue
+        xl, xr = int(xs.min()), int(xs.max())
+        runs = []
+        for x in range(xl, xr + 1):
+            t, n = int(round(np.polyval(ct, x))), 0
+            while t + n < h and lum[t + n, x] < 0.6 * sl and n < 10 * k:
+                n += 1
+            runs.append(n)
+        out.append((ct, cb, xl, xr, max(2, int(np.median(runs)))))
+    return out
+
+
+def half_close_eyes(base: np.ndarray, closed: np.ndarray, geo: FaceGeometry,
+                    frac: float = 0.5) -> tuple[np.ndarray | None, str]:
+    """The mid-blink frame, made from the base's open eyes and the closed frame.
+
+    The upper lid's line work (lid line, lashes, corner flicks) is moved down so it
+    covers `frac` of the eye; behind it, the closed frame's lid skin shows, faded in
+    from above so its edge doesn't show. Everything comes from the set's own two
+    frames, so lashes and colours match.
+
+    The lid line comes from eye_curves. The strip that moves stops under the base's brows.
+    """
+    k = geo.k
+    h, w = base.shape[:2]
+    lum = base.mean(axis=2)
+    skin = skin_colour(base, geo)
+    sl = float(skin.mean())
+    brows = find_brows(base, geo)
+    brow_low = np.where(brows.any(axis=0), h - 1 - brows[::-1].argmax(axis=0), -1)
+    ink = np.clip((0.85 * sl - lum) / (0.45 * sl), 0, 1)    # line work, soft edges kept
+    m = np.zeros((h, w), np.float32)            # where the closed frame's lid skin shows
+    moved = np.zeros_like(base)
+    ma = np.zeros((h, w), np.float32)
+    done = 0
+    for ct, cb, xl, xr, th in eye_curves(base, geo):
+        up, ext = int(10 * k), int(10 * k)     # lashes above it; flicks past the corners
+        for x in range(max(0, xl - ext), min(w, xr + ext + 1)):
+            xc = min(max(x, xl), xr)
+            top, bot = np.polyval(ct, xc), np.polyval(cb, xc)
+            shift = int(round(frac * (bot - top) - th))
+            t = int(round(top))
+            y0 = max(t - up, int(brow_low[max(0, x - 3):x + 4].max()) + 3, 0)
+            y1 = t + th
+            if shift <= 0 or y1 <= y0 or y1 + shift > h:
+                continue
+            rows = np.arange(y0, y1 + shift)
+            fade = np.clip((rows - y0) / max(1, t - y0), 0, 1) * (1.0 - abs(x - xc) / ext)
+            col = np.maximum(fade, ink[y0:y1 + shift, x] * (rows < y1))   # old lines always go
+            m[y0:y1 + shift, x] = np.maximum(m[y0:y1 + shift, x], col)
+            moved[y0 + shift:y1 + shift, x] = base[y0:y1, x]
+            ma[y0 + shift:y1 + shift, x] = np.maximum(ma[y0 + shift:y1 + shift, x], ink[y0:y1, x])
+        done += 1
+    if not done:
+        return None, "no upper lid line found on the base's eyes"
+    out = base * (1 - m[..., None]) + closed * m[..., None]
+    out = out * (1 - ma[..., None]) + moved * ma[..., None]
+    return out, f"lid line lowered to {frac:.0%} of the eye, lid skin from eyes_closed"
+
+
 def brow_height(arr: np.ndarray, geo: FaceGeometry) -> float | None:
     """Mean y of the brows' pixels, or None when none are found."""
     m = find_brows(arr, geo)
@@ -512,6 +637,13 @@ def brow_guard(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
                     cut = min(cut, y1)
             guard[:cut, x] = 0.0
             guard[cut:cut + 2, x] = np.minimum(guard[cut:cut + 2, x], 0.5)
+    # brows drawn low (bald-dude: down to 20 k above the eye) reach below the scan: keep
+    # every row the brow finder places them in, plus a pixel
+    brows = find_brows(base, geo)
+    for x in np.nonzero(brows.any(axis=0))[0]:
+        cut = int(np.nonzero(brows[:, x])[0].max()) + 2
+        guard[:cut, x] = 0.0
+        guard[cut:cut + 2, x] = np.minimum(guard[cut:cut + 2, x], 0.5)
     return guard
 
 
