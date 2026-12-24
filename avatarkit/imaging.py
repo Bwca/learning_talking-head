@@ -461,6 +461,54 @@ def mouth_opening(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray, np.nd
     return np.asarray(closed) > 0, tongue
 
 
+def hide_teeth(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray | None, float]:
+    """Teeth inside a small mouth opening painted over with a dark mouth interior.
+
+    For mouths that show no teeth (Rhubarb's F, a pucker round a dark opening) but were
+    drawn with some. Only bright patches enclosed by the opening's dark outline count,
+    so shine on the lips is left alone. The fill is the outline's own colour lightened
+    slightly toward the skin and reddened, darkest at the top; the result keeps the
+    outline and lips exactly. Returns (image, share of the mouth region painted), or
+    (None, 0) when there's nothing to paint.
+    """
+    k = geo.k
+    mx, my = geo.lm.mouth
+    h, w = arr.shape[:2]
+    inner = ellipse_mask((w, h), [(mx, my + 6 * k, 26 * k, 22 * k)]) > 0
+    ring = (ellipse_mask((w, h), [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~inner
+    skin = np.median(arr[ring], axis=0)
+    sl = float(skin.mean())
+    lum = arr.mean(axis=2)
+    bright = inner & (lum > max(200.0, sl + 5)) & ((arr.max(axis=2) - arr.min(axis=2)) < 50)
+    dark = lum < min(sl - 30, 0.6 * sl)
+    teeth = np.zeros((h, w), bool)
+    rim_px = []
+    for pts in _components(bright):
+        one = np.zeros((h, w), bool)
+        one[pts[:, 0], pts[:, 1]] = True
+        rim = (np.asarray(Image.fromarray((one * 255).astype(np.uint8)).filter(
+            ImageFilter.MaxFilter(int(2 * k) * 2 + 1))) > 0) & ~one
+        # enclosed: mostly dark around it, or in-between tones (anti-aliasing) and dark
+        if rim.any() and (dark[rim].mean() > 0.5):
+            teeth |= one
+            rim_px.append(arr[rim & dark])
+    if not teeth.any():
+        return None, 0.0
+    outline = np.median(np.concatenate(rim_px), axis=0)
+    # cover the anti-aliased edge too, but not past the outline's dark core
+    grown = (np.asarray(Image.fromarray((teeth * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(3))) > 0) & (lum > outline.mean() + 20)
+    m = feather((teeth | grown).astype(np.float32), 0.6 * k) * (teeth | grown)
+    m = np.maximum(m, teeth.astype(np.float32))
+    ys = np.nonzero(teeth)[0]
+    t = np.clip((np.arange(h, dtype=np.float32) - ys.min()) / max(1, ys.max() - ys.min()), 0, 1)[:, None, None]
+    interior = outline * 0.85 + skin * 0.15
+    interior = interior * np.array([1.35, 0.8, 0.9])
+    fill = interior * (0.75 + 0.5 * t)          # darker at the top, under the upper lip
+    out = arr * (1 - m[..., None]) + np.clip(fill, 0, 255) * m[..., None]
+    return out, round(float(teeth.sum() / inner.sum()), 3)
+
+
 def raise_tongue(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray | None, str]:
     """An "l" mouth made from an open mouth: the tongue tip raised to the upper teeth.
 

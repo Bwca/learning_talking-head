@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from avatarkit.config import Landmarks
-from avatarkit.imaging import FaceGeometry, mouth_opening, raise_tongue
+from avatarkit.imaging import FaceGeometry, hide_teeth, mouth_opening, raise_tongue
 
 SKIN, CAVITY, TONGUE, TEETH, LIP = (245, 215, 195), (80, 30, 40), (205, 110, 120), (250, 250, 250), (200, 140, 140)
 
@@ -67,6 +67,33 @@ class Tongue(unittest.TestCase):
         closed[305:307, 175:220] = (90, 50, 50)     # just a lip line
         out, note = raise_tongue(closed, open_mouth()[1])
         self.assertIsNone(out)
+
+
+class HideTeeth(unittest.TestCase):
+    def pucker(self):
+        """k = 1: a small round opening, dark outline round a white tooth; a white shine on the lip."""
+        img = np.zeros((400, 400, 3), np.float32) + SKIN
+        geo = FaceGeometry(Landmarks((140.0, 200.0), (255.0, 200.0), (197.0, 300.0)))
+        yy, xx = np.mgrid[0:400, 0:400]
+        r = np.hypot(xx - 197, yy - 302)
+        img[r <= 9] = (10, 5, 5)
+        img[r <= 6] = TEETH
+        img[(np.abs(xx - 185) <= 2) & (np.abs(yy - 316) <= 2)] = TEETH     # shine on the lower lip
+        return img, geo, r
+
+    def test_enclosed_tooth_goes_dark_shine_stays(self):
+        img, geo, r = self.pucker()
+        out, share = hide_teeth(img, geo)
+        self.assertGreater(share, 0)
+        self.assertLess(out[302, 197].mean(), 90)                   # the opening is dark now
+        self.assertGreater(out[302, 197, 0], out[302, 197, 1])      # and reddish, not grey
+        self.assertLess(np.abs(out[316, 185] - TEETH).max(), 2)     # the shine is untouched
+        self.assertLess(np.abs(out[r > 10] - img[r > 10]).max(), 1) # nothing outside the outline
+
+    def test_no_enclosed_teeth_nothing_to_do(self):
+        img, geo, r = self.pucker()
+        img[r <= 6] = (10, 5, 5)
+        self.assertIsNone(hide_teeth(img, geo)[0])
 
 
 if __name__ == "__main__":

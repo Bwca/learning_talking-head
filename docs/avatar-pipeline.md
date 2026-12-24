@@ -175,6 +175,7 @@ its own part of the face, and everything else always comes from the base:
 | blinks | lids, lashes | brows (cut per column under them) |
 | `brows_up` | nothing is copied | made from the base: its brows moved up |
 | `mouth_H` without an image | inside of C's opening | everything else, as C |
+| `mouth_F` with teeth showing | the teeth, painted dark | everything else, as drawn |
 | `eyes_half` without an image | the upper lid's line work, lowered | everything else, as the base |
 | expressions | brows, eyes, mouth | everything outside those regions |
 
@@ -290,9 +291,12 @@ The **content** checks are colour heuristics, not image understanding:
 - `teeth`: bright, unsaturated pixels in the mouth. `mouth_B` and `mouth_G` warn when
   there are none.
 - `teeth_share`: the share of the mouth's inside (dark opening, teeth, tongue, lips) that is
-  teeth. `mouth_F` warns above 0.10 (code `teeth`), because Rhubarb's F is puckered lips
-  round a dark opening. bald-dude's first F, with a tooth showing in the opening, measured
-  0.14–0.16; `female`'s, without, 0.05.
+  teeth. Rhubarb's F is puckered lips round a dark opening, so above 0.10 on `mouth_F`
+  the teeth are painted over (`hide_teeth`): bright patches enclosed by the opening's dark
+  outline get a dark, reddish mouth interior made from the outline's own colour, darkest
+  at the top. Shine on the lips isn't enclosed, so it stays. The report says so with an
+  `info` note. Only when nothing can be painted does it warn (code `teeth`). bald-dude's
+  first F, with a tooth in the opening, measured 0.14–0.16; `female`'s, without, 0.05.
 
 On the elf set, the checks pass every good image and reject these:
 

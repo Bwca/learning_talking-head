@@ -16,12 +16,12 @@ from PIL import Image, ImageDraw
 from . import checks, sprites
 from .config import AvatarConfig
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
-                      brow_height, lift_brows, raise_tongue, half_close_eyes)
+                      brow_height, lift_brows, raise_tongue, half_close_eyes, hide_teeth)
 from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 18  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 20  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -82,6 +82,12 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     aligned_path = cdir / f"{role_name}.{key}.aligned.png"
     for layer_key, region in outs:
         t = transplant(base, var, geo, region, alignment=alignment, nudge=nudge)
+        if layer_key == "mouth_F" and t.metrics.get("teeth_share", 0) > checks.F_TEETH_WARN:
+            # F shows no teeth (Rhubarb): paint the opening dark rather than reject the image
+            fixed, share = hide_teeth(np.asarray(t.image, dtype=np.float32), geo)
+            if fixed is not None:
+                t.image = Image.fromarray(np.clip(fixed, 0, 255).astype(np.uint8))
+                t.metrics["teeth_hidden"] = share
         p = cdir / f"{layer_key}.{key}.png"
         t.image.save(p)
         layers[layer_key] = str(p)

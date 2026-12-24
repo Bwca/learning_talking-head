@@ -159,7 +159,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:
             add("warn", "content", "no teeth visible")
-        if role_name == "mouth_F" and metrics.get("teeth_share", 0) > F_TEETH_WARN:
+        if role_name == "mouth_F" and metrics.get("teeth_hidden"):
+            add("info", "auto", "teeth in the opening painted over with a dark mouth interior "
+                                "(F, oo/w, shows none)")
+        elif role_name == "mouth_F" and metrics.get("teeth_share", 0) > F_TEETH_WARN:
             add("warn", "teeth", f"teeth show in the opening ({metrics['teeth_share']:.0%} of it); "
                                  "F (oo, w) is puckered lips round a dark opening, no teeth")
         if role_name == "mouth_F" and metrics.get("mouth_w_ratio", 0) >= 1.0:
