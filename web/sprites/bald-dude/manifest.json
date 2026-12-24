@@ -1,0 +1,135 @@
+{
+  "name": "bald-dude",
+  "width": 768,
+  "height": 768,
+  "base": "base.png",
+  "layers": {
+    "brows_up": {
+      "file": "brows_up.png",
+      "x": 267,
+      "y": 197,
+      "w": 231,
+      "h": 53
+    },
+    "expr_angry": {
+      "file": "expr_angry.png",
+      "x": 268,
+      "y": 181,
+      "w": 226,
+      "h": 119
+    },
+    "expr_sad": {
+      "file": "expr_sad.png",
+      "x": 267,
+      "y": 203,
+      "w": 229,
+      "h": 95
+    },
+    "expr_smile": {
+      "file": "expr_smile.png",
+      "x": 271,
+      "y": 199,
+      "w": 223,
+      "h": 99
+    },
+    "expr_surprised": {
+      "file": "expr_surprised.png",
+      "x": 268,
+      "y": 183,
+      "w": 227,
+      "h": 122
+    },
+    "exprm_angry": {
+      "file": "exprm_angry.png",
+      "x": 327,
+      "y": 345,
+      "w": 111,
+      "h": 69
+    },
+    "exprm_sad": {
+      "file": "exprm_sad.png",
+      "x": 327,
+      "y": 358,
+      "w": 111,
+      "h": 48
+    },
+    "exprm_smile": {
+      "file": "exprm_smile.png",
+      "x": 327,
+      "y": 345,
+      "w": 111,
+      "h": 67
+    },
+    "exprm_surprised": {
+      "file": "exprm_surprised.png",
+      "x": 327,
+      "y": 355,
+      "w": 111,
+      "h": 65
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.png",
+      "x": 280,
+      "y": 220,
+      "w": 208,
+      "h": 77
+    },
+    "eyes_half": {
+      "file": "eyes_half.png",
+      "x": 281,
+      "y": 228,
+      "w": 202,
+      "h": 43
+    },
+    "mouth_B": {
+      "file": "mouth_B.png",
+      "x": 327,
+      "y": 355,
+      "w": 111,
+      "h": 56
+    },
+    "mouth_C": {
+      "file": "mouth_C.png",
+      "x": 327,
+      "y": 356,
+      "w": 111,
+      "h": 61
+    },
+    "mouth_D": {
+      "file": "mouth_D.png",
+      "x": 327,
+      "y": 348,
+      "w": 111,
+      "h": 65
+    },
+    "mouth_E": {
+      "file": "mouth_E.png",
+      "x": 327,
+      "y": 347,
+      "w": 111,
+      "h": 71
+    },
+    "mouth_F": {
+      "file": "mouth_F.png",
+      "x": 327,
+      "y": 347,
+      "w": 111,
+      "h": 67
+    },
+    "mouth_G": {
+      "file": "mouth_G.png",
+      "x": 327,
+      "y": 355,
+      "w": 111,
+      "h": 58
+    },
+    "mouth_H": {
+      "file": "mouth_H.png",
+      "x": 327,
+      "y": 356,
+      "w": 111,
+      "h": 61
+    }
+  },
+  "noBlink": []
+}
