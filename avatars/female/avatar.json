@@ -42,8 +42,8 @@
       "note": "agent: named after the role and passed the checks; warnings: content"
     },
     "mouth_H": {
-      "file": "mouth_H.png",
-      "note": "mouth_C.jpg with the tongue tip painted up against the upper teeth (FLUX tries came out in a different style)"
+      "skipped": "agent: no candidate images left to check",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-24T00:16:51.104Z"}
     }
   }
 }
