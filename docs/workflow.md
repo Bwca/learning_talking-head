@@ -223,14 +223,16 @@ Add a persona to `avatar.json`. Its lines appear as buttons on the page:
 "persona": {"name": "Ada", "lines": ["Hello, I'm Ada.", "..."]}
 ```
 
-Without one, the page offers neutral test sentences.
+Without one, the page offers neutral test sentences. If the avatar has lines of its own,
+run `.venv/bin/python scripts/build_demo.py` afterwards, so the static demo can say them
+too (README, "Static demo").
 
 ## 10. Keep it
 
 Commit the folder and the built sprites:
 
 ```sh
-git add avatars/mychar web/sprites/mychar web/sprites/index.json
+git add avatars/mychar web/sprites/mychar web/sprites/index.json   # + web/demo if re-rendered
 git commit -m "Add the mychar avatar"
 ```
 

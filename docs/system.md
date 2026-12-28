@@ -44,12 +44,14 @@ The endpoints are listed in the [README](../README.md#http-api).
 | element | what it is | used for |
 |---|---|---|
 | `index.html`, `style.css` | the main page | text box, Speak, speed slider, Avatar and Expression dropdowns, the Mouth test panel |
-| `main.js` | page logic | calls `/api/say`, plays the WAV with Web Audio, feeds the cues and the audio loudness to the face. Loads the chosen sprite set. In **auto** expression mode it picks smile, sad, surprised or angry from keywords in the text. Reads `?avatar=` (else the first set), `?expr=`, `?pose=`. |
+| `main.js` | page logic | decides **live** or **demo** mode (does `/api/visemes` answer?). Live: calls `/api/say`; demo: plays the matching clip from `demo/` and greys out the text box and speed slider. Plays the WAV with Web Audio, feeds the cues and the audio loudness to the face. Loads the chosen sprite set. In **auto** expression mode it picks smile, sad, surprised or angry from keywords in the text. Reads `?avatar=` (else the first set), `?expr=`, `?pose=`. |
 | `avatar.js` | the animation driver | plays the speech audio, follows the cues (smoothed weights per mouth shape), measures loudness, and runs the idle life: blinks, gaze, head sway, breathing, brows raised on questions. Hands that state to the renderer every frame. |
 | `sprite-renderer.js` | the sprite-set renderer | draws `web/sprites/<name>/` as stacked image layers. Per frame it shows one mouth layer (the strongest smoothed viseme, held ≥ 45 ms), blink frames (`eyes_half`, `eyes_closed`), `brows_up`, and the expression layers. Skips blinks for the expressions listed in `noBlink`. |
 | `mouth-test.js` | the Mouth test panel | holds the face on one sound ("EE: cheese") so you can judge the shape by eye; 🔊 says the word slowly; a timeline of the last sentence's cues. The map comes from `/api/visemes`, so it shows exactly what speech uses. |
 | `studio.html` | the landmark studio | the one manual step of the pipeline: click the two eyes and the mouth on the base image (and optionally drag a crop), then save. |
 | `guide/` | slide guide | a record of an earlier avatar build, with screenshots. Historical, not instructions. |
+| `default-lines.json` | what the page offers to say | neutral test sentences, and `expressive` ones that set off each automatic expression (offered when the avatar has expressions). An avatar's `persona` lines replace the neutral ones. |
+| `demo/` | pre-rendered speech, for the static demo | `lines.json` (text, speed, cues, clip), `visemes.json`, `audio/*.wav`; made by `scripts/build_demo.py` |
 | `sprites/` | built avatars | the output of the pipeline (section 2). `sprites/index.json` fills the Avatar dropdown. |
 
 ---
@@ -136,6 +138,7 @@ the source folder, so the page needs neither Python nor the agent to show the av
 |---|---|
 | `setup.sh` | creates `.venv`, installs `requirements.txt`, downloads the Piper voice (`VOICE`) |
 | `run.sh` | starts the server (`HOST`, `PORT`) |
+| `build_demo.py` | pre-renders speech for the static demo: calls the server's own `say()` for every line the demo offers and writes `web/demo/`. Rerun after changing the voice, cue code, lines or personas. |
 | `check_sync.py` | measures how far the mouth cues are from the audio on the running server (correlates mouth openness with loudness); used to set `CUE_LEAD`, and to recheck after a voice change |
 | `inpaint_crop.py` | the agent's image generator: inpaints one small region with FLUX.1-schnell on stable-diffusion.cpp, by sketching the target shape and refining a zoomed crop. It generated the `elf-gen` avatar's mouths. |
 | `vision-server.sh` | starts the agent's vision model: Qwen2.5-VL on llama.cpp's `llama-server`, for the `openai-compatible` provider. Used for the elf set's model-driven runs. |
@@ -149,6 +152,9 @@ see section 6.
 |---|---|
 | `tests/` (`.venv/bin/python -m unittest discover tests`) | `test_visemes`: the phoneme map. `test_checks`: verdicts and relations. `test_brows`: brow finding and lifting. `test_eyes`: half-closed eyes. `test_tongue`: the `l` mouth and hiding teeth. |
 | `agent/test/` (`cd agent && node --test`) | the agent loop, the openai-compatible provider (with a fake server), avatar units (file-name hints, rules policy, generator templates, made layers), and an integration run of the whole flow on real images |
+
+Publishing: `.github/workflows/pages.yml` puts `web/` (minus `studio.html`) on GitHub
+Pages on every push to `master`, as the static demo.
 
 ## 5. Files that aren't committed
 

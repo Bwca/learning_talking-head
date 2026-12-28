@@ -1,0 +1,16 @@
+{
+  "lines": [
+    "Hello. This is a short test of the talking head. The text is turned into speech, and the mouth follows along.",
+    "The quick brown fox jumps over the lazy dog, while five or six big jet planes zoom quietly by.",
+    "Rain is expected later this afternoon, with clear skies returning by the weekend.",
+    "Water boils at one hundred degrees Celsius at sea level, and freezes at zero.",
+    "Please read the instructions carefully, then choose one of the options below.",
+    "That is all for now."
+  ],
+  "expressive": [
+    "Thank you so much, that is wonderful news!",
+    "Unfortunately, the last train has been cancelled.",
+    "Wow, it moves its lips all by itself? Amazing!",
+    "This is completely unacceptable!"
+  ]
+}

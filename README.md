@@ -20,6 +20,24 @@ for `run.sh`; `VOICE`, the Piper voice for `setup.sh` to download and the server
 Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, and
 `?pose=D` freezes the mouth on one shape (handy for tuning).
 
+### Static demo (GitHub Pages)
+
+Without the server, the page runs as a **demo**: it plays speech pre-rendered by
+`scripts/build_demo.py` into `web/demo/` (the default and expressive lines, each avatar's
+persona lines, and the mouth test's words), greys out the text box and the speed slider,
+and says why. Everything else (the animation, avatars, expressions, the mouth test) works
+as live. The page decides by asking for `/api/visemes`: no answer, demo.
+
+- `.github/workflows/pages.yml` publishes `web/` (without `studio.html`, which needs the
+  server) on every push to `master`. One-time setup: repository Settings → Pages →
+  Source: **GitHub Actions**.
+- Re-render after changing the voice, the cue code, a persona, `web/default-lines.json`
+  or the mouth test's words: `.venv/bin/python scripts/build_demo.py` (about 2.4 MB of
+  WAV; WAV rather than MP3, whose encoder padding would shift the lip sync).
+- Try it locally without the server: `cd web && python3 -m http.server 8090`.
+- Piper samples randomly, so live speech differs slightly every time (about ±0.1 s per
+  sentence); each demo clip is one such take.
+
 Known issue: in Firefox (snap build, inside the VM) the page stops responding after a
 click. The server answers normally, so the cause is in the browser; not yet
 investigated. Chrome/Chromium works.
@@ -160,14 +178,16 @@ FLUX.1-schnell generated all six mouths of `elf-gen`. The current sets were buil
 
 ```
 server/        FastAPI app: speech and cues (app.py, visemes.py), studio API (studio.py)
-web/           the page (index.html, main.js, avatar.js, sprite-renderer.js, mouth-test.js),
-               studio.html, guide/ (slides), sprites/ (built avatars + index.json)
+web/           the page (index.html, main.js, avatar.js, sprite-renderer.js, mouth-test.js,
+               default-lines.json), studio.html, guide/ (slides),
+               sprites/ (built avatars + index.json), demo/ (pre-rendered speech)
 avatars/       one folder per image set: source images, avatar.json, agent-runs.jsonl
 avatarkit/     image pipeline, python -m avatarkit (docs/avatar-pipeline.md)
 agent/         the avatar agent, Node.js (docs/agent.md)
-scripts/       setup.sh, run.sh, check_sync.py,
+scripts/       setup.sh, run.sh, check_sync.py, build_demo.py (the static demo's speech),
                inpaint_crop.py and vision-server.sh (the agent's image generator and vision model)
 tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth
+.github/       pages.yml: publishes the static demo to GitHub Pages
 ```
 
 Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --test`.

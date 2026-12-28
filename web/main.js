@@ -8,34 +8,39 @@ const $ = (id) => document.getElementById(id);
 // ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
 avatar.pose = new URLSearchParams(location.search).get('pose');
 
-// What the page offers to say. A sprite avatar can bring its own persona
-// ("persona" in its avatar.json, copied into manifest.json); avatars without
-// one get these neutral lines. None of them sets off an
-// automatic expression; pick one in the Expression list to see it.
-const DEFAULT_PERSONA = {
-  name: '',
-  lines: [
-    "Hello. This is a short test of the talking head. Whatever you type here is turned into speech, and the mouth follows along.",
-    "The quick brown fox jumps over the lazy dog, while five or six big jet planes zoom quietly by.",
-    "Rain is expected later this afternoon, with clear skies returning by the weekend.",
-    "Water boils at one hundred degrees Celsius at sea level, and freezes at zero.",
-    "Please read the instructions carefully, then choose one of the options below.",
-    "That is all for now.",
-  ],
-};
+// Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
+// server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),
+// and only those sentences can be said.
+const live = await fetch('/api/visemes').then((r) => r.ok && r.headers.get('content-type')?.includes('json')).catch(() => false);
+const demo = live ? null : await fetch('demo/lines.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const clipFor = (text, speed) => demo?.find((l) => l.text === text && l.speed === speed);
+
+// What the page offers to say (web/default-lines.json): neutral lines, and lines that set
+// off an automatic expression, offered when the avatar has expressions. An avatar can
+// bring its own lines instead ("persona" in its avatar.json, copied into manifest.json).
+const DEFAULT_LINES = await fetch('default-lines.json').then((r) => r.json()).catch(() => ({ lines: [] }));
 
 function showPersona(persona) {
-  const lines = persona?.lines?.length ? persona.lines : DEFAULT_PERSONA.lines;
-  $('presets').replaceChildren(...lines.map((p) => {
+  const lines = persona?.lines?.length ? persona.lines : DEFAULT_LINES.lines;
+  const expressive = avatar.renderer?.expressions?.length ? DEFAULT_LINES.expressive || [] : [];
+  const button = (p, cls) => {
     const b = document.createElement('button');
     b.textContent = p.length > 34 ? p.slice(0, 32) + '…' : p;
-    b.title = p;
+    b.title = cls ? `${p} (sets off an expression in auto mode)` : p;
+    if (cls) b.className = cls;
     b.onclick = () => { $('text').value = p; speak(p); };
     return b;
-  }));
-  $('text').value = lines[0];
+  };
+  $('presets').replaceChildren(...lines.map((p) => button(p)), ...expressive.map((p) => button(p, 'expressive')));
+  $('text').value = lines[0] || '';
 }
-showPersona(null);
+
+if (!live) {
+  $('demo-note').hidden = false;
+  $('text').readOnly = true;
+  $('speed').disabled = true;
+  if (!demo) $('demo-note').textContent = 'No speech server and no pre-rendered speech (web/demo/) found: run scripts/run.sh.';
+}
 
 $('show-debug').onchange = (e) => {
   $('debug').hidden = !e.target.checked;
@@ -57,21 +62,32 @@ async function speak(text = $('text').value.trim(), opts = {}) {
   const auto = (opts.auto ?? true) && $('expr-select').value === 'auto';
   avatar.ensureAudio(); // must happen inside the click handler (autoplay policy)
   $('speak').disabled = true;
-  $('status').textContent = 'Synthesising…';
+  $('status').textContent = live ? 'Synthesising…' : 'Loading…';
   try {
-    const res = await fetch('/api/say', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, speed }),
-    });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const data = await res.json();
-    $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
+    let data, wav;
+    if (live) {
+      const res = await fetch('/api/say', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text, speed }),
+      });
+      if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+      data = await res.json();
+      wav = b64ToBytes(data.audio);
+      $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
+    } else {
+      data = clipFor(text, speed);
+      if (!data) throw new Error('this demo can only say its pre-rendered lines');
+      const res = await fetch('demo/' + data.file);
+      if (!res.ok) throw new Error(`${res.status} demo/${data.file}`);
+      wav = await res.arrayBuffer();
+      $('status').textContent = `Speaking (${data.duration.toFixed(1)}s, pre-rendered)`;
+    }
     $('speak').disabled = false;
     mouthTest.showCues(data.cues, opts.expect);
     if (auto) avatar.expression = guessExpression(text);
     const me = (current = { text, opts });
-    await avatar.speak(b64ToBytes(data.audio), data.cues);
+    await avatar.speak(wav, data.cues);
     if (current !== me) return; // replaced by a newer utterance
     current = null;
     if (auto) setTimeout(() => { if ($('expr-select').value === 'auto') avatar.expression = null; }, 1200);
@@ -92,7 +108,8 @@ $('speed').onchange = () => {
 };
 showSpeed();
 
-const mouthTest = setupMouthTest({ avatar, say: speak, root: $('mouth-test'), caption: $('caption') });
+const mouthTest = setupMouthTest({ avatar, say: speak, root: $('mouth-test'), caption: $('caption'),
+  visemesUrl: live ? '/api/visemes' : 'demo/visemes.json' });
 
 $('speak').onclick = () => speak();
 

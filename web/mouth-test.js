@@ -55,8 +55,9 @@ export const REFERENCE = {
  * @param {(text: string, opts: object) => Promise<void>} o.say
  * @param {HTMLDetailsElement} o.root   the panel
  * @param {HTMLElement} o.caption       label on the stage
+ * @param {string} o.visemesUrl          where the sound -> shape map comes from (server or demo file)
  */
-export function setupMouthTest({ avatar, say, root, caption }) {
+export function setupMouthTest({ avatar, say, root, caption, visemesUrl }) {
   const list = root.querySelector('.sound-list');
   const timeline = root.querySelector('.timeline');
   const ref = root.querySelector('.mt-ref');
@@ -153,7 +154,7 @@ export function setupMouthTest({ avatar, say, root, caption }) {
 
   root.addEventListener('toggle', () => { if (!root.open) hold(null); });
 
-  fetch('/api/visemes').then((r) => r.json()).then((m) => { mapping = m; render(); }).catch(() => render());
+  fetch(visemesUrl).then((r) => r.json()).then((m) => { mapping = m; render(); }).catch(() => render());
   render();
   return { showCues, refresh: render };
 }
