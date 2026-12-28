@@ -2,15 +2,15 @@ import { Avatar } from './avatar.js';
 import { SpriteRenderer } from './sprite-renderer.js';
 import { setupMouthTest } from './mouth-test.js';
 
-const avatar = new Avatar(document.getElementById('avatar'));
+const avatar = new Avatar();
 const $ = (id) => document.getElementById(id);
 
 // ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
 avatar.pose = new URLSearchParams(location.search).get('pose');
 
 // What the page offers to say. A sprite avatar can bring its own persona
-// ("persona" in its avatar.json, copied into manifest.json); the vector face
-// and avatars without one get these neutral lines. None of them sets off an
+// ("persona" in its avatar.json, copied into manifest.json); avatars without
+// one get these neutral lines. None of them sets off an
 // automatic expression; pick one in the Expression list to see it.
 const DEFAULT_PERSONA = {
   name: '',
@@ -96,7 +96,7 @@ const mouthTest = setupMouthTest({ avatar, say: speak, root: $('mouth-test'), ca
 
 $('speak').onclick = () => speak();
 
-// ---- expressions (sprite sets only) ----
+// ---- expressions ----
 // Until an LLM picks expressions, "auto" guesses one from keywords in the text.
 const EXPR_RULES = [
   ['smile', /\b(thanks?|thank you|brilliant|great|glad|welcome|wonderful|nice|excellent|pleasure|congrat\w*)\b/i],
@@ -126,38 +126,36 @@ $('expr-select').onchange = () => {
   avatar.expression = v === 'auto' ? null : v || null;
 };
 
-// ---- avatar selection: built-in vector face or an image sprite set ----
+// ---- avatar selection: one of the sprite sets in web/sprites/ ----
 async function useAvatar(name) {
-  const svg = $('avatar'), stage = $('sprite-stage');
-  if (!name) {
-    avatar.renderer = null;
-    svg.style.display = '';
-    stage.hidden = true;
-  } else {
-    try {
-      avatar.renderer = await SpriteRenderer.load(stage, name);
-      svg.style.display = 'none';
-      stage.hidden = false;
-    } catch (err) {
-      $('status').textContent = `Error: ${err.message}`;
-      return;
-    }
+  try {
+    avatar.renderer = await SpriteRenderer.load($('sprite-stage'), name);
+  } catch (err) {
+    $('status').textContent = `Error: ${err.message}`;
+    return;
   }
+  $('avatar-select').value = name;
   fillExpressions();
-  showPersona(avatar.renderer?.m?.persona);
+  showPersona(avatar.renderer.m.persona);
   mouthTest.refresh();
   const url = new URL(location);
-  if (name) url.searchParams.set('avatar', name); else url.searchParams.delete('avatar');
+  url.searchParams.set('avatar', name);
   history.replaceState(null, '', url);
 }
 
 (async () => {
+  let names = [];
   try {
-    const names = await (await fetch('sprites/index.json')).json();
-    for (const n of names) $('avatar-select').append(new Option(n, n));
-  } catch { /* no sprite sets yet */ }
+    names = await (await fetch('sprites/index.json')).json();
+  } catch { /* handled below */ }
+  if (!names.length) {
+    $('status').textContent = 'No avatars built yet: see docs/workflow.md.';
+    $('speak').disabled = true;
+    return;
+  }
+  for (const n of names) $('avatar-select').append(new Option(n, n));
   const wanted = new URLSearchParams(location.search).get('avatar');
-  if (wanted) { $('avatar-select').value = wanted; await useAvatar(wanted); }
+  await useAvatar(names.includes(wanted) ? wanted : names[0]);
   const wantedExpr = new URLSearchParams(location.search).get('expr');
   if (wantedExpr) { $('expr-select').value = wantedExpr; $('expr-select').onchange(); }
   $('avatar-select').onchange = (e) => useAvatar(e.target.value);

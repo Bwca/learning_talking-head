@@ -1,5 +1,5 @@
 // Renders the avatar from image sprites (base + feathered eye/mouth layers),
-// driven by the same animation state as the vector face.
+// driven by the animation state from avatar.js.
 
 // Which mouth layer to show for each viseme, in order of preference.
 // X/A (rest, closed lips) show the base image's closed mouth.

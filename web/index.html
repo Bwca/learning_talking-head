@@ -9,121 +9,7 @@
 <body>
   <main>
     <section class="stage">
-      <svg id="avatar" viewBox="0 0 400 480" aria-label="Talking avatar">
-        <defs>
-          <clipPath id="face-clip"><use href="#face"/></clipPath>
-          <clipPath id="mouth-clip"><path id="mouth-clip-path"/></clipPath>
-          <clipPath id="eye-l-clip"><path id="eye-l-clip-path"/></clipPath>
-          <clipPath id="eye-r-clip"><path id="eye-r-clip-path"/></clipPath>
-          <linearGradient id="iris-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="var(--iris-dark)"/>
-            <stop offset="0.55" stop-color="var(--iris)"/>
-            <stop offset="1" stop-color="var(--iris-light)"/>
-          </linearGradient>
-          <radialGradient id="blush-grad">
-            <stop offset="0" stop-color="var(--blush)" stop-opacity="0.55"/>
-            <stop offset="1" stop-color="var(--blush)" stop-opacity="0"/>
-          </radialGradient>
-          <linearGradient id="hair-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="var(--hair-light)"/>
-            <stop offset="0.5" stop-color="var(--hair)"/>
-          </linearGradient>
-          <g id="side-lock">
-            <path d="M120 200 C108 266 110 340 116 430 Q122 412 126 404 Q130 422 136 436 C132 350 130 272 138 210 Z" fill="var(--hair)" stroke="var(--hair-line)" stroke-width="1.2"/>
-            <path d="M126 226 Q120 320 126 416" fill="none" stroke="var(--hair-line)" stroke-width="1.1" opacity="0.7"/>
-          </g>
-          <g id="blush-l">
-            <ellipse cx="150" cy="292" rx="22" ry="10" fill="url(#blush-grad)"/>
-            <path d="M141 296 l5 -7 M149 297 l5 -7 M157 296 l5 -7" stroke="var(--blush-line)" stroke-width="1.6" stroke-linecap="round"/>
-          </g>
-        </defs>
-
-        <g id="body">
-          <path d="M184 320 L216 320 L218 392 L182 392 Z" fill="var(--skin)"/>
-          <path d="M182 340 Q200 372 218 340 L218 362 Q200 384 182 362 Z" fill="var(--skin-shade)"/>
-          <path d="M56 480 C64 420 116 396 172 388 L200 436 L228 388 C284 396 336 420 344 480 Z" fill="var(--blazer)"/>
-          <path d="M172 388 L200 436 L228 388 L218 380 L200 398 L182 380 Z" fill="var(--shirt)"/>
-          <path d="M182 380 L200 398 L192 412 L170 392 Z M218 380 L200 398 L208 412 L230 392 Z" fill="var(--shirt-shade)"/>
-          <path d="M172 388 L192 446 L158 418 Z M228 388 L208 446 L242 418 Z" fill="var(--blazer-lapel)" stroke="var(--trim)" stroke-width="2" stroke-linejoin="round"/>
-        </g>
-
-        <g id="head">
-          <path id="hair-back" fill="var(--hair-dark)" stroke="var(--hair-line)" stroke-width="1.4"
-                d="M200 92 C104 92 78 170 80 260 C82 340 72 410 58 480 L118 480 Q124 452 128 440 L150 330 L250 330 L272 440 Q276 452 282 480 L342 480 C328 410 318 340 320 260 C322 170 296 92 200 92 Z"/>
-          <g fill="none" stroke="var(--hair-line)" stroke-width="1.4" opacity="0.6">
-            <path d="M92 300 Q90 390 76 470 M104 320 Q104 400 96 470 M308 300 Q310 390 324 470 M296 320 Q296 400 304 470"/>
-          </g>
-          <path id="face" fill="var(--skin)"
-                d="M118 222 C118 140 282 140 282 222 C282 280 262 318 232 344 C218 356 208 364 200 364 C192 364 182 356 168 344 C138 318 118 280 118 222 Z"/>
-          <path id="fringe-shadow" clip-path="url(#face-clip)" fill="var(--skin-shade)" transform="translate(0 6)" d="M102 252 C92 150 148 96 200 96 C252 96 308 150 298 252 C292 214 274 186 240 174 Q216 168 200 150 Q184 168 160 174 C126 186 108 214 102 252 Z"/>
-          <use href="#blush-l"/>
-          <use href="#blush-l" transform="matrix(-1 0 0 1 400 0)"/>
-
-          <!-- eyes: outline paths are generated per frame -->
-          <g id="eye-l">
-            <path class="eye-white"/>
-            <g clip-path="url(#eye-l-clip)">
-              <g class="iris">
-                <ellipse rx="14" ry="18" fill="url(#iris-grad)"/>
-                <ellipse rx="14" ry="18" fill="none" stroke="var(--iris-dark)" stroke-width="1.5"/>
-                <ellipse rx="6" ry="9" fill="var(--pupil)"/>
-                <ellipse cx="-4.5" cy="-6" rx="4.5" ry="5.5" fill="#fff"/>
-                <circle cx="5" cy="7" r="2.2" fill="#fff" opacity="0.85"/>
-              </g>
-              <path class="lid-shadow" fill="none" stroke="var(--iris-dark)" stroke-opacity="0.25" stroke-width="6"/>
-            </g>
-            <path class="lash-low" fill="none" stroke="var(--lash)" stroke-width="1.6" stroke-linecap="round"/>
-            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path class="lash-wing" fill="var(--lash)" stroke="var(--lash)" stroke-width="1.5" stroke-linejoin="round"/>
-          </g>
-          <g id="eye-r">
-            <path class="eye-white"/>
-            <g clip-path="url(#eye-r-clip)">
-              <g class="iris">
-                <ellipse rx="14" ry="18" fill="url(#iris-grad)"/>
-                <ellipse rx="14" ry="18" fill="none" stroke="var(--iris-dark)" stroke-width="1.5"/>
-                <ellipse rx="6" ry="9" fill="var(--pupil)"/>
-                <ellipse cx="-4.5" cy="-6" rx="4.5" ry="5.5" fill="#fff"/>
-                <circle cx="5" cy="7" r="2.2" fill="#fff" opacity="0.85"/>
-              </g>
-              <path class="lid-shadow" fill="none" stroke="var(--iris-dark)" stroke-opacity="0.25" stroke-width="6"/>
-            </g>
-            <path class="lash-low" fill="none" stroke="var(--lash)" stroke-width="1.6" stroke-linecap="round"/>
-            <path class="lid" fill="none" stroke="var(--lash)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path class="lash-wing" fill="var(--lash)" stroke="var(--lash)" stroke-width="1.5" stroke-linejoin="round"/>
-          </g>
-
-          <path d="M200 286 L197 292 L201 293" fill="none" stroke="var(--skin-line)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-
-          <g id="mouth">
-            <path id="mouth-inside" fill="var(--mouth)"/>
-            <g clip-path="url(#mouth-clip)">
-              <ellipse id="tongue" cx="200" rx="9" ry="5" fill="var(--tongue)"/>
-              <rect id="teeth-top" x="180" width="40" rx="2" fill="#fff"/>
-              <rect id="teeth-bottom" x="182" width="36" rx="2" fill="#f4f1ee"/>
-            </g>
-            <path id="lips" fill="none" stroke="var(--lips)" stroke-linejoin="round" stroke-linecap="round"/>
-          </g>
-
-          <use href="#side-lock"/>
-          <use href="#side-lock" transform="matrix(-1 0 0 1 400 0)"/>
-          <g id="ear-l">
-            <path d="M126 232 C100 230 72 214 44 190 C54 222 82 262 128 280 Z" fill="var(--skin)"/>
-            <path d="M120 242 C98 238 78 224 60 206 C72 230 94 254 122 266 Z" fill="var(--ear-inner)"/>
-            <path d="M126 232 C100 230 72 214 44 190 C54 222 82 262 128 280" fill="none" stroke="var(--skin-line)" stroke-width="1.4" opacity="0.7"/>
-          </g>
-          <use href="#ear-l" transform="matrix(-1 0 0 1 400 0)"/>
-          <path id="fringe" fill="url(#hair-grad)" stroke="var(--hair-line)" stroke-width="1.2" d="M102 252 C92 150 148 96 200 96 C252 96 308 150 298 252 C292 214 274 186 240 174 Q216 168 200 150 Q184 168 160 174 C126 186 108 214 102 252 Z"/>
-          <g fill="none" stroke="var(--hair-line)" stroke-width="1.6" stroke-linecap="round" opacity="0.8">
-            <path d="M200 104 Q199 128 200 150"/>
-            <path d="M190 112 Q160 130 146 172 M178 108 Q138 128 122 196 M210 112 Q240 130 254 172 M222 108 Q262 128 278 196"/>
-          </g>
-          <path d="M140 150 Q168 122 194 118 Q168 130 146 156 Z M260 150 Q232 122 206 118 Q232 130 254 156 Z" fill="var(--hair-shine)" opacity="0.7"/>
-          <path id="brow-l" d="M142 214 Q158 205 178 210" fill="none" stroke="var(--brow)" stroke-width="2.6" stroke-linecap="round"/>
-          <path id="brow-r" d="M222 210 Q242 205 258 214" fill="none" stroke="var(--brow)" stroke-width="2.6" stroke-linecap="round"/>
-        </g>
-      </svg>
-      <div id="sprite-stage" hidden></div>
+      <div id="sprite-stage"></div>
       <div id="debug" hidden></div>
       <div id="caption" hidden></div>
     </section>
@@ -135,7 +21,7 @@
       <div class="row">
         <button id="speak">Speak</button>
         <label>Speed <input id="speed" type="range" min="0.5" max="1.6" step="0.05" value="1"> <span id="speed-value"></span></label>
-        <label>Avatar <select id="avatar-select"><option value="">vector</option></select></label>
+        <label>Avatar <select id="avatar-select"></select></label>
         <label hidden>Expression <select id="expr-select"><option value="auto">auto</option></select></label>
         <label><input id="show-debug" type="checkbox"> debug</label>
       </div>

@@ -31,8 +31,8 @@ text ─► FastAPI /api/say ─► Piper TTS (with phoneme alignments)
                               │
                               ├─ WAV audio
                               └─ phoneme timings ─► viseme cues (server/visemes.py)
-browser ─► Web Audio playback + a face driven by cues:
-            the SVG face (web/avatar.js) or a sprite set (web/sprite-renderer.js)
+browser ─► Web Audio playback + animation state from the cues (web/avatar.js)
+            ─► a sprite set drawn from images (web/sprite-renderer.js)
 ```
 
 - **Lip sync** uses Piper's own phoneme durations, so the timings are exact and there's no
@@ -40,15 +40,13 @@ browser ─► Web Audio playback + a face driven by cues:
   Tongue and throat consonants (t, d, n, k, g, h) take the shape of the vowel next to
   them, as real mouths do. Only s, z, sh, zh, th, y and "ee" show the teeth (`B`). Mapping every
   consonant to `B` made it half of all speech, and the avatar looked like it was grinning.
-- **Mouth**: the vector face draws it from continuous parameters (open, width, round,
-  teeth, tongue) that ease toward each viseme's target, so shapes blend (coarticulation)
-  instead of snapping; audio loudness scales the opening slightly for emphasis. A sprite
-  set shows one mouth image at a time, the one whose smoothed weight is highest, held at
-  least 45 ms so fast cues don't flicker.
+- **Mouth**: one mouth image at a time, the shape whose smoothed weight is highest,
+  held at least 45 ms so fast cues don't flicker. (An earlier vector face that drew the
+  mouth from continuous parameters was removed on 2026-12-27; it's in git history.)
 - **Idle life**: random blinks (sometimes double), saccadic gaze, eye contact while talking
   with occasional glances away, breathing, noise-driven head sway that grows while
-  speaking, and brows that rise on questions. Sprite sets show these as whole frames
-  (half-closed and closed eyes, raised brows) plus a subtle sway of the whole image.
+  speaking, and brows that rise on questions. They're shown as whole frames (half-closed
+  and closed eyes, raised brows) plus a subtle sway of the whole image.
 
 ### HTTP API
 
@@ -94,10 +92,11 @@ constant ~35 ms behind its audio; the server moves cues earlier by that much
 The speed slider (0.5–1.6×) changes how fast Piper speaks, not just playback. Moving it
 mid-sentence says the sentence again at the new speed.
 
-## Sprite avatars (your own art)
+## Avatars (your own art)
 
-Besides the vector face, the page can animate a set of images (PNGtuber style). Choose one
-in the **Avatar** dropdown, or open `/?avatar=<name>`.
+The avatar is a set of images (PNGtuber style), built from your pictures by the pipeline
+below. Choose one in the **Avatar** dropdown, or open `/?avatar=<name>`; without one the
+page shows the first set in `web/sprites/index.json`.
 
 **[docs/workflow.md](docs/workflow.md) is the end-to-end runbook**: images, then folder,
 eye and mouth clicks, the agent, reading the result, checking, committing. It needs no
@@ -137,9 +136,6 @@ and remain in git history. The slide guide at
 `http://localhost:8000/guide/` ([web/guide/index.html](web/guide/index.html)) shows those
 earlier runs, which still had manual steps.
 
-`scripts/make_sprites.py` is the older route, for variants inpainted on the base with
-pixel-identical framing. It diffs each image against the base directly.
-
 ## The avatar agent
 
 `agent/` automates the image-picking work. For every role it finds candidate images,
@@ -164,7 +160,7 @@ web/           the page (index.html, main.js, avatar.js, sprite-renderer.js, mou
 avatars/       one folder per image set: source images, avatar.json, agent-runs.jsonl
 avatarkit/     image pipeline, python -m avatarkit (docs/avatar-pipeline.md)
 agent/         the avatar agent, Node.js (docs/agent.md)
-scripts/       setup.sh, run.sh, check_sync.py, make_sprites.py (older route),
+scripts/       setup.sh, run.sh, check_sync.py,
                inpaint_crop.py and vision-server.sh (optional generator and vision model)
 tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth
 ```

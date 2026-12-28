@@ -68,8 +68,7 @@ roles show the kinds of entry):
 - `nudge`: a manual shift in pixels, applied after alignment.
 - `force`: build the role even though its check fails.
 - `persona` (optional): a name and the lines the web page offers as buttons for this
-  avatar. `build` copies it into `manifest.json`. Avatars without one, and the vector
-  face, get neutral default lines (`DEFAULT_PERSONA` in `web/main.js`) that set off no
+  avatar. `build` copies it into `manifest.json`. Avatars without one get neutral default lines (`DEFAULT_PERSONA` in `web/main.js`) that set off no
   expression. The page picks an expression from keywords in the text
   ("thank you" smiles, "sadly" looks sad, "Oh!" looks surprised, "How dare" looks angry),
   so give each expression the avatar has a line that uses it.
@@ -338,7 +337,6 @@ opinion for anything subtler: a wrong expression, artefacts, another art style.
 
 ## Older scripts
 
-- `scripts/make_sprites.py` still works for **consistent** sets: images that are
-  pixel-identical apart from the changed part (inpainted variants). It diffs them
-  directly with no alignment.
-- `scripts/align_set.py` was replaced by `avatarkit` and removed.
+- `scripts/align_set.py` and `scripts/make_sprites.py` (for pixel-identical inpainted
+  variants) were replaced by `avatarkit` and removed; they're in git history.
+  `avatarkit` handles such sets too: their alignment comes out as no shift.

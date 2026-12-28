@@ -20,7 +20,7 @@ here is FOSS (licences: [README](../README.md#components-and-licences-all-foss))
  text ──► POST /api/say ──► Piper TTS ──► audio + phoneme timings ──► visemes.py ──► cues
                                                                                       │
  browser: main.js plays the audio and drives the face with the cues ◄─────────────────┘
-          (avatar.js = built-in vector face, sprite-renderer.js = a sprite set)
+          (avatar.js = animation state, sprite-renderer.js = draws the sprite set)
 ```
 
 ---
@@ -44,8 +44,8 @@ The endpoints are listed in the [README](../README.md#http-api).
 | element | what it is | used for |
 |---|---|---|
 | `index.html`, `style.css` | the main page | text box, Speak, speed slider, Avatar and Expression dropdowns, the Mouth test panel |
-| `main.js` | page logic | calls `/api/say`, plays the WAV with Web Audio, feeds the cues and the audio loudness to the face. Loads a sprite set when one is chosen. In **auto** expression mode it picks smile, sad, surprised or angry from keywords in the text. Reads `?avatar=`, `?expr=`, `?pose=`. |
-| `avatar.js` | the built-in vector (SVG) face, and the animation state | the mouth is drawn from continuous parameters (open, width, round, teeth, tongue) that ease between shapes. It also owns the idle life every face uses: blinks, gaze, head sway, breathing, brows raised on questions. |
+| `main.js` | page logic | calls `/api/say`, plays the WAV with Web Audio, feeds the cues and the audio loudness to the face. Loads the chosen sprite set. In **auto** expression mode it picks smile, sad, surprised or angry from keywords in the text. Reads `?avatar=` (else the first set), `?expr=`, `?pose=`. |
+| `avatar.js` | the animation driver | plays the speech audio, follows the cues (smoothed weights per mouth shape), measures loudness, and runs the idle life: blinks, gaze, head sway, breathing, brows raised on questions. Hands that state to the renderer every frame. |
 | `sprite-renderer.js` | the sprite-set renderer | draws `web/sprites/<name>/` as stacked image layers. Per frame it shows one mouth layer (the strongest smoothed viseme, held ≥ 45 ms), blink frames (`eyes_half`, `eyes_closed`), `brows_up`, and the expression layers. Skips blinks for the expressions listed in `noBlink`. |
 | `mouth-test.js` | the Mouth test panel | holds the face on one sound ("EE: cheese") so you can judge the shape by eye; 🔊 says the word slowly; a timeline of the last sentence's cues. The map comes from `/api/visemes`, so it shows exactly what speech uses. |
 | `studio.html` | the landmark studio | the one manual step of the pipeline: click the two eyes and the mouth on the base image (and optionally drag a crop), then save. |
@@ -137,7 +137,6 @@ the source folder, so the page needs neither Python nor the agent to show the av
 | `setup.sh` | creates `.venv`, installs `requirements.txt`, downloads the Piper voice (`VOICE`) |
 | `run.sh` | starts the server (`HOST`, `PORT`) |
 | `check_sync.py` | measures how far the mouth cues are from the audio on the running server (correlates mouth openness with loudness); used to set `CUE_LEAD`, and to recheck after a voice change |
-| `make_sprites.py` | the older route: variants inpainted on the base with pixel-identical framing, diffed directly. Superseded by `avatarkit`. |
 | `inpaint_crop.py` | optional: inpaints one small region with stable-diffusion.cpp by working on a zoomed crop; a generator for the agent |
 | `vision-server.sh` | optional: starts a local vision model (llama.cpp + Qwen2.5-VL) for the agent's `openai-compatible` provider |
 
