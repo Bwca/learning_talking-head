@@ -173,6 +173,7 @@ Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --tes
 
 ## Documentation
 
+- [docs/system.md](docs/system.md): every element of the system and what it's for (start here)
 - [docs/workflow.md](docs/workflow.md): the runbook, from images to a committed avatar
 - [docs/image-checklist.md](docs/image-checklist.md): which images to make, and how
 - [docs/mouth-shapes.md](docs/mouth-shapes.md): the mouth-shape reference, and how the sets compare
