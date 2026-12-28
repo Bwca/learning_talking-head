@@ -1,6 +1,5 @@
 import { Avatar } from './avatar.js';
 import { SpriteRenderer } from './sprite-renderer.js';
-import { PuppetRenderer } from './puppet-renderer.js';
 import { setupMouthTest } from './mouth-test.js';
 
 const avatar = new Avatar(document.getElementById('avatar'));
@@ -136,11 +135,7 @@ async function useAvatar(name) {
     stage.hidden = true;
   } else {
     try {
-      $('status').textContent = name.startsWith('puppet:') ? 'Loading puppet…' : $('status').textContent;
-      avatar.renderer = name.startsWith('puppet:')
-        ? await PuppetRenderer.load(stage, name.slice(7))
-        : await SpriteRenderer.load(stage, name);
-      if (name.startsWith('puppet:')) $('status').textContent = 'Ready.';
+      avatar.renderer = await SpriteRenderer.load(stage, name);
       svg.style.display = 'none';
       stage.hidden = false;
     } catch (err) {
@@ -161,7 +156,6 @@ async function useAvatar(name) {
     const names = await (await fetch('sprites/index.json')).json();
     for (const n of names) $('avatar-select').append(new Option(n, n));
   } catch { /* no sprite sets yet */ }
-  for (const p of await PuppetRenderer.list()) $('avatar-select').append(new Option(`${p.name} (Inochi2D)`, `puppet:${p.name}`));
   const wanted = new URLSearchParams(location.search).get('avatar');
   if (wanted) { $('avatar-select').value = wanted; await useAvatar(wanted); }
   const wantedExpr = new URLSearchParams(location.search).get('expr');

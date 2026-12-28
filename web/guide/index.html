@@ -340,39 +340,9 @@ avatarkit build bald-dude</code></pre>
   </div>
 </section>
 
-<section id="puppets">
-  <div>
-    <p class="step">Step 8 · Rigged puppets</p>
-    <h2>Inochi2D: bending the drawing instead of swapping it</h2>
-    <p>Image sets switch between mouth pictures. An Inochi2D puppet is a layered drawing with meshes: the mouth
-      opens continuously, eyelids close, the head turns and the hair swings with physics.</p>
-    <p>The page runs Inox2D (the official Rust port, BSD-2-Clause) compiled to WebAssembly. It is driven by the same speech
-      timings, blinks and head motion as the other faces.</p>
-    <pre><code># puppet file in web/puppets/, listed in web/puppets/index.json
-/?avatar=puppet:aka</code></pre>
-    <p>The example puppets, Aka and Midori, are by seagetch (CC-BY-4.0); the stage shows the credit. A frame takes about
-      1.3 ms even with software WebGL.</p>
-    <p class="note">A character of your own needs layered art and a rig made in Inochi Creator. Neither is automated yet:
-      see <code>docs/inochi2d-puppets.md</code>.</p>
-  </div>
-  <figure><img src="img/puppets.webp" alt="Aka and Midori, at rest and speaking"><figcaption>
-    Aka and Midori, each at rest and mid-word.</figcaption></figure>
-</section>
-
-<section id="puppet-mouths" class="wide">
-  <div>
-    <p class="step">Step 8 · Rigged puppets</p>
-    <h2>Held sounds on a two-axis mouth</h2>
-    <figure><img src="img/puppet-held.webp" alt="Ten held sounds on Aka"></figure>
-    <p>The rig's mouth has two controls, open and form (frown – neutral – smile), not eight drawings. Wide sounds lean to the
-      smile side, rounded ones (O, OO) narrow it, M B P close it. F V and L can't show their special shapes (teeth on lip,
-      tongue up) unless the rigger adds them.</p>
-  </div>
-</section>
-
 <section id="female">
   <div>
-    <p class="step">Step 9 · A set made in an image editor</p>
+    <p class="step">Step 8 · A set made in an image editor</p>
     <h2>female: every image edited from one base</h2>
     <p>The base was generated once; every other image is that base edited in an online AI image editor, one
       instruction per image ("small smile with teeth", "lips forward, small round opening"...). The mouths matched
@@ -393,7 +363,7 @@ avatarkit assign avatars/female mouth_H mouth_H.png</code></pre>
 
 <section id="female-brows" class="wide">
   <div>
-    <p class="step">Step 9 · A set made in an image editor</p>
+    <p class="step">Step 8 · A set made in an image editor</p>
     <h2>The upper face: where the edits disagreed</h2>
     <figure><img src="img/female-brows.webp" alt="Brows before and after the fixes"></figure>
     <p>The editor redrew more than it was asked to: in every edited image the brows came out thinner, greyer and a little

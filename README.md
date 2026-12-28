@@ -131,18 +131,6 @@ node agent/bin/avatar-agent.js avatars/myface --provider ollama    # with a loca
 
 See [docs/agent.md](docs/agent.md).
 
-## Inochi2D puppets
-
-Rigged 2D puppets bend a layered drawing instead of switching pictures: the mouth opens
-smoothly, the eyelids close, the head turns, and the hair swings. The page can run them
-through Inox2D compiled to WebAssembly. Put an `.inx`/`.inp` file in `web/puppets/` and list
-it in `web/puppets/index.json`; it then shows as "<name> (Inochi2D)" in the Avatar menu.
-The example puppets used to build this (Aka and Midori) were removed on 2026-12-23.
-
-See [docs/inochi2d-puppets.md](docs/inochi2d-puppets.md). The evaluation that led there is in
-[docs/inochi2d-trial.md](docs/inochi2d-trial.md). A puppet of your own needs layered art and a
-rig made in Inochi Creator.
-
 ## Components and licences (all FOSS)
 
 | Part | Licence |
@@ -154,6 +142,4 @@ rig made in Inochi Creator.
 | Pillow (sprite tooling) | MIT-CMU |
 | numpy (sprite tooling) | BSD-3-Clause |
 | Node.js (avatar agent; no npm dependencies at runtime) | MIT |
-| [Inox2D](https://github.com/Inochi2D/inox2d) (puppet renderer, compiled to WebAssembly) | BSD-2-Clause |
-| Rust crates in the wasm module (wasm-bindgen, glow, glam, image…) | MIT / Apache-2.0 / Zlib / BSD |
 | Avatar art and code in this repo | yours |
