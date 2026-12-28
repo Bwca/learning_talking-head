@@ -6,8 +6,8 @@ sits in the two flows:
 - **Talking (runtime)**: text in, a face that speaks it out.
 - **Avatar building (pipeline)**: a folder of images in, a sprite set the page can animate out.
 
-The other docs go deeper on each part; this one says what exists and why. Everything
-here is FOSS (licences: [README](../README.md#components-and-licences-all-foss)).
+The other docs go deeper on each part; this one says what exists and why. Where AI
+models come in, and what they did: [section 6](#6-where-ai-is-used). Everything here is FOSS (licences: [README](../README.md#components-and-licences-all-foss)).
 
 ```
                           AVATAR BUILDING (offline, once per avatar)
@@ -117,9 +117,9 @@ Details: [agent.md](agent.md).
 | `src/avatar/hints.js` | guesses from file names ("grin.jpeg", "eyes closed.png"), used only to order candidates. Every candidate is still checked. |
 | `src/avatar/rules-policy.js` | the default, offline decision-maker: what a careful person would do with only the automatic checks to go on |
 | `src/avatar/prompts.js` | the short prompts for real models |
-| `src/avatar/generators.js` | optional: runs an image generator from a command template when no image fits a role |
+| `src/avatar/generators.js` | runs an image generator from a command template when no image fits a role (`--gen-cmd`; used with FLUX.1-schnell, section 6) |
 | `src/core/` | the provider-neutral agent loop, message types and inline image handling |
-| `src/providers/` | `rules` (default, offline), `openai-compatible` (any local chat-completions server: Ollama, llama.cpp, vLLM; `ollama` is a preset), `mock` (scripted, for tests) |
+| `src/providers/` | `rules` (default, offline), `openai-compatible` (any local chat-completions server: Ollama, llama.cpp, vLLM; `ollama` is a preset; run with Qwen2.5-VL, section 6), `mock` (scripted, for tests) |
 | `src/factory.js`, `src/index.js` | turn a provider name into an agent; public API |
 
 ### Output
@@ -137,11 +137,11 @@ the source folder, so the page needs neither Python nor the agent to show the av
 | `setup.sh` | creates `.venv`, installs `requirements.txt`, downloads the Piper voice (`VOICE`) |
 | `run.sh` | starts the server (`HOST`, `PORT`) |
 | `check_sync.py` | measures how far the mouth cues are from the audio on the running server (correlates mouth openness with loudness); used to set `CUE_LEAD`, and to recheck after a voice change |
-| `inpaint_crop.py` | optional: inpaints one small region with stable-diffusion.cpp by working on a zoomed crop; a generator for the agent |
-| `vision-server.sh` | optional: starts a local vision model (llama.cpp + Qwen2.5-VL) for the agent's `openai-compatible` provider |
+| `inpaint_crop.py` | the agent's image generator: inpaints one small region with FLUX.1-schnell on stable-diffusion.cpp, by sketching the target shape and refining a zoomed crop. It generated the `elf-gen` avatar's mouths. |
+| `vision-server.sh` | starts the agent's vision model: Qwen2.5-VL on llama.cpp's `llama-server`, for the `openai-compatible` provider. Used for the elf set's model-driven runs. |
 
-The two optional tools aren't installed on the development VM (removed 2026-12-27);
-[agent.md](agent.md) has the steps to set them up again. The default flow needs neither.
+The models behind these two aren't installed on the VM right now (removed 2026-12-27);
+see section 6.
 
 ## 4. Tests
 
@@ -158,3 +158,28 @@ The two optional tools aren't installed on the development VM (removed 2026-12-2
 | `voices/` | the downloaded Piper voice (`setup.sh`) |
 | `.cache/avatars/` | transplant cache; safe to delete, it's rebuilt |
 | `.cache/agent-logs/` | full transcripts of agent runs |
+
+## 6. Where AI is used
+
+AI has been part of this project at four points. Two are in every avatar; two were the
+agent's model-driven parts and built earlier avatars. The current two sets happen to
+have been built without them, which doesn't make them less part of the system.
+
+| AI | what it is | what it did |
+|---|---|---|
+| Image generators | the tools the source images were made with (outside this repo) | every avatar's base face, mouth shapes, closed eyes and expressions |
+| **Piper** (`en_US-ljspeech-high`) | a neural text-to-speech model (VITS, ONNX) | every word the avatar says, and the per-sound timings the lip sync is built on |
+| **Qwen2.5-VL 7B Instruct** (Apache-2.0), on llama.cpp | a vision-language model, the agent's decision-maker through the `openai-compatible` provider | on the elf set (2026-12-18) it looked at the candidates and decided: it accepted the wide-open mouth for `mouth_D` ("wide open, fitting the role for a wide 'ah' sound"), the surprised face for `expr_surprised`, and the closed eyes. Its runs shaped the agent: the tool-calling chat template, one thread per core, and forgiving near-miss file names (it asked for `eyes_closed.jpeg` when the file was `eyes closed.jpeg`) |
+| **FLUX.1-schnell** (Apache-2.0), on stable-diffusion.cpp | an image-generation model, the agent's generator through `scripts/inpaint_crop.py` | generated **all six mouth shapes** of the `elf-gen` avatar (2026-12-18): from a copy of the elf with every mouth image removed, the agent generated, checked and accepted mouths B to G, a complete avatar in 33 minutes. The sketch-then-refine method in `inpaint_crop.py` came out of those runs |
+
+The rest is ordinary code: the `rules` provider (decisions written as code, the
+default), `avatarkit` (image processing), the sound-to-shape table, and the page's
+animation. The made layers (`l` mouth, half-closed eyes, raised brows) are drawn by
+code too, not generated.
+
+Qwen and FLUX ran on the development VM's CPU (8 cores). A vision-model turn took about a
+minute and a generated mouth about 5, which is why `rules` became the default and the
+models the second opinion and the fallback. Their weights and builds were removed from
+the VM on 2026-12-27 for disk space; [agent.md](agent.md) has the setups to rebuild them,
+and the agent's support for both is unchanged. The `elf` and `elf-gen` sets are in git
+history (removed 2026-12-23, with the other early sets).

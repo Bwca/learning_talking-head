@@ -3,7 +3,9 @@
 This is the runbook. It needs this repository, a terminal and a browser, and nothing else:
 no Claude, no cloud service, no AI model. The decisions are made by the project's own
 agent (`agent/`). Its default `rules` provider is plain code: it runs the checks and
-applies fixed rules. A local vision model can be plugged in, but it's optional.
+applies fixed rules. A local vision model (Qwen2.5-VL made the elf set's decisions) and
+an image generator (FLUX.1-schnell generated `elf-gen`'s mouths) plug into the same agent;
+see [system.md, "Where AI is used"](system.md#6-where-ai-is-used).
 
 Tested end to end, last on 2026-12-27: starting from the `female` set's original images (no
 `avatar.json`, no `l` mouth image), following these steps exactly, it finished with a
