@@ -28,9 +28,9 @@ persona lines, and the mouth test's words), greys out the text box and the speed
 and says why. Everything else (the animation, avatars, expressions, the mouth test) works
 as live. The page decides by asking for `/api/visemes`: no answer, demo.
 
-- `.github/workflows/pages.yml` publishes `web/` (without `studio.html`, which needs the
-  server) on every push to `master`. One-time setup: repository Settings → Pages →
-  Source: **GitHub Actions**.
+- GitHub Pages serves the repository from the `master` branch, so the demo is at
+  https://bwca.github.io/learning_talking-head/web/ (`?avatar=female`, `?avatar=bald-dude`)
+  and updates on every push. `web/studio.html` is published too but needs the server.
 - Re-render after changing the voice, the cue code, a persona, `web/default-lines.json`
   or the mouth test's words: `.venv/bin/python scripts/build_demo.py` (about 2.4 MB of
   WAV; WAV rather than MP3, whose encoder padding would shift the lip sync).
@@ -187,7 +187,6 @@ agent/         the avatar agent, Node.js (docs/agent.md)
 scripts/       setup.sh, run.sh, check_sync.py, build_demo.py (the static demo's speech),
                inpaint_crop.py and vision-server.sh (the agent's image generator and vision model)
 tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth
-.github/       pages.yml: publishes the static demo to GitHub Pages
 ```
 
 Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --test`.

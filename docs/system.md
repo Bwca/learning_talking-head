@@ -153,8 +153,8 @@ see section 6.
 | `tests/` (`.venv/bin/python -m unittest discover tests`) | `test_visemes`: the phoneme map. `test_checks`: verdicts and relations. `test_brows`: brow finding and lifting. `test_eyes`: half-closed eyes. `test_tongue`: the `l` mouth and hiding teeth. |
 | `agent/test/` (`cd agent && node --test`) | the agent loop, the openai-compatible provider (with a fake server), avatar units (file-name hints, rules policy, generator templates, made layers), and an integration run of the whole flow on real images |
 
-Publishing: `.github/workflows/pages.yml` puts `web/` (minus `studio.html`) on GitHub
-Pages on every push to `master`, as the static demo.
+Publishing: GitHub Pages serves the repository from the `master` branch; the static demo
+is `web/`, at https://bwca.github.io/learning_talking-head/web/.
 
 ## 5. Files that aren't committed
 
