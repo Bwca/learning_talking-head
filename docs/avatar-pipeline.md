@@ -122,6 +122,25 @@ Other commands:
 result. `mask ROLE OUT.png` writes the inpainting mask for a role, for when you'd rather
 redraw the region with an image generator than generate whole new images.
 
+### What `build` writes
+
+```
+web/sprites/<name>/
+  base.png          the base image, cut to avatar.json's crop (if any)
+  <layer>.png       one per layer: mouth_B..mouth_H (A and X, the closed mouth, are the
+                    base itself), eyes_closed, eyes_half, brows_up, and per expression
+                    expr_<name> (eyes and brows) and exprm_<name> (its mouth)
+  manifest.json
+web/sprites/index.json   the list of sets, which fills the Avatar dropdown
+```
+
+`manifest.json` holds `name`, `width` and `height` (of `base.png`), `base`, and `layers`:
+for each layer its `file` and its place on the base, `x`, `y`, `w`, `h`, since a layer is
+cropped to the area it changes. Also `noBlink` (see below) and, if `avatar.json` has one,
+`persona`. Every build replaces the folder's PNGs, so files from roles that were dropped
+don't linger. The page loads only these files; the source images in `avatars/` aren't
+served to it.
+
 ## How a candidate is processed
 
 1. **Align.** Search over scale (0.90–1.12) and shift (±24 px) for the best match of edge

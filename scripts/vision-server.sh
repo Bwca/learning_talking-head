@@ -3,7 +3,7 @@
 # Qwen2.5-VL-7B-Instruct (Apache-2.0), OpenAI-compatible API on 127.0.0.1:8081.
 #
 #   scripts/vision-server.sh
-#   node agent/bin/avatar-agent.js elf --provider openai-compatible \
+#   node agent/bin/avatar-agent.js avatars/mychar --provider openai-compatible \
 #        --base-url http://127.0.0.1:8081/v1 --model qwen2.5-vl-7b
 #
 # Setup and the reasons for each flag: docs/agent.md ("Running a local vision model").

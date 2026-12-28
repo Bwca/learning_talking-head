@@ -12,6 +12,14 @@ scripts/run.sh            # http://127.0.0.1:8000
 HOST=0.0.0.0 scripts/run.sh   # reach it from the VM host's browser (audio is easier there)
 ```
 
+Settings, as environment variables: `HOST` (default `127.0.0.1`) and `PORT` (default `8000`)
+for `run.sh`; `VOICE`, the Piper voice for `setup.sh` to download and the server to use
+(default `en_US-ljspeech-high`). After changing the voice, check the lip-sync timing with
+`scripts/check_sync.py` (below).
+
+Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, and
+`?pose=D` freezes the mouth on one shape (handy for tuning).
+
 Known issue: in Firefox (snap build, inside the VM) the page stops responding after a
 click. The server answers normally, so the cause is in the browser; not yet
 investigated. Chrome/Chromium works.
@@ -23,7 +31,8 @@ text ─► FastAPI /api/say ─► Piper TTS (with phoneme alignments)
                               │
                               ├─ WAV audio
                               └─ phoneme timings ─► viseme cues (server/visemes.py)
-browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
+browser ─► Web Audio playback + a face driven by cues:
+            the SVG face (web/avatar.js) or a sprite set (web/sprite-renderer.js)
 ```
 
 - **Lip sync** uses Piper's own phoneme durations, so the timings are exact and there's no
@@ -31,14 +40,29 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
   Tongue and throat consonants (t, d, n, k, g, h) take the shape of the vowel next to
   them, as real mouths do. Only s, z, sh, zh, th, y and "ee" show the teeth (`B`). Mapping every
   consonant to `B` made it half of all speech, and the avatar looked like it was grinning.
-  Tests: `.venv/bin/python -m unittest discover tests`.
-- **Mouth** is drawn from continuous parameters (open, width, round, teeth, tongue) that
-  ease toward each viseme's target, so shapes blend (coarticulation) instead of snapping.
-  Audio loudness scales the opening slightly for emphasis.
+- **Mouth**: the vector face draws it from continuous parameters (open, width, round,
+  teeth, tongue) that ease toward each viseme's target, so shapes blend (coarticulation)
+  instead of snapping; audio loudness scales the opening slightly for emphasis. A sprite
+  set shows one mouth image at a time, the one whose smoothed weight is highest, held at
+  least 45 ms so fast cues don't flicker.
 - **Idle life**: random blinks (sometimes double), saccadic gaze, eye contact while talking
   with occasional glances away, breathing, noise-driven head sway that grows while
-  speaking, and brows that rise on questions.
-- `?pose=D` freezes the mouth on one viseme, which is handy for tuning shapes.
+  speaking, and brows that rise on questions. Sprite sets show these as whole frames
+  (half-closed and closed eyes, raised brows) plus a subtle sway of the whole image.
+
+### HTTP API
+
+| endpoint | what it does |
+|---|---|
+| `POST /api/say` `{"text", "speed"}` | speech: `text` up to 1000 characters, `speed` 0.5–2.0 (default 1). Returns `{text, duration, cues: [{start, end, viseme, ph}], audio, synth_ms}`; `audio` is a base64 WAV, times are in seconds. |
+| `GET /api/visemes` | the phoneme-to-shape mapping speech uses: `{map, neutral, softer}` (for the Mouth test) |
+| `GET /api/studio/avatars` | the folders in `avatars/` that have an `avatar.json` |
+| `GET /api/studio/{folder}` | that folder's `avatar.json`, plus its image files |
+| `GET /api/studio/{folder}/image/{file}` | one of its images |
+| `POST /api/studio/{folder}/landmarks` `{"eye_left", "eye_right", "mouth", "crop"?}` | saves landmarks (and the crop) into `avatar.json`; the only thing the studio can write |
+
+Everything else is served from `web/`, with `Cache-Control: no-cache` so an edited page or
+a rebuilt avatar is picked up on reload.
 
 ## Checking lip sync by eye: the mouth test
 
@@ -130,6 +154,31 @@ node agent/bin/avatar-agent.js avatars/myface --provider ollama    # with a loca
 ```
 
 See [docs/agent.md](docs/agent.md).
+
+## Repository layout
+
+```
+server/        FastAPI app: speech and cues (app.py, visemes.py), studio API (studio.py)
+web/           the page (index.html, main.js, avatar.js, sprite-renderer.js, mouth-test.js),
+               studio.html, guide/ (slides), sprites/ (built avatars + index.json)
+avatars/       one folder per image set: source images, avatar.json, agent-runs.jsonl
+avatarkit/     image pipeline, python -m avatarkit (docs/avatar-pipeline.md)
+agent/         the avatar agent, Node.js (docs/agent.md)
+scripts/       setup.sh, run.sh, check_sync.py, make_sprites.py (older route),
+               inpaint_crop.py and vision-server.sh (optional generator and vision model)
+tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth
+```
+
+Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --test`.
+
+## Documentation
+
+- [docs/workflow.md](docs/workflow.md): the runbook, from images to a committed avatar
+- [docs/image-checklist.md](docs/image-checklist.md): which images to make, and how
+- [docs/mouth-shapes.md](docs/mouth-shapes.md): the mouth-shape reference, and how the sets compare
+- [docs/avatar-pipeline.md](docs/avatar-pipeline.md): how images become layers; every command and check
+- [docs/agent.md](docs/agent.md): the agent, its providers, records, optional image generation
+- [web/guide/index.html](web/guide/index.html) (`/guide/`): slides of an earlier run, a record
 
 ## Components and licences (all FOSS)
 

@@ -202,6 +202,11 @@ Otherwise the error lists the closest names, and no check budget is spent.
 
 ### Running a local vision model (tested setup)
 
+Both tested setups below (the vision model and the image generator) were removed from the
+development VM on 2026-12-27 to free disk space; nothing in the default flow needs them.
+The steps still rebuild them, into the paths the scripts expect by default
+(`~/tools/...`, `~/models/...`).
+
 This is the setup used on the development VM (CPU only, 8 cores exposed as 16 vCPUs,
 26 GB RAM). Everything in it is FOSS:
 
