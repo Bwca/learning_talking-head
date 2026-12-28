@@ -30,7 +30,7 @@ with a prompt describing each one.
 | role | region | required | used for |
 |---|---|---|---|
 | `mouth_B` | mouth | yes | slightly open, teeth together, not a smile (s, z, sh, ee) |
-| `mouth_C` | mouth | yes | open (eh, uh, short i; also l without `mouth_H`) |
+| `mouth_C` | mouth | yes | open (eh, uh, short i; also l when no `mouth_H` can be made) |
 | `mouth_D` | mouth | yes | wide open (ah) |
 | `mouth_E` | mouth | yes | slightly rounded, no more open than C (aw, er, r) |
 | `mouth_F` | mouth | yes | puckered, small round opening (oo, oh, w) |
@@ -44,7 +44,8 @@ with a prompt describing each one.
 An `expr_*` image produces two layers: `expr_<name>` (eyes and brows, kept while talking)
 and `exprm_<name>` (its mouth, shown only while silent).
 
-**`avatar.json`.** The avatar's configuration, next to the images:
+**`avatar.json`.** The avatar's configuration, next to the images (an abridged example; the
+roles show the kinds of entry):
 
 ```json
 {
@@ -85,7 +86,7 @@ A=avatars/female                                      # folder with the images
 .venv/bin/python -m avatarkit assign $A mouth_D mouth_E.jpg
 ...                                                   # repeat for each role
 .venv/bin/python -m avatarkit build $A                # writes web/sprites/female/
-.venv/bin/python -m avatarkit sheet $A /tmp/sheet.png # every layer composited, for review
+.venv/bin/python -m avatarkit sheet $A /tmp/sheet.png # the picked images' layers, for review
 ```
 
 Instead of typing coordinates, open **`http://localhost:8000/studio.html`** while the
@@ -94,7 +95,7 @@ the area to show), check that the drawn regions cover the features, and save. Th
 writes `landmarks` and `crop` into `avatar.json`. The studio lists every folder in
 `avatars/` that has an `avatar.json`, and it can't write anything else.
 
-Then set the crop in `avatar.json` (or keep the default, the full image), rebuild, and
+Without a crop the whole image is shown. After changing landmarks or crop, rebuild and
 open `http://localhost:8000/?avatar=female`.
 
 Other commands:
@@ -278,6 +279,11 @@ with "mouth looks closed". Those two roles now skip that error when they show te
 | `leak` | hands or hair over the face, a different pose | `leak` (warn above 0.45, error above 0.65) |
 | `mouth_offset` | mouth drawn off-centre (corrected automatically) | `mouth_offset_px` |
 | `content` | the image doesn't show what the role says | see below |
+| `teeth` | teeth in an F mouth that couldn't be painted over | `teeth_share`, see below |
+| `shape` | the set's mouths compare wrongly (may be swapped files) | relations, above |
+| `proportion` | E more open than C (not a swap sign) | relations, above |
+| `locked` (info) | what was ignored outside the role's region | `locked_change` |
+| `auto` (info) | what the pipeline made or painted itself | — |
 
 The **content** checks are colour heuristics, not image understanding:
 
@@ -298,7 +304,8 @@ The **content** checks are colour heuristics, not image understanding:
   `info` note. Only when nothing can be painted does it warn (code `teeth`). bald-dude's
   first F, with a tooth in the opening, measured 0.14–0.16; `female`'s, without, 0.05.
 
-On the elf set, the checks pass every good image and reject these:
+On the elf set (removed on 2026-12-23, in git history), the checks of the time passed every
+good image and rejected these:
 
 - the two images with hands over the face (`tone`, `leak`)
 - the oversized "scared" face (`scale`)
@@ -307,12 +314,12 @@ On the elf set, the checks pass every good image and reject these:
 - `mouth_B.jpeg` offered as `mouth_D` (`content`)
 - `mouth_D.jpeg` offered as `mouth_F` (`content`)
 
-They are heuristics for one art style. A vision model in the agent is the second opinion
-for anything subtler: wrong expression, artefacts, an extra tooth.
+They are measurements, not image understanding. A vision model in the agent is the second
+opinion for anything subtler: a wrong expression, artefacts, another art style.
 
 ## Older scripts
 
 - `scripts/make_sprites.py` still works for **consistent** sets: images that are
   pixel-identical apart from the changed part (inpainted variants). It diffs them
   directly with no alignment.
-- `scripts/align_set.py` has been replaced by `avatarkit`.
+- `scripts/align_set.py` was replaced by `avatarkit` and removed.

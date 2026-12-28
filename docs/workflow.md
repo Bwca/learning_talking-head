@@ -5,10 +5,10 @@ no Claude, no cloud service, no AI model. The decisions are made by the project'
 agent (`agent/`). Its default `rules` provider is plain code: it runs the checks and
 applies fixed rules. A local vision model can be plugged in, but it's optional.
 
-Tested end to end on 2026-12-23. The test started from the `female` set's original images
-(no `avatar.json`, no `l` mouth image), followed these steps exactly, and finished with
-a complete avatar of 20 layers and nothing to adjust by hand. It took about 2.5 minutes on
-8 CPU cores.
+Tested end to end, last on 2026-12-27: starting from the `female` set's original images (no
+`avatar.json`, no `l` mouth image), following these steps exactly, it finished with a
+complete avatar of 20 layers and nothing adjusted by hand, in 2.5 minutes on 8 CPU cores.
+`avatars/bald-dude` was built by following it, by hand, on 2026-12-24.
 
 The other documents go deeper:
 [image-checklist.md](image-checklist.md) (what images to make),
@@ -45,7 +45,7 @@ to the base and copies only the region that matters.
 **Name each file after its role** (`mouth_D.jpg`, `eyes_closed.png`, `expr_smile.webp`).
 The agent checks files named after a role first. It still checks the measurements, so a
 mislabelled file is caught (see step 5). Files with other names are checked as possible
-mouths. They are never used as expressions, and they aren't used for a role another file
+mouths and eye states. They are never used as expressions, and they aren't used for a role another file
 is named after.
 
 ## 2. Put them in a folder
@@ -69,10 +69,11 @@ This writes `avatars/mychar/avatar.json`. `--base` is the base image's file name
 
 Open `http://localhost:8000/studio.html`, pick `mychar`, then click:
 
-1. the centre of the left eye;
-2. the centre of the right eye;
+1. the centre of the eye on the left of the image;
+2. the centre of the other eye;
 3. the centre of the mouth;
-4. optionally, two corners of the area to show (the crop).
+4. optionally, the top-left and bottom-right corners of the area to show (the crop).
+   Without them, the whole image is shown.
 
 Check that the drawn regions cover the features, then save.
 
@@ -119,11 +120,13 @@ Raised brows (`brows_up`) are always made from the base's own brows. A raised-br
 only sets how far they move. The eyes and mouth layers keep the base's brows, so they
 can't drift between frames.
 
-The tested run printed, among other lines:
+The tested run printed, among other lines (it built into a scratch folder, `/tmp/rb/sprites`):
 
 ```
-Mouth set: swapped mouth_D <-> mouth_E (now mouth_D: mouth_E.jpg, mouth_E: mouth_D.jpg; relation warnings 1 -> 0)
 [mouth_H] skipped (no candidate images left to check)
+Mouth set: swapped mouth_D <-> mouth_E (now mouth_D: mouth_E.jpg, mouth_E: mouth_D.jpg; relation warnings 1 -> 0)
+[mouth_C] mouth set: mouth_E is more open than mouth_C (0.31 vs 0.21); E should be slightly rounded and open no more than C
+[mouth_E] mouth set: mouth_E is more open than mouth_C (0.31 vs 0.21); E should be slightly rounded and open no more than C
 Built /tmp/rb/sprites/fresh: 20 layers
 [brows_up] brows_up.jpg doesn't show a plausible raise (it moves them -11 px); default lift (6 k) used
 [mouth_H] made from mouth_C with the tongue tip raised (tongue colour from the mouth itself)
@@ -132,8 +135,10 @@ Avatar is complete.
 ```
 
 In that set, the images named `mouth_D` and `mouth_E` showed each other's shapes, so the
-agent swapped them. There was no `l` mouth image, so the agent skipped `mouth_H`, and the
-build made it from `mouth_C` by raising the tongue tip inside its opening.
+agent swapped them. Even then, E is more open than C, which the reference doesn't allow:
+the remaining warning says so (a better E image would fix it). There was no `l` mouth
+image, so the agent skipped `mouth_H`, and the build made it from `mouth_C` by raising the
+tongue tip inside its opening.
 
 ## 6. Read the result
 
@@ -152,10 +157,13 @@ build made it from `mouth_C` by raising the tongue tip inside its opening.
   An optional role is left empty rather than given an image that only passed with
   warnings, because a wrong mouth looks worse than a fallback.
 - **Warnings** on an accepted image mean it passed, but something measured outside the
-  usual range (`tone`, `content`, `shape`). Expressions often get `content`, which is
-  expected: they're meant to differ.
-- **Notes (level `info`)** never change which image is picked. For example: "brows differ
-  by 57%, kept from the base". They're listed in the build report:
+  usual range: `alignment`, `tone`, `leak`, `mouth_offset`, `content`, `teeth`, and for the
+  set's mouths compared with each other `shape` and `proportion`. Expressions often get
+  `content`, which is expected: they're meant to differ. All codes are listed in
+  [avatar-pipeline.md](avatar-pipeline.md), "Checks".
+- **Notes (level `info`)** never change which image is picked. For example: "the brows
+  differ from the base (57% of them); they're kept from the base". They're listed in the
+  build report:
 
   ```sh
   .venv/bin/python -m avatarkit build avatars/mychar
@@ -170,8 +178,12 @@ See [agent.md](agent.md), "Records".
 ## 7. Look at it
 
 ```sh
-.venv/bin/python -m avatarkit sheet avatars/mychar /tmp/sheet.png   # every layer on one image
+.venv/bin/python -m avatarkit sheet avatars/mychar /tmp/sheet.png   # the picked images' layers on one image
 ```
+
+The sheet shows the layers made from the set's images. The ones the build makes itself
+(raised brows, and the `l` mouth or half-closed eyes when there was no image for them)
+aren't on it: check those on the page.
 
 Open `http://localhost:8000/?avatar=mychar` (it is also in the **Avatar** dropdown) and:
 

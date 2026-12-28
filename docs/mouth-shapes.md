@@ -8,7 +8,7 @@ of each shape; use it as the picture reference. The descriptions below paraphras
 | shape | should look like | sounds | test words |
 |---|---|---|---|
 | A | closed, lips pressed together slightly | p, b, m | **m**um |
-| B | **slightly** open, teeth **clenched**: not a smile | s, z, sh, th, "ee" (Rhubarb: also k, t...) | ch**ee**se, **s**ee |
+| B | **slightly** open, teeth **clenched**: not a smile | s, z, sh, zh, th, y, "ee" (Rhubarb: also k, t...) | ch**ee**se, **s**ee |
 | C | open | "eh" (men), "ae" (bat), "uh", short "i" | b**e**d, c**a**t |
 | D | wide open | "ah" (father) | f**a**ther |
 | E | slightly rounded, **no wider open than C** | "aw" (off, law), "er" (bird), r | l**aw**, b**ir**d |
@@ -41,15 +41,34 @@ Made by editing one base in an image editor (see [image-checklist.md](image-chec
 | B | ~ a small smile with teeth, as asked; wider than the reference but reads fine in speech |
 | C | ✓ |
 | D | ✓ (`mouth_E.jpg`: the editor's D and E came out the wrong way round) |
-| E | ✓ rounded, smaller than D |
+| E | ~ rounded and smaller than D, but more open than C (0.31 vs 0.21) |
 | F | ✓ small round opening |
 | G | ✓ upper teeth on the lower lip |
 | H | ✓ made by the pipeline from `mouth_C`, tongue tip raised |
 
-The shape check passes the set without warnings. It compares the mouths of a set with
-each other (D the most open, F the narrowest...), so it doesn't depend on any one set:
-see [avatar-pipeline.md](avatar-pipeline.md), "Checks". It caught the editor's swapped
-D and E.
+The set check compares the mouths of a set with each other (D the most open, F the
+narrowest...), so it doesn't depend on any one set: see
+[avatar-pipeline.md](avatar-pipeline.md), "Checks". It caught the editor's swapped D and E,
+and gives one warning: E is more open than C.
+
+## `bald-dude`, compared with the reference (December 2026)
+
+The second set of that name, made on 2026-12-24 by editing one base. Its mouth and eye
+images are normalized copies (the base with only that region from the edited image); the
+originals are in `avatars/bald-dude/originals/`.
+
+| shape | `bald-dude` |
+|---|---|
+| A, X | ✓ base mouth |
+| B | ✗ a slight grin: corners raised (to be redone) |
+| C | ✓ upper teeth and tongue |
+| D | ✓ the most open |
+| E | ✗ more open than C (0.35 vs 0.15; to be redone) |
+| F | ✓ puckered; the editor drew a tooth in the opening, which the pipeline painted dark |
+| G | ~ upper teeth only, as it should, but the lower lip isn't pressed up into them |
+| H | ✓ made by the pipeline from `mouth_C` (default tongue colour: C shows no tongue) |
+
+The set check gives the same single warning as for `female`: E is more open than C.
 
 ## The elves, compared with the reference (December 2026)
 

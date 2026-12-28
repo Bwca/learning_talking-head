@@ -16,7 +16,7 @@ node agent/bin/avatar-agent.js avatars/female              # offline, no model n
 node agent/bin/avatar-agent.js avatars/female --provider ollama   # local vision model
 ```
 
-Node 22+, no npm dependencies. It calls `python -m avatarkit` for all image work, so the
+Node 22+, no npm dependencies at runtime (TypeScript is only for the optional type check). It calls `python -m avatarkit` for all image work, so the
 project's `.venv` must exist (see the README).
 
 The whole process, from images to a committed avatar, is in [workflow.md](workflow.md).
@@ -103,7 +103,7 @@ Three records, from lasting to detailed:
   line per run with the run id and time, `provider`, `model`, `server` (the URL for
   `ollama` / `openai-compatible`), whether vision was on, the generator, budgets, the roles
   planned, each role's outcome, mouth swaps, layers the build made itself (`made`: raised
-  brows, an `l` mouth from C), roles flagged in review, the number of layers
+  brows, an `l` mouth from C, half-closed eyes), roles flagged in review, the number of layers
   built, whether the avatar is complete, the code it ran on (`git` commit, uncommitted
   changes in `avatarkit/` or `agent/`, avatarkit's cache `VERSION`) and the path of the
   detailed log.
@@ -116,7 +116,8 @@ Three records, from lasting to detailed:
   are in `.cache/avatars/<name>/agent/`.
 
 `avatars/female/agent-runs.jsonl` starts with the set's first run, reconstructed from its
-detailed log, and a line recording the decisions made by hand afterwards.
+detailed log, and a line recording the decisions made by hand afterwards; the third line is
+the run that redid `mouth_H` once the build could make it.
 
 ## Providers
 
@@ -146,7 +147,7 @@ results instead of images:
    warnings.
 2. If a file named after the role (`mouth_C.jpeg` for `mouth_C`) passes, it takes that one,
    warnings or not: the warnings are heuristics, and whoever named the file has seen it.
-   (On bald-dude, `mouth_G.jpeg` measured "cleaner" as C than `mouth_C.jpeg` did.)
+   (On the first bald-dude set, `mouth_G.jpeg` measured "cleaner" as C than `mouth_C.jpeg` did.)
 3. Otherwise, if every pass had warnings, it takes the one with the fewest warnings,
    but only for a required role, or if the image was generated for it. An optional role
    (`mouth_G`, `mouth_H`, `eyes_half`, expressions) is skipped instead: the page falls back
@@ -160,8 +161,8 @@ results instead of images:
 5. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
    because rules can't tell a smile from a frown.
 
-On the elf images, the rules provider reproduces the hand-picked set. With all files
-renamed to `img00.jpeg` … `img17.jpeg`, it still fills all eight mouth and eye roles
+On the elf images (removed on 2026-12-23), the rules provider reproduced the hand-picked set. With all files
+renamed to `img00.jpeg` … `img17.jpeg`, it still filled all eight mouth and eye roles
 correctly, in about 40 s on CPU.
 
 ### Vision models
@@ -224,7 +225,7 @@ done
 # run it (paths, port and threads can be overridden; see the script)
 scripts/vision-server.sh
 
-node agent/bin/avatar-agent.js elf --provider openai-compatible \
+node agent/bin/avatar-agent.js avatars/mychar --provider openai-compatible \
   --base-url http://127.0.0.1:8081/v1 --model qwen2.5-vl-7b
 ```
 
@@ -315,13 +316,14 @@ The memory cap (`systemd-run ... MemoryMax`) makes a runaway run get killed inst
 freezing the machine.
 
 ```sh
-node agent/bin/avatar-agent.js elf --roles mouth_E --redo --generations 2 \
+node agent/bin/avatar-agent.js avatars/mychar --roles mouth_E --redo --generations 2 \
   --gen-cmd "systemd-run --user --scope -q -p MemoryMax=14G -p MemorySwapMax=0
              $PWD/.venv/bin/python $PWD/scripts/inpaint_crop.py --base {base} --mask {mask}
              --out {out} --prompt {prompt} --seed {seed} --pad 2.2 --sketch {role}"
 ```
 
-Findings on the elf, on the development VM (8 cores, CPU only):
+Findings on the elf, on the development VM (8 cores, CPU only). The elf and the first
+bald-dude set below were removed on 2026-12-23; the findings are kept for the record.
 
 | setup | time | result |
 |---|---|---|
@@ -340,12 +342,11 @@ accepted all six mouth shapes on the first try, each with no warnings. It took
 
 Checking each sound by eye (the page's mouth test) caught one wrong shape. The sketch
 for `mouth_G` (f, v) was the same as `mouth_B`'s, so FLUX drew a grin. It now sketches
-only the upper teeth, resting on a lower lip pushed up over them. avatarkit's shape
-check, calibrated on the hand-made elf's wider G, calls the result "more like C" (a
-warning only).
+only the upper teeth, resting on a lower lip pushed up over them. The shape check of the
+time, calibrated on the hand-made elf's wider G, called the result "more like C" (a
+warning only); checks now compare a set's mouths with each other instead.
 
-On a second avatar (bald-dude: a separately drawn set whose G, E and missing H were
-weak), the same method was run by hand for those three shapes, with 3–4 seeds each:
+On a second avatar (the first bald-dude set: separately drawn, with weak G and E and no H), the same method was run by hand for those three shapes, with 3–4 seeds each:
 
 | shape | tries | good | the others |
 |---|---|---|---|

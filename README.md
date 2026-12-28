@@ -29,7 +29,7 @@ browser ─► Web Audio playback + SVG face driven by cues (web/avatar.js)
 - **Lip sync** uses Piper's own phoneme durations, so the timings are exact and there's no
   extra analysis step. Phonemes map to 9 mouth shapes (Preston Blair set, `A`–`H`, `X`).
   Tongue and throat consonants (t, d, n, k, g, h) take the shape of the vowel next to
-  them, as real mouths do. Only s, z, sh, th and "ee" show the teeth (`B`). Mapping every
+  them, as real mouths do. Only s, z, sh, zh, th, y and "ee" show the teeth (`B`). Mapping every
   consonant to `B` made it half of all speech, and the avatar looked like it was grinning.
   Tests: `.venv/bin/python -m unittest discover tests`.
 - **Mouth** is drawn from continuous parameters (open, width, round, teeth, tongue) that
@@ -56,8 +56,8 @@ Open **Mouth test** under the controls. It lists sounds with an example word
 While a sound is held, the panel shows the reference description of its shape, after
 [Rhubarb Lip Sync's illustrated mouth shapes](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
 [docs/image-checklist.md](docs/image-checklist.md) lists every image a new avatar needs.
-[docs/mouth-shapes.md](docs/mouth-shapes.md) has the reference table and how the two elves
-compare with it.
+[docs/mouth-shapes.md](docs/mouth-shapes.md) has the reference table and how the current
+sets compare with it.
 
 The sound-to-shape mapping comes from the server (`GET /api/visemes`), so the test
 shows exactly what speech uses. The face stays in view while you scroll.
@@ -152,6 +152,7 @@ rig made in Inochi Creator.
 | onnx / onnxruntime | Apache-2.0 / MIT |
 | FastAPI / uvicorn | MIT / BSD-3 |
 | Pillow (sprite tooling) | MIT-CMU |
+| numpy (sprite tooling) | BSD-3-Clause |
 | Node.js (avatar agent; no npm dependencies at runtime) | MIT |
 | [Inox2D](https://github.com/Inochi2D/inox2d) (puppet renderer, compiled to WebAssembly) | BSD-2-Clause |
 | Rust crates in the wasm module (wasm-bindgen, glow, glam, image…) | MIT / Apache-2.0 / Zlib / BSD |

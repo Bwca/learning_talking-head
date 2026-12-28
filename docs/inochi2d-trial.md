@@ -1,7 +1,8 @@
 # Inochi2D trial (December 2026)
 
-> **Update:** the Inox2D path was built and works. Aka and Midori now talk in the page; see
-> [inochi2d-puppets.md](inochi2d-puppets.md). The notes below are the evaluation that came first.
+> **Update:** the Inox2D path was built and works: Aka and Midori talked in the page (they were
+> removed on 2026-12-23; the renderer stays). See [inochi2d-puppets.md](inochi2d-puppets.md).
+> The notes below are the evaluation that came first.
 
 Question: could [Inochi2D](https://github.com/Inochi2D) (BSD-2-Clause) replace or extend the
 image-layer avatar? It bends a layered drawing with meshes, so mouths, blinks and head turns

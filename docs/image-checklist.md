@@ -12,15 +12,17 @@ brows. What it needs:
 
 - **Same framing.** The head is straight and facing the viewer, the same size and at
   the same place in every image. Alignment copes with about ±10 % size and ±24 px shift,
-  but **not with tilt or turning**: `scared.jpeg` failed for its scale.
+  but **not with tilt or turning**: an elf's `scared.jpeg` failed for its scale.
 - **Nothing in front of the face.** No hands, hair, props or text near the mouth or
-  eyes: the images with hands on the face failed the colour and leak checks.
+  eyes: the elf images with hands on the face failed the colour and leak checks.
 - **Same lighting and colours.** Skin tone is matched automatically, but only for small
   differences.
 - **Only the named part changes.** A mouth image keeps neutral eyes and brows, and an
   eye image keeps a neutral, closed mouth. Hair, clothes and earrings may differ
   between images: they're never copied.
-- **Square, 768–1024 px**, PNG (or a high-quality JPEG). The same size for all.
+- **Square, 768–1024 px**, PNG (or a high-quality JPEG). Images of another size than the
+  base are scaled to it (bald-dude's base is 768 px, its variants 992 px), so the same
+  framing matters more than the same size.
 - **Best: edit the base rather than generate from scratch.** If your tool can inpaint
   or "vary region", repaint only the mouth (or eyes) of the base image. Everything else
   then matches exactly.
@@ -29,22 +31,26 @@ brows. What it needs:
 
 The `female` set was made by editing one generated base in an online AI image editor, one
 instruction per image. It is the most consistent set so far: every mouth passed on the
-first build. What to watch for:
+first build (the "E no more open than C" check, added later, flags its E). What to watch for:
 
 - **The editor redraws whatever it touches.** Asked to close the eyes, it also redrew
   the brows (thinner, grey instead of brown, a few pixels lower), and it leaves faint
   traces of what it erased. The page swaps layers, so the upper face is where this
   shows: brows that change with every blink. Say what must stay: *"close the eyes,
   keep the eyebrows exactly as they are"*.
-- **Check that the edit did what was asked.** Its `brows_up` lowered the brows, and its
-  `mouth_D` / `mouth_E` came out the wrong way round (D must be the biggest mouth).
-  Look at the contact sheet (`avatarkit sheet`) and swap or skip.
+- **Check that the edit did what was asked.** Its `brows_up` lowered the brows (the
+  pipeline then uses a default raise), and its `mouth_D` / `mouth_E` came out the wrong way
+  round (D must be the biggest mouth); the agent now swaps such files itself. Look at the
+  contact sheet (`avatarkit sheet`) and the page's Mouth test anyway.
 - **Some shapes it can't do.** For L (`mouth_H`) every try stuck the tongue out. Leave it
   out: the pipeline makes it from `mouth_C` by raising the tongue tip inside its opening.
 - The instructions that worked for the mouths, B to G: *small smile with teeth* · *little
   open, jaw lowered a little* · *open, jaw dropped a little* · *open, jaw dropped a little,
   corners drawn in* · *lips forward, small round opening* · *upper teeth resting on the
   lower lip, mouth nearly closed*. B came out as a small smile; that reads fine in speech.
+
+t, d, n, k, g and h have no shape of their own: they take the shape of the vowel next to
+them (see [mouth-shapes.md](mouth-shapes.md)).
 
 ## Name the files after the role
 
@@ -58,11 +64,11 @@ extension; spaces are fine but underscores are safer).
 | file | what it shows | for the sounds |
 |---|---|---|
 | `neutral.png` | **The base.** Neutral face, eyes open looking at the viewer, mouth closed and relaxed. Shapes A (m, b, p) and X (silence) use this mouth. | m b p, silence |
-| `mouth_B.png` | Lips slightly parted, **upper and lower teeth together**. The mouth is **no wider than at rest and the corners are not raised: not a smile.** | s z sh th, "ee" (cheese) |
-| `mouth_C.png` | Mouth open, jaw relaxed and dropped a little. Upper teeth may show a little. | "eh" (bed), "a" (cat), "uh" (cup), "i" (sit), and t d n k |
+| `mouth_B.png` | Lips slightly parted, **upper and lower teeth together**. The mouth is **no wider than at rest and the corners are not raised: not a smile.** | s z sh zh th y, "ee" (cheese) |
+| `mouth_C.png` | Mouth open, jaw relaxed and dropped a little. Upper teeth may show a little. | "eh" (bed), "a" (cat), "uh" (cup), "i" (sit) |
 | `mouth_D.png` | **Wide** open, jaw dropped, tongue low. The biggest mouth of the set. | "ah" (father) |
 | `mouth_E.png` | Slightly rounded, corners drawn in a little, **opening no bigger than C**. | "aw" (law), "er" (bird), r |
-| `mouth_F.png` | Lips **puckered forward** with a **small round opening**, narrower than at rest. | "oo" (food), "oh" (go), w |
+| `mouth_F.png` | Lips **puckered forward** with a **small, dark round opening**, narrower than at rest, **no teeth** (teeth in the opening are painted over). | "oo" (food), "oh" (go), w |
 | `eyes_closed.png` | Eyes fully closed and relaxed (as in a blink), mouth as in the base. | blinking |
 
 ### Recommended: 1 image, and 2 the pipeline can make
