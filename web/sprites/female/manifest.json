@@ -13,37 +13,37 @@
     },
     "expr_angry": {
       "file": "expr_angry.png",
-      "x": 150,
+      "x": 143,
       "y": 160,
-      "w": 256,
+      "w": 263,
       "h": 139
     },
     "expr_sad": {
       "file": "expr_sad.png",
-      "x": 151,
+      "x": 142,
       "y": 157,
-      "w": 253,
+      "w": 262,
       "h": 142
     },
     "expr_smile": {
       "file": "expr_smile.png",
-      "x": 148,
+      "x": 136,
       "y": 157,
-      "w": 259,
+      "w": 285,
       "h": 155
     },
     "expr_surprised": {
       "file": "expr_surprised.png",
-      "x": 150,
+      "x": 147,
       "y": 164,
-      "w": 254,
+      "w": 257,
       "h": 149
     },
     "expr_thinking": {
       "file": "expr_thinking.png",
-      "x": 154,
+      "x": 146,
       "y": 162,
-      "w": 247,
+      "w": 255,
       "h": 131
     },
     "exprm_angry": {

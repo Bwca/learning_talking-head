@@ -703,6 +703,30 @@ def brow_guard(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     return guard
 
 
+def brow_zone(base: np.ndarray, al: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """1 over the brows of both images (grown a little), softened by a pixel: where an
+    expression's upper face is taken whole.
+
+    The diff-limited mask is feathered, and its region ellipses don't reach the outer
+    ends of wide brows, so the base's brows showed faintly beside the expression's own
+    (alpha 0.86-0.97 over them): doubled brows.
+    """
+    k = geo.k
+    both = find_brows(base, geo) | find_brows(al, geo)
+    if not both.any():
+        return np.zeros(both.shape, np.float32)
+    # the brow finder stops short of a thin tip drawn low at the outer end (bald-dude):
+    # take in the base's dark pixels near the brows wherever the image changed them
+    skin = skin_colour(base, geo)
+    dark = (np.abs(base - skin).max(axis=2) > 25) & (base.mean(axis=2) < skin.mean())
+    changed = np.abs(al - base).max(axis=2) > 28
+    near = np.asarray(Image.fromarray((both * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(int(8 * k) * 2 + 1))) > 0
+    both |= near & dark & changed
+    im = Image.fromarray((both * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(3 * k) * 2 + 1))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(max(1.0, k))), np.float32) / 255.0
+
+
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
                feather_r: float = 5.0) -> Transplant:
@@ -754,6 +778,8 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         m = mouth_layer_mask(m, geo, base_np, al)
     elif region == "eyes":
         m = m * brow_guard(base_np, geo)
+    elif region == "upper":
+        m = np.maximum(m, brow_zone(base_np, al, geo))
     m = m[..., None]
     out = base_np * (1 - m) + al * m
 

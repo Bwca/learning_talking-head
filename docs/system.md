@@ -100,7 +100,7 @@ and the agent use it the same way. Details: [avatar-pipeline.md](avatar-pipeline
 | `__main__.py` | the command line: `roles`, `init`, `status`, `landmarks`, `check`, `assign`, `skip`, `unassign`, `relations`, `normalize`, `build`, `sheet`, `thumbs`, `size`, `mask` |
 | `config.py` | loading and saving `avatar.json`; unknown keys are kept |
 | `roles.py` | the role list above: name, region, description, whether required or made automatically |
-| `imaging.py` | the image work. **Geometry**: the region ellipses, sized from the eye distance. **Alignment**: scale, shift and sub-pixel refinement of each image onto the base. **Transplant**: copies only the changed pixels of one region onto the base, with feathered edges, matching the skin tone and guarding the brows. **Measurements**: mouth openness, width, teeth. **Makers and repairs**: `lift_brows`, `half_close_eyes`, `raise_tongue`, `hide_teeth`, `find_brows`, `brow_guard`. |
+| `imaging.py` | the image work. **Geometry**: the region ellipses, sized from the eye distance. **Alignment**: scale, shift and sub-pixel refinement of each image onto the base. **Transplant**: copies only the changed pixels of one region onto the base, with feathered edges, matching the skin tone and guarding the brows. **Measurements**: mouth openness, width, teeth. **Makers and repairs**: `lift_brows`, `half_close_eyes`, `raise_tongue`, `hide_teeth`, `find_brows`, `brow_guard`, `brow_zone` (expressions replace the base's brows in full, so no doubled brows). |
 | `gaze.py` | moving eyes: cuts the irises from the base (lid-line fit, white/iris by colour, ellipse, hidden top filled), finds an empty eye's whites, the range the irises may move, and cleans the `eyes_empty` layer (whites taken whole, the image's own brows left out) |
 | `checks.py` | turns the measurements into a verdict with readable problems (`scale`, `alignment`, `tone`, `leak`, `mouth_offset`, `content`, `teeth`, `shape`, ...), plus the cross-mouth **relations** (D the most open, F the narrowest, ...) that catch mislabelled mouths |
 | `pipeline.py` | the high-level steps: check one candidate, process and cache it, make the automatic layers, normalise, build the set, contact sheets. Results are cached in `.cache/avatars/<name>/`, keyed by file contents and an algorithm `VERSION`. |
@@ -152,7 +152,7 @@ see section 6.
 
 | suite | covers |
 |---|---|
-| `tests/` (`.venv/bin/python -m unittest discover tests`) | `test_visemes`: the phoneme map. `test_checks`: verdicts and relations. `test_brows`: brow finding and lifting. `test_eyes`: half-closed eyes. `test_tongue`: the `l` mouth and hiding teeth. `test_gaze`: finding irises and whites, the range, the `eyes_empty` check, layers with their own alpha. |
+| `tests/` (`.venv/bin/python -m unittest discover tests`) | `test_visemes`: the phoneme map. `test_checks`: verdicts and relations. `test_brows`: brow finding and lifting, no base brows left under an expression. `test_eyes`: half-closed eyes. `test_tongue`: the `l` mouth and hiding teeth. `test_gaze`: finding irises and whites, the range, the `eyes_empty` check, layers with their own alpha. |
 | `agent/test/` (`cd agent && node --test`) | the agent loop, the openai-compatible provider (with a fake server), avatar units (file-name hints, rules policy, generator templates, made layers), and an integration run of the whole flow on real images |
 
 Publishing: GitHub Pages serves the repository from the `master` branch; the static demo

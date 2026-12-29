@@ -1,9 +1,10 @@
 import unittest
 
 import numpy as np
+from PIL import Image
 
 from avatarkit.config import Landmarks
-from avatarkit.imaging import FaceGeometry, find_brows, lift_brows, brow_height
+from avatarkit.imaging import FaceGeometry, find_brows, lift_brows, brow_height, transplant, Alignment
 
 SKIN, BROW, HAIR = (250, 220, 200), (70, 45, 45), (190, 195, 205)
 
@@ -55,6 +56,22 @@ class Brows(unittest.TestCase):
         self.assertAlmostEqual(brow_height(img, geo) - brow_height(up, geo), 7, delta=1)
         # where the brows were is skin again
         self.assertLess(np.abs(up[170:172, 120:160] - SKIN).max(), 12)
+
+    def test_expression_leaves_no_trace_of_the_base_brows(self):
+        # an expression with the brows moved up and out: the base's brows, outer
+        # ends past the region ellipses included, must be gone from the upper layer
+        img, geo = face()
+        for ex in (140, 255):
+            img[168:176, ex - 50:ex - 35] = BROW if ex == 140 else SKIN   # a long outer tip
+            img[168:176, ex + 35:ex + 50] = BROW if ex == 255 else SKIN
+        var = np.zeros_like(img) + SKIN
+        for ex in (140, 255):
+            var[150:156, ex - 35:ex + 35] = BROW
+        t = transplant(Image.fromarray(img.astype(np.uint8)), Image.fromarray(var.astype(np.uint8)), geo,
+                       "upper", alignment=Alignment(1.0, 0.0, 0.0, 0.0))
+        out = np.asarray(t.image, np.float32)
+        self.assertLess(np.abs(out[166:176] - SKIN).max(), 12)
+        self.assertLess(np.abs(out[150:156, 110:170] - BROW).max(), 12)
 
 
 if __name__ == "__main__":

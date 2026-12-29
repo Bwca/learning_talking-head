@@ -169,6 +169,13 @@ served to it.
    and the top lashes can be only ~6 px apart. Otherwise brows drawn a little differently
    in the blink image (thinner, grey instead of brown, in the `female` set) swapped in
    with every blink.
+   Expression layers (`expr_*`, the upper face) do the opposite: over the brows of both
+   images, grown by 3 k, the image is taken whole (`brow_zone`). The zone also takes in
+   the base's dark pixels within 8 k of the brows wherever the image changed them. This
+   catches thin outer tips drawn low, which the brow finder misses. Before, the feathered
+   mask covered the base's brows with an alpha of only 0.86–0.97, and the region ellipses
+   missed the outer ends of wide brows. So the old brows showed faintly beside the
+   expression's own: doubled brows on both sets.
 3. **Match colours.** Shift the patch's colours towards the base's skin colour. The
    shift is the median difference over pixels that are skin in both images, in and
    around the region. A plain mean over a ring took in hair and overstated it by up to 10
