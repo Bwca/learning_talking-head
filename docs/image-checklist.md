@@ -84,7 +84,8 @@ extension; spaces are fine but underscores are safer).
 | file | what it shows | used for |
 |---|---|---|
 | `eyes_empty.png` | **Plain white eyeballs**: no iris, no pupil, no highlights. Eyelids and lashes unchanged. Easiest as an edit of the base: paint the irises white in GIMP or Krita, or mask them in an image editor with "plain white eyeballs, no iris or pupil, eyelids and lashes unchanged". | **moving eyes**: the irises are cut from the base and slide inside it. Without it the eyes stay still. |
-| `brows_up.png` | Not needed: the pipeline makes it by moving the base's own brows up. An image of brows **raised** only sets how far. | questions |
+| `no_brows.png` | **No eyebrows**: plain skin where the brows were; hair, eyes and everything else unchanged. Easiest as an edit of the base (mask the brows: "no eyebrows, plain skin"). Worth it when hair crosses the brows: without it skin is painted in, and that can't know what's under a strand. | **moving brows**: the base's brows are drawn on it, raised and turned by the page. |
+| `brows_up.png` | Not needed: the page moves the base's own brows. An image of brows **raised** only sets how far. | questions |
 | `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
 | `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |
 | `expr_surprised.png` | Pleasantly surprised: brows raised, small open mouth. | "Oh!", "impressive"... |

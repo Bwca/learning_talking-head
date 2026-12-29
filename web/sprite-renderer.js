@@ -61,13 +61,17 @@ export class SpriteRenderer {
       ...this.expressions.map((n) => `expr_${n}`),
     ];
     // Stack order: expressions, speech mouths, the empty eye and its irises, blink
-    // frames (half under closed), brows.
+    // frames (half under closed), then the face without brows, the brows and the hair
+    // in front of them.
     const g = manifest.gaze;
-    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_empty', 'eyes_half', 'eyes_closed', 'brows_up']) {
+    const br = manifest.brows;
+    const browKeys = br ? [br.bare, ...br.brows.map((b) => b.layer), br.hair].filter(Boolean) : [];
+    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_empty', 'eyes_half', 'eyes_closed', ...browKeys]) {
       const box = manifest.layers[key];
       if (box) this.layers[key] = img(box.file, box);
       if (key === 'eyes_empty' && box && g) this.gaze = this.irises(g, baseUrl);
     }
+    this.brows = br && browKeys.every((k) => this.layers[k]) ? this.browRig(br) : null;
     // Resolve the viseme -> layer mapping against what this set actually has.
     this.mouthFor = {};
     for (const [vis, prefs] of Object.entries(MOUTH_FOR)) {
@@ -104,6 +108,23 @@ export class SpriteRenderer {
     });
     this.rig.append(wrap);
     return { wrap, els, range: g.range };
+  }
+
+  // Moving brows: each turns about its outer end, so the inner end rises (sad,
+  // worried) or drops (a frown), and moves up or down.
+  browRig(br) {
+    const L = this.m.layers;
+    const brows = br.brows.map((b) => {
+      const box = L[b.layer];
+      const el = this.layers[b.layer];
+      el.style.transformOrigin =
+        `${(((b.outer[0] - box.x) / box.w) * 100).toFixed(2)}% ${(((b.outer[1] - box.y) / box.h) * 100).toFixed(2)}%`;
+      // which way the inner end turns for a positive angle (CSS: clockwise)
+      const inward = b.inner[0] > b.outer[0] ? -1 : 1;
+      const right = b.outer[0] > b.inner[0];   // the brow on the right of the picture
+      return { el, h: box.h, inward, right };
+    });
+    return { keys: [br.bare, br.hair].filter(Boolean), brows, range: br.range };
   }
 
   // Show exactly one layer of a group (or none, meaning the base shows through).
@@ -167,9 +188,22 @@ export class SpriteRenderer {
         }
       }
     }
-    // Brows: a whole frame too. Faded in part-way, both pairs showed (the talking
-    // level kept it at 10-30 %). An expression brings its own brows.
-    this.show(['brows_up'], !expr && st.brow > 0.5 ? 'brows_up' : null);
+    // Brows: the base's own, moved, over the face without them. An image expression
+    // brings its own brows, so they're hidden then.
+    if (this.brows) {
+      const on = !expr;
+      for (const k of this.brows.keys) this.layers[k].style.opacity = on ? 1 : 0;
+      const r = this.brows.range;
+      for (const { el, h, inward, right } of this.brows.brows) {
+        el.style.opacity = on ? 1 : 0;
+        if (!on) continue;
+        const side = st.browSide || 0;
+        const raise = (st.brow || 0) * (1 + (right ? side : -side));
+        const dy = raise > 0 ? -raise * r.up : -raise * r.down;
+        const deg = (st.browTilt || 0) * r.tilt * inward;
+        el.style.transform = `translate(0, ${((dy / h) * 100).toFixed(2)}%) rotate(${deg.toFixed(2)}deg)`;
+      }
+    }
 
     // Whole-image motion: one picture, so keep it subtle (sway and breathing).
     // No bob on loud syllables: on a flat image it reads as the mouth jumping.

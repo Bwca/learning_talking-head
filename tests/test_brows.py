@@ -4,7 +4,9 @@ import numpy as np
 from PIL import Image
 
 from avatarkit.config import Landmarks
-from avatarkit.imaging import FaceGeometry, find_brows, lift_brows, brow_height, transplant, Alignment
+from avatarkit import brows as B
+from avatarkit.checks import evaluate
+from avatarkit.imaging import FaceGeometry, find_brows, fill_brows, transplant, Alignment
 
 SKIN, BROW, HAIR = (250, 220, 200), (70, 45, 45), (190, 195, 205)
 
@@ -50,12 +52,12 @@ class Brows(unittest.TestCase):
         self.assertGreater(m[166:172, 115:175].mean(), 0.8)
         self.assertFalse(m[120:150].any())        # not the fringe
 
-    def test_lift_moves_the_brows_and_fills_skin(self):
+    def test_fill_paints_skin_where_the_brows_were(self):
         img, geo = face()
-        up = lift_brows(img, geo, 7)
-        self.assertAlmostEqual(brow_height(img, geo) - brow_height(up, geo), 7, delta=1)
-        # where the brows were is skin again
-        self.assertLess(np.abs(up[170:172, 120:160] - SKIN).max(), 12)
+        out, area = fill_brows(img, geo)
+        self.assertLess(np.abs(out[166:172, 110:170] - SKIN).max(), 12)
+        self.assertGreater(area[168, 140], 0.9)
+        self.assertEqual(area[100, 140], 0)
 
     def test_expression_leaves_no_trace_of_the_base_brows(self):
         # an expression with the brows moved up and out: the base's brows, outer
@@ -72,6 +74,57 @@ class Brows(unittest.TestCase):
         out = np.asarray(t.image, np.float32)
         self.assertLess(np.abs(out[166:176] - SKIN).max(), 12)
         self.assertLess(np.abs(out[150:156, 110:170] - BROW).max(), 12)
+
+
+class MovingBrows(unittest.TestCase):
+    def test_bare_face_and_two_brows_with_their_ends(self):
+        img, geo = face()
+        bare, _, note = B.bare(img, geo)
+        self.assertIn("filled", note)
+        self.assertLess(np.abs(bare[166:172, 110:170] - SKIN).max(), 12)
+        sides, hair_a = B.layers(img, bare, geo, B.hair(img, geo))
+        self.assertEqual([s["side"] for s in sides], ["l", "r"])
+        left, right = sides
+        # the inner ends face the nose
+        self.assertGreater(left["inner"][0], left["outer"][0])
+        self.assertLess(right["inner"][0], right["outer"][0])
+        self.assertAlmostEqual(left["outer"][0], 105, delta=3)
+        self.assertGreater(left["layer"][169, 140, 3], 200)       # opaque on the brow
+        self.assertEqual(left["layer"][169, 255, 3], 0)           # only its own side
+        self.assertEqual(hair_a.max(), 0)                        # no hair on this face
+
+    def test_no_brows_image_gives_the_bare_face(self):
+        img, geo = face()
+        nb = np.zeros_like(img) + SKIN
+        nb[300:310] = (0, 0, 0)                                  # away from the brows: not taken
+        bare, _, note = B.bare(img, geo, nb)
+        self.assertIn("no_brows", note)
+        self.assertLess(np.abs(bare[166:172, 110:170] - SKIN).max(), 3)
+        self.assertEqual(np.abs(bare[300:310] - img[300:310]).max(), 0)
+
+    def test_thin_tip_past_the_end_is_part_of_the_brow(self):
+        img, geo = face()
+        img[172:182, 98:105] = BROW            # drawn low at the outer end, below the finder's box
+        m = B.brow_mask(img, geo)
+        self.assertTrue(m[178, 100])
+        self.assertFalse(m[200:].any())
+
+    def test_hair_from_the_fringe_is_kept_in_front(self):
+        img, geo = face(hair_over_left=True)
+        hm = B.hair(img, geo)
+        self.assertTrue(hm[160:188, 101:109].all())             # the strand over the brow (down to the lashes)
+        self.assertFalse(hm[166:172, 220:290].any())            # not the other brow
+        bare, _, _ = B.bare(img, geo)
+        self.assertLess(np.abs(bare[160:188, 101:109] - HAIR).max(), 12)   # the strand stays
+
+    def test_no_brows_check_rejects_an_image_with_brows(self):
+        metrics = {"align_error": 10, "scale": 1, "scale_at_limit": False, "change_ratio": 0.3,
+                   "mouth_offset_px": 0, "tone_shift": 0, "leak": 0, "brows_left": 0.9}
+        v = evaluate("no_brows", "brows", metrics)
+        self.assertFalse(v["ok"])
+        self.assertIn("content", [p["code"] for p in v["problems"]])
+        metrics["brows_left"] = 0.05
+        self.assertTrue(evaluate("no_brows", "brows", metrics)["ok"])
 
 
 if __name__ == "__main__":

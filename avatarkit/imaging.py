@@ -356,19 +356,20 @@ def skin_colour(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     return np.median(patch.reshape(-1, 3), axis=0)
 
 
-def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
-    """The base with its own brows moved up by `lift` px (the raised-brow frame).
+def fill_brows(base: np.ndarray, geo: FaceGeometry, brows: np.ndarray | None = None
+               ) -> tuple[np.ndarray, np.ndarray]:
+    """The base with its brows painted out, and the (grown, 0-1) area painted.
 
-    Made from the base rather than copied from a "brows raised" image, so the brows
-    keep exactly their look: image editors redraw brows thinner, greyer or lower.
-    Where the brows were, skin is filled in by interpolating each column between the
-    skin just above and just below them.
+    Skin is filled in by interpolating each column between the skin just above and
+    just below the brows. The brow-less face the moving brows are drawn on, for sets
+    without a no_brows image.
     """
     k = geo.k
-    brows = find_brows(base, geo)
+    if brows is None:
+        brows = find_brows(base, geo)
     out = base.copy()
     if not brows.any():
-        return out
+        return out, np.zeros(brows.shape, np.float32)
     grown = np.asarray(Image.fromarray((brows * 255).astype(np.uint8)).filter(
         ImageFilter.MaxFilter(int(2 * k) * 2 + 1)), dtype=np.float32) / 255.0
     pad = int(2 * k) + 2
@@ -412,12 +413,7 @@ def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
         for (x, top, bot), (above, below) in zip(spans, ends_a):
             t = np.linspace(0, 1, bot - top + 1)[:, None]
             out[top:bot + 1, x] = above * (1 - t) + below * t
-    # paste the brows (soft-edged) moved up
-    soft = feather(grown, 0.8 * k)
-    dy = int(round(lift))
-    shifted_rgb = np.roll(base, -dy, axis=0)
-    shifted_a = np.roll(soft, -dy, axis=0)[..., None]
-    return out * (1 - shifted_a) + shifted_rgb * shifted_a
+    return out, grown
 
 
 def mouth_opening(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray, np.ndarray]:

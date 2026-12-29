@@ -13,15 +13,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from . import checks, gaze, sprites
+from . import brows as browkit, checks, gaze, sprites
 from .config import AvatarConfig
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
-                      brow_height, lift_brows, raise_tongue, half_close_eyes, hide_teeth)
+                      brow_height, find_brows, raise_tongue, half_close_eyes, hide_teeth)
 from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 22  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 23  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -90,6 +90,8 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
                 t.metrics["teeth_hidden"] = share
         if layer_key in GAZE_FRAMES:
             t.image, t.metrics["empty_white"] = gaze_frame(np.asarray(base, np.float32), t, geo)
+        if layer_key == "no_brows":
+            t.image, t.metrics["brows_left"] = bare_frame(np.asarray(base, np.float32), t, geo)
         p = cdir / f"{layer_key}.{key}.png"
         t.image.save(p)
         layers[layer_key] = str(p)
@@ -156,12 +158,22 @@ def gaze_layers(cfg: AvatarConfig, base: Image.Image, empty: Image.Image) -> tup
 BROW_LIFT = (2.0, 6.0, 14.0)   # in eye-distance units (k): least, default, most
 
 
-def brows_up(cfg: AvatarConfig, file: str | None = None) -> dict:
-    """The raised-brow frame, made from the base's own brows moved up.
+def bare_frame(base: np.ndarray, t, geo: FaceGeometry) -> tuple[Image.Image, float]:
+    """The base without its brows, from a no_brows image (its brow area, aligned and
+    colour-matched, taken whole). Returns it and how much brow the image still shows,
+    as a share of the base's (the content check: a "no brows" image with brows)."""
+    al = np.asarray(t.aligned, np.float32)
+    out, _, _ = browkit.bare(base, geo, al)
+    left = round(float(find_brows(al, geo).sum() / max(1, find_brows(base, geo).sum())), 2)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)), left
 
-    Image editors redraw brows (thinner, greyer, lower), so the brows of a "brows
-    raised" image never matched the rest of the set. Only how far it raises them is
-    taken from it, when it shows a plausible raise; otherwise a default lift is used.
+
+def brow_lift(cfg: AvatarConfig, file: str | None = None) -> dict:
+    """How far the page raises the brows: measured on a "brows raised" image, else 6 k.
+
+    Image editors redraw brows (thinner, greyer, lower), so the brows of such an image
+    never matched the rest of the set: the brows shown are always the base's, moved.
+    Only how far the image raises them is taken, when it shows a plausible raise.
     The image is the role's assigned file, else a file named brows_up.* in the folder.
     """
     geo = _require_landmarks(cfg)
@@ -176,8 +188,8 @@ def brows_up(cfg: AvatarConfig, file: str | None = None) -> dict:
                                          (".png", ".jpg", ".jpeg", ".webp")), None)
     h_base = brow_height(b, geo)
     if h_base is None:
-        return {"image": None, "lift_px": 0.0, "file": file,
-                "note": "no brows found on the base, so there is no raised-brow frame"}
+        return {"ok": False, "lift_px": 0.0, "file": file,
+                "note": "no brows found on the base, so the brows don't move"}
     lift, note = default * k, f"default lift ({default:g} k)"
     if file:
         var = Image.open(cfg.file(file)).convert("RGB")
@@ -191,8 +203,43 @@ def brows_up(cfg: AvatarConfig, file: str | None = None) -> dict:
         else:
             shown = "no brows found" if h_var is None else f"it moves them {h_base - h_var:+.0f} px"
             note = f"{file} doesn't show a plausible raise ({shown}); default lift ({default:g} k) used"
-    img = Image.fromarray(np.clip(lift_brows(b, geo, lift), 0, 255).astype(np.uint8))
-    return {"image": img, "lift_px": round(float(lift), 1), "file": file, "note": note}
+    return {"ok": True, "lift_px": round(float(lift), 1), "file": file, "note": note}
+
+
+def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | None, lift_px: float
+                ) -> tuple[dict, dict | None, list[dict]]:
+    """The moving-brow layers: the face without brows, the two brows, the hair in front,
+    plus the manifest's `brows` entry. `bare_img`: the no_brows layer, if the set has
+    one; else the brows are painted out with skin. ({}, None, notes) when not possible."""
+    geo = _require_landmarks(cfg)
+    b = np.asarray(base, np.float32)
+    hair_m = browkit.hair(b, geo)
+    if bare_img is not None:
+        face, src = np.asarray(bare_img.convert("RGB"), np.float32), "the brow area of no_brows"
+    else:
+        face, _, src = browkit.bare(b, geo)
+    sides, hair_a = browkit.layers(b, face, geo, hair_m)
+    if not sides:
+        return {}, None, [{"level": "info", "code": "auto", "message": "no brows found, so the brows don't move"}]
+    x0, y0 = (cfg.crop or (0, 0))[:2]
+    layers = {"brows_bare": Image.fromarray(np.clip(face, 0, 255).astype(np.uint8))}
+    entry = {"bare": "brows_bare", "brows": [], "range": browkit.lift_range(geo.k, lift_px)}
+    for sd in sides:
+        key = f"brow_{sd['side']}"
+        layers[key] = Image.fromarray(np.clip(sd["layer"], 0, 255).astype(np.uint8), "RGBA")
+        entry["brows"].append({"layer": key, "inner": [round(sd["inner"][0] - x0, 1), round(sd["inner"][1] - y0, 1)],
+                               "outer": [round(sd["outer"][0] - x0, 1), round(sd["outer"][1] - y0, 1)]})
+    notes = [{"level": "info", "code": "auto", "message":
+              f"the base's brows, moved by the page over {src}; up to {lift_px:g} px"}]
+    if hair_a.max() > 0.05:
+        hair = np.dstack([b, hair_a * 255])
+        layers["brows_hair"] = Image.fromarray(np.clip(hair, 0, 255).astype(np.uint8), "RGBA")
+        entry["hair"] = "brows_hair"
+        if bare_img is None and (browkit.grow(hair_m, int(2 * geo.k)) & find_brows(b, geo)).any():
+            notes.append({"level": "warning", "code": "hair", "message":
+                          "hair crosses the brows: the skin painted under it shows when they move; "
+                          "a no_brows image gives a clean brow-less face"})
+    return layers, entry, notes
 
 
 def tongue_up(cfg: AvatarConfig, mouth_c: Image.Image) -> tuple[Image.Image | None, str]:
@@ -323,8 +370,8 @@ def fix_relations(cfg: AvatarConfig, apply: bool = False, only_agent: bool = Tru
 
 def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = None, nudge=(0, 0)) -> dict:
     if lookup_role(role_name).auto:
-        bu = brows_up(cfg, file)
-        return {"role": role_name, "file": file, "ok": bu["image"] is not None,
+        bu = brow_lift(cfg, file)
+        return {"role": role_name, "file": file, "ok": bu["ok"],
                 "problems": [{"level": "info", "code": "auto", "message": bu["note"]}],
                 "metrics": {"brow_lift_px": bu["lift_px"]}}
     res = process(cfg, role_name, file, nudge=nudge)
@@ -379,11 +426,14 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             continue
         for k, p in res["layers"].items():
             layers[k] = Image.open(p)
-    bu = brows_up(cfg)
-    report["brows_up"] = {"ok": bu["image"] is not None,
-                          "problems": [{"level": "info", "code": "auto", "message": bu["note"]}]}
-    if bu["image"] is not None:
-        layers["brows_up"] = bu["image"]
+    bu = brow_lift(cfg)
+    report["brows_up"] = {"ok": bu["ok"], "problems": [{"level": "info", "code": "auto", "message": bu["note"]}]}
+    brows_entry = None
+    if bu["ok"]:
+        b_layers, brows_entry, notes = brow_layers(cfg, base, layers.pop("no_brows", None), bu["lift_px"])
+        layers.update(b_layers)
+        report["brows"] = {"ok": brows_entry is not None, "made": sorted(b_layers), "problems": notes}
+    layers.pop("no_brows", None)
     if "mouth_H" not in layers and "mouth_C" in layers:
         h_img, note = tongue_up(cfg, layers["mouth_C"])
         report["mouth_H"] = {"ok": h_img is not None, "problems": report.get("mouth_H", {}).get("problems", []) +
@@ -408,6 +458,8 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
     extra = {"noBlink": no_blink(cfg, base, layers)}
     if gaze_entry:
         extra["gaze"] = gaze_entry
+    if brows_entry:
+        extra["brows"] = brows_entry
     manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona,
                             extra=extra)
     return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,

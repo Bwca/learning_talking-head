@@ -40,8 +40,11 @@ ROLES: dict[str, Role] = {r.name: r for r in [
     # the empty eye the irises move in (avatarkit/gaze.py); without it the eyes stay still
     Role("eyes_empty", "eyes", "the same face with plain white eyeballs: no iris, no pupil, no highlights; "
          "eyelids and lashes unchanged"),
-    # made by moving the base's own brows up; an image of it only sets how far
+    # the base's own brows are moved by the page; an image of raised brows only sets how far
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged", auto=True),
+    # the face the moving brows are drawn on (avatarkit/brows.py); without it skin is painted in
+    Role("no_brows", "brows", "the same face with no eyebrows: plain skin where the brows were; "
+         "hair, eyes and everything else unchanged"),
     Role("expr_smile", "expr", "friendly smile, closed or slightly open mouth, happy eyes"),
     Role("expr_sad", "expr", "sad, sympathetic expression, brows tilted up in the middle"),
     Role("expr_surprised", "expr", "pleasantly surprised, brows raised, small open mouth"),

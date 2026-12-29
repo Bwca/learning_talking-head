@@ -36,10 +36,11 @@ Follow [image-checklist.md](image-checklist.md). In short:
 - one **base**: neutral face, eyes open, mouth closed, front view, plain background;
 - **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
 - **recommended**: mouth G (`f`/`v`);
-- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions, and
-  `eyes_empty` (plain white eyeballs) for moving eyes
+- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions,
+  `eyes_empty` (plain white eyeballs) for moving eyes, and `no_brows` (no eyebrows) for
+  the moving brows when hair crosses them
   `expr_<word>`. Without them, the build makes half-closed eyes, the `l` mouth and the
-  raised brows from the set's other images.
+  moving brows from the set's other images.
 
 Best results come from editing the base (inpainting only the mouth or the eyes) rather than
 generating each image separately. Separate images work too; the pipeline aligns each one
@@ -119,9 +120,9 @@ It then compares the mouths with each other and swaps images between mouth roles
 are clearly the wrong way round. Finally, it builds the sprites into `web/sprites/mychar/`
 and reviews the result, redoing any role that looks wrong.
 
-Raised brows (`brows_up`) are always made from the base's own brows. A raised-brows image
-only sets how far they move. The eyes and mouth layers keep the base's brows, so they
-can't drift between frames.
+The brows are always the base's own, moved by the page over a face without them (from a
+`no_brows` image, or with skin painted in). A raised-brows image only sets how far they
+move. The eyes and mouth layers keep the base's brows, so they can't drift between frames.
 
 The tested run printed, among other lines (it built into a scratch folder, `/tmp/rb/sprites`):
 
@@ -148,8 +149,8 @@ tongue tip inside its opening.
 - **`Avatar is complete.`** means every required role has an image that passed. If
   required roles are missing, the line names them; see step 8.
 - **Lines like `[mouth_H] made from ...`** name layers the build made itself rather than
-  picked: raised brows (always), and the `l` mouth and half-closed eyes when no image was
-  accepted for them.
+  picked: the moving brows (always), the moving eyes (with `eyes_empty`), and the `l`
+  mouth and half-closed eyes when no image was accepted for them.
   They're recorded under `made` in `agent-runs.jsonl`.
 - **Skipped optional roles are fine.** The page falls back to the nearest shape:
   - H (`l`) to C, if even making it from C failed (C shows no opening);
@@ -185,8 +186,8 @@ See [agent.md](agent.md), "Records".
 ```
 
 The sheet shows the layers made from the set's images. The ones the build makes itself
-(raised brows, and the `l` mouth or half-closed eyes when there was no image for them)
-aren't on it: check those on the page.
+(the moving brows and eyes, and the `l` mouth or half-closed eyes when there was no image
+for them) aren't on it: check those on the page.
 
 Open `http://localhost:8000/?avatar=mychar` (it is also in the **Avatar** dropdown) and:
 

@@ -10,6 +10,13 @@ avatar.pose = new URLSearchParams(location.search).get('pose');
 // ?gaze=x,y holds the eyes looking one way (-1..1 each; x right, y down), for tuning.
 const gazeParam = new URLSearchParams(location.search).get('gaze');
 if (gazeParam) avatar.gazeHold = gazeParam.split(',').map(Number).map((v) => Math.max(-1, Math.min(1, v || 0)));
+// ?brows=raise,tilt,side holds the brows (-1..1 each: raise up, inner ends up, the right
+// brow higher than the left), for tuning.
+const browParam = new URLSearchParams(location.search).get('brows');
+if (browParam) {
+  const v = browParam.split(',').map(Number).map((x) => Math.max(-1, Math.min(1, x || 0)));
+  avatar.browHold = [v[0] || 0, v[1] || 0, v[2] || 0];
+}
 
 // Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
 // server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),

@@ -17,6 +17,7 @@ export const HINTS = {
   eyes_closed: ["closed", "blink", "sleep"],
   eyes_half: ["half", "sleepy", "drowsy", "squint"],
   brows_up: ["brow", "brows", "raised", "curious"],
+  no_brows: ["nobrows", "browless", "eyebrowless"],
   expr_smile: ["smile", "grin", "happy", "joy"],
   expr_sad: ["sad", "unhappy", "cry", "upset"],
   expr_surprised: ["surprise", "surprised", "wow", "amazed"],

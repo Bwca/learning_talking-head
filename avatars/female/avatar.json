@@ -49,6 +49,11 @@
       "file": "eyes_empty.jpg",
       "note": "agent: passed every check with no warnings",
       "by": {"provider": "rules", "model": null, "run": "2026-12-29T21:31:10.126Z"}
+    },
+    "no_brows": {
+      "file": "no_brows.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-29T21:57:21.711Z"}
     }
   }
 }

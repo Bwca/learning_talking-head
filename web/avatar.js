@@ -23,7 +23,7 @@ export class Avatar {
     this.exprW = {};
     this.renderer = null; // the SpriteRenderer that draws the state; nothing is drawn without one
     this.state = {
-      brow: 0, level: 0,
+      brow: 0, browTilt: 0, browSide: 0, browSideT: 0, level: 0,
       gazeX: 0, gazeY: 0, gazeTX: 0, gazeTY: 0, nextGaze: 0,
       blinkStart: -1, nextBlink: 1.5, doubleBlink: false,
       speakAmt: 0,
@@ -124,7 +124,12 @@ export class Avatar {
         dbg = `${cue.viseme}  ${cue.ph}`;
       }
       for (const q of this.speech.questions) {
-        if (st > q.start + (q.end - q.start) * 0.45 && st < q.end + 0.4) browTarget = 1;
+        if (st > q.start + (q.end - q.start) * 0.45 && st < q.end + 0.4) {
+          browTarget = 1;
+          // each question picks how lopsided its raise is: mostly even, now and then one brow
+          if (q.side === undefined) q.side = Math.random() < 0.35 ? rand(-0.5, 0.5) : 0;
+          s.browSideT = q.side;
+        }
       }
     }
     if (this.expression && !(this.expression in this.exprW)) this.exprW[this.expression] = 0;
@@ -135,7 +140,13 @@ export class Avatar {
     if (this.debug) this.debug.textContent = dbg || '·';
 
     // ---- brows: up on questions, a little with loudness ----
-    s.brow = approach(s.brow, browTarget + s.level * 0.25 * s.speakAmt, 6, dt);
+    // (the sprite set moves its brows by code: raise, tilt of the inner ends, one side more)
+    if (!browTarget) s.browSideT = 0;
+    let tiltT = 0;
+    if (this.browHold) [browTarget, tiltT, s.browSideT] = this.browHold; // ?brows=raise,tilt,side
+    s.brow = approach(s.brow, browTarget + (this.browHold ? 0 : s.level * 0.25 * s.speakAmt), 6, dt);
+    s.browTilt = approach(s.browTilt, tiltT, 6, dt);
+    s.browSide = approach(s.browSide, s.browSideT, 4, dt);
 
     // ---- blinking ----
     if (s.blinkStart < 0 && t >= s.nextBlink) {
@@ -180,6 +191,7 @@ export class Avatar {
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
     this.renderer?.render({ visW: this.visW, expr: this.exprW, speaking: !!this.speech, blink, brow: s.brow,
+      browTilt: s.browTilt, browSide: s.browSide,
       level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy, gazeX: s.gazeX, gazeY: s.gazeY });
     requestAnimationFrame(this.frame);
   };

@@ -4,12 +4,26 @@
   "height": 768,
   "base": "base.png",
   "layers": {
-    "brows_up": {
-      "file": "brows_up.png",
-      "x": 267,
-      "y": 197,
-      "w": 231,
-      "h": 53
+    "brow_l": {
+      "file": "brow_l.png",
+      "x": 271,
+      "y": 215,
+      "w": 99,
+      "h": 30
+    },
+    "brow_r": {
+      "file": "brow_r.png",
+      "x": 398,
+      "y": 211,
+      "w": 93,
+      "h": 30
+    },
+    "brows_bare": {
+      "file": "brows_bare.png",
+      "x": 263,
+      "y": 203,
+      "w": 236,
+      "h": 49
     },
     "expr_angry": {
       "file": "expr_angry.png",
@@ -131,5 +145,37 @@
       "h": 61
     }
   },
-  "noBlink": []
+  "noBlink": [],
+  "brows": {
+    "bare": "brows_bare",
+    "brows": [
+      {
+        "layer": "brow_l",
+        "inner": [
+          367.0,
+          231.0
+        ],
+        "outer": [
+          273.0,
+          239.0
+        ]
+      },
+      {
+        "layer": "brow_r",
+        "inner": [
+          400.0,
+          229.0
+        ],
+        "outer": [
+          489.0,
+          235.0
+        ]
+      }
+    ],
+    "range": {
+      "up": 6.1,
+      "down": 2.0,
+      "tilt": 12
+    }
+  }
 }

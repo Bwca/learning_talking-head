@@ -38,6 +38,7 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
 F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
 EMPTY_WHITE_MIN = 0.6   # eyes_empty: share of the base's iris area that must be white
+BROWS_LEFT_MAX = 0.3    # no_brows: brow left in it, as a share of the base's brows
 OPEN_TOL = 0.02            # openness differences below this count as equal
 WIDTH_TOL = 0.03
 
@@ -136,6 +137,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
     if role_name == "eyes_empty" and empty is not None and empty < EMPTY_WHITE_MIN:
         add("error", "content", f"the eyes still show their irises (only {empty:.0%} of the base's iris "
                                 "area is white); eyes_empty needs plain white eyeballs")
+    left = metrics.get("brows_left")
+    if role_name == "no_brows" and left is not None and left > BROWS_LEFT_MAX:
+        add("error", "content", f"the brows are still there ({left:.0%} of the base's); no_brows needs "
+                                "plain skin where the brows were")
     eyes = metrics.get("eye_open_ratio")
     if eyes is not None:
         if role_name == "eyes_closed" and eyes > 0.25:
