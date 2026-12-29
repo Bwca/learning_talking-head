@@ -83,6 +83,7 @@ extension; spaces are fine but underscores are safer).
 
 | file | what it shows | used for |
 |---|---|---|
+| `eyes_empty.png` | **Plain white eyeballs**: no iris, no pupil, no highlights. Eyelids and lashes unchanged. Easiest as an edit of the base: paint the irises white in GIMP or Krita, or mask them in an image editor with "plain white eyeballs, no iris or pupil, eyelids and lashes unchanged". | **moving eyes**: the irises are cut from the base and slide inside it. Without it the eyes stay still. |
 | `brows_up.png` | Not needed: the pipeline makes it by moving the base's own brows up. An image of brows **raised** only sets how far. | questions |
 | `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
 | `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |

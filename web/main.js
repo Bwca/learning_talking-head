@@ -7,6 +7,9 @@ const $ = (id) => document.getElementById(id);
 
 // ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
 avatar.pose = new URLSearchParams(location.search).get('pose');
+// ?gaze=x,y holds the eyes looking one way (-1..1 each; x right, y down), for tuning.
+const gazeParam = new URLSearchParams(location.search).get('gaze');
+if (gazeParam) avatar.gazeHold = gazeParam.split(',').map(Number).map((v) => Math.max(-1, Math.min(1, v || 0)));
 
 // Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
 // server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),

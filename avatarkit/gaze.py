@@ -1,0 +1,200 @@
+"""Moving eyes: the iris as its own layer, slid inside the eye's white.
+
+The set supplies `eyes_empty`: the face with plain white eyeballs. Its eye region is
+the empty eye the page draws over the base's; the irises are cut from the base and
+drawn on top, shifted by the gaze, through a mask of the empty eye's whites, so they
+slide under the lids instead of over them.
+
+Cutting the iris: below the lid line (its lower edge fitted as one smooth curve, so a
+dark band at the top of the iris isn't mistaken for it) and inside the eye's outline,
+the white is the unsaturated part and the iris the coloured one. An ellipse is fitted
+to the iris, which brings its outline and highlights with it; its top, hidden under
+the lid, is completed with the colour of its top band, so it can move without showing
+a flat cut. Everything is measured in eye-distance units (k), as elsewhere.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+from .imaging import FaceGeometry, _components, _fit_curve, eye_curves, find_brows, skin_colour
+
+
+def _sat(arr: np.ndarray) -> np.ndarray:
+    mx, mn = arr.max(axis=2), arr.min(axis=2)
+    return (mx - mn) / np.maximum(mx, 1)
+
+
+def _fill_holes(mask: np.ndarray) -> np.ndarray:
+    """mask plus every region it encloses (highlights inside the iris, the pupil)."""
+    outside = np.zeros_like(mask)
+    free = ~mask
+    border = np.zeros_like(mask)
+    border[0, :] = border[-1, :] = True
+    border[:, 0] = border[:, -1] = True
+    for comp in _components(free):
+        ys, xs = comp[:, 0], comp[:, 1]
+        if border[ys, xs].any():
+            outside[ys, xs] = True
+    return ~outside
+
+
+def _nearest_big(mask: np.ndarray, near: tuple[float, float], min_px: int) -> np.ndarray:
+    """The component closest to `near` (x, y), preferring big ones."""
+    best, score = None, None
+    for comp in _components(mask):
+        if len(comp) < min_px:
+            continue
+        d = np.hypot(comp[:, 0].mean() - near[1], comp[:, 1].mean() - near[0]) - 0.02 * len(comp)
+        if score is None or d < score:
+            best, score = comp, d
+    out = np.zeros_like(mask)
+    if best is not None:
+        out[best[:, 0], best[:, 1]] = True
+    return out
+
+
+def _eye_box(geo: FaceGeometry, ex: float, ey: float, shape) -> tuple[int, int, int, int]:
+    k = geo.k
+    h, w = shape[:2]
+    return (max(0, int(ex - 40 * k)), max(0, int(ey - 28 * k)), min(w, int(ex + 40 * k)), min(h, int(ey + 26 * k)))
+
+
+def irises(base: np.ndarray, geo: FaceGeometry) -> tuple[list[dict], str]:
+    """Per eye, the iris cut from the base: {layer (RGBA, full size), visible (the part
+    the base shows), ellipse (cx, cy, rx, ry)}, left eye first. Returns ([], why) when the eyes don't show one."""
+    k = geo.k
+    h, w = base.shape[:2]
+    lum = base.mean(axis=2)
+    sat = _sat(base)
+    skin = skin_colour(base, geo)
+    sl = float(skin.mean())
+    line = (lum < 0.08 * sl) | ((lum < 0.45 * sl) & (sat < 0.35))     # line work: black or dark grey
+    curves = eye_curves(base, geo)
+    if len(curves) != 2:
+        return [], "the lid lines of both eyes weren't found"
+    yy, xx = np.mgrid[0:h, 0:w]
+    out = []
+    for (ct, cb, xl, xr, th), (ex, ey) in zip(curves, (geo.lm.eye_left, geo.lm.eye_right)):
+        # the lid line's lower edge: the run of line pixels down from its top, fitted
+        X, E = [], []
+        for x in range(xl, xr + 1):
+            t, n = int(round(np.polyval(ct, x))), 0
+            while t + n < h and line[t + n, x] and n < 12 * k:
+                n += 1
+            X.append(x)
+            E.append(t + max(n, 1))
+        ce, _ = _fit_curve(X, E, 1.0 * k)
+        # the opening: under that edge, above the eye's lowest line, not skin
+        opening = np.zeros((h, w), bool)
+        ext = int(12 * k)
+        for x in range(max(0, xl - ext), min(w, xr + ext + 1)):
+            t, b = int(np.ceil(np.polyval(ce, x))), int(round(np.polyval(cb, x)))
+            if b > t:
+                opening[t:b, x] = np.abs(base[t:b, x] - skin).max(axis=1) > 40
+        lo = lum[opening]
+        if lo.size < 50 * k * k:
+            return [], "no eye opening found under the lid line"
+        white = opening & (sat < 0.22) & (lum > 0.55 * lo.max())
+        x0, y0, x1, y1 = _eye_box(geo, ex, ey, base.shape)
+        box = np.zeros((h, w), bool)
+        box[y0:y1, x0:x1] = True
+        iris = _nearest_big(opening & ~white & (sat > 0.25) & box, (ex, ey), int(30 * k * k))
+        if not iris.any():
+            return [], "no coloured iris inside the eye's white"
+        ys, xs = np.nonzero(iris)
+        # the ellipse: centre and half-width from the widest rows, plus the dark outline
+        rows = {y: (xs[ys == y].min(), xs[ys == y].max()) for y in np.unique(ys)}
+        wide = sorted(rows.values(), key=lambda v: v[1] - v[0])[-max(3, len(rows) // 5):]
+        left, right = np.median([v[0] for v in wide]), np.median([v[1] for v in wide])
+        cx, rx = (left + right) / 2, (right - left) / 2 + 0.5 + 2.0 * k
+        bottom = np.percentile(ys, 99) + 2.0 * k
+        ry = max(rx * 1.1, (bottom - ys.min()) / 2)
+        cy = bottom - ry
+        ell = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
+        # what of it shows: inside the ellipse, the opening (white and iris joined up)
+        shown = _nearest_big((opening | ell & opening) & box, (cx, cy), int(30 * k * k))
+        shown &= white | ell
+        shown[y0:y1, x0:x1] = _fill_holes(shown[y0:y1, x0:x1])
+        visible = ell & shown
+        # the hidden top: the colour of the iris's top band, up to the ellipse's top
+        tops = {x: int(np.nonzero(visible[:, x])[0].min()) for x in range(int(cx - rx), int(cx + rx) + 1)
+                if 0 <= x < w and visible[:, x].any()}
+        band = np.array([base[t + j, x] for x, t in tops.items() for j in range(2) if t + j < h])
+        fill = np.median(band, axis=0)
+        rgba = np.zeros((h, w, 4), np.float32)
+        rgba[..., :3] = base
+        alpha = visible.astype(np.float32)
+        for x, t in tops.items():
+            col = ell[:t, x]
+            rgba[:t, x, :3][col] = fill
+            alpha[:t, x][col] = 1.0
+        # a soft rim, a pixel wide
+        dist = (np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2) - 1) * min(rx, ry)
+        rgba[..., 3] = alpha * np.clip(0.5 - dist, 0, 1) * 255
+        out.append({"layer": rgba, "visible": visible, "ellipse": (float(cx), float(cy), float(rx), float(ry))})
+    return out, "irises cut from the base"
+
+
+def whites(face: np.ndarray, geo: FaceGeometry, centres: list[tuple[float, float]]) -> np.ndarray:
+    """The eyes' whites in an empty-eye face: bright, unsaturated, not skin, around each
+    centre (x, y); holes closed. One mask for both eyes."""
+    k = geo.k
+    lum = face.mean(axis=2)
+    skin = skin_colour(face, geo)
+    cand = (_sat(face) < 0.08) & (lum > 0.82 * 255) & (np.abs(face - skin).max(axis=2) > 18)
+    out = np.zeros(face.shape[:2], bool)
+    for cx, cy in centres:
+        x0, y0, x1, y1 = _eye_box(geo, cx, cy, face.shape)
+        sub = np.zeros_like(cand)
+        sub[y0:y1, x0:x1] = cand[y0:y1, x0:x1]
+        comp = _nearest_big(sub, (cx, cy), int(20 * k * k))
+        comp[y0:y1, x0:x1] = _fill_holes(comp[y0:y1, x0:x1])
+        out |= comp
+    return out
+
+
+def take_whites(composite: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """The empty eye, whole: the transplant keeps only strong changes, which left a pale
+    ring of the old iris in the white. Inside the aligned image's whites (grown a pixel
+    or two), take the aligned image as it is."""
+    centres = [geo.lm.eye_left, geo.lm.eye_right]
+    m = whites(aligned, geo, centres)
+    grown = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
+    a = np.asarray(grown.filter(ImageFilter.GaussianBlur(0.7)), np.float32)[..., None] / 255
+    return composite * (1 - a) + aligned * a
+
+
+def without_own_brows(mask: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """An eye frame brings the lids, never brows: drop the image's own brows (an angry
+    squint's are pulled down, below where the base's are guarded)."""
+    k = geo.k
+    b = find_brows(aligned, geo)
+    if not b.any():
+        return mask
+    grown = Image.fromarray((b * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(3 * k) * 2 + 1))
+    soft = np.asarray(grown.filter(ImageFilter.GaussianBlur(1.5 * k)), np.float32) / 255
+    return mask * (1 - soft)
+
+
+def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
+    """How far the irises can move, in pixels: 0.65 of the white beside the roomier eye's
+    iris, across the middle of its height. Irises often sit close to the inner corners;
+    the tighter one then slides partly under its corner, as real ones do (averaging the
+    two halved the range). Up: a fifth of the iris's height; down stays small, since
+    its hidden top is made up."""
+    left, right = [], []
+    for cx, cy, rx, ry in ellipses:
+        L, R = [], []
+        for row in range(int(cy - 0.3 * ry), int(cy + 0.5 * ry)):
+            xs = np.nonzero(white[row, int(cx - 3 * rx):int(cx + 3 * rx)])[0] + int(cx - 3 * rx)
+            if xs.size:
+                L.append((cx - rx) - xs.min())
+                R.append(xs.max() - (cx + rx))
+        if L:
+            left.append(max(0.0, float(np.median(L))))
+            right.append(max(0.0, float(np.median(R))))
+    ry = float(np.mean([e[3] for e in ellipses]))
+    return {"left": round(0.65 * float(max(left or [0])), 1), "right": round(0.65 * float(max(right or [0])), 1),
+            "up": round(0.2 * ry, 1), "down": round(0.05 * ry, 1)}

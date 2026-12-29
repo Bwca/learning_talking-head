@@ -44,6 +44,11 @@
     "mouth_H": {
       "skipped": "agent: no candidate images left to check",
       "by": {"provider": "rules", "model": null, "run": "2026-12-24T00:16:51.104Z"}
+    },
+    "eyes_empty": {
+      "file": "eyes_empty.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-29T21:31:10.126Z"}
     }
   }
 }

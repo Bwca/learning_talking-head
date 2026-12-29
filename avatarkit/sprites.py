@@ -45,7 +45,7 @@ def pack(name: str, base: Image.Image, layers: dict[str, Image.Image], crop=None
          out_root: Path = SPRITES, persona: dict | None = None, extra: dict | None = None) -> dict:
     """Write the sprite set; returns the manifest."""
     def prep(im: Image.Image) -> Image.Image:
-        im = im.convert("RGB")
+        im = im.convert("RGBA" if im.mode == "RGBA" else "RGB")
         if crop:
             im = im.crop(tuple(crop))
         if scale != 1:
@@ -64,7 +64,9 @@ def pack(name: str, base: Image.Image, layers: dict[str, Image.Image], crop=None
     manifest.update(extra or {})
     for key in sorted(layers):
         var = prep(layers[key])
-        mask = diff_mask(base, var)
+        # RGBA layers bring their own alpha (an iris at rest is the base, so a diff
+        # against the base would leave nothing of it)
+        mask = var.getchannel("A") if var.mode == "RGBA" else diff_mask(base, var)
         bbox = mask.point(lambda v: 255 if v > 2 else 0).getbbox()
         if not bbox:
             continue

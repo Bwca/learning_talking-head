@@ -37,6 +37,9 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "teeth, as when saying 'l'", visemes=("H",)),
     Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
     Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
+    # the empty eye the irises move in (avatarkit/gaze.py); without it the eyes stay still
+    Role("eyes_empty", "eyes", "the same face with plain white eyeballs: no iris, no pupil, no highlights; "
+         "eyelids and lashes unchanged"),
     # made by moving the base's own brows up; an image of it only sets how far
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged", auto=True),
     Role("expr_smile", "expr", "friendly smile, closed or slightly open mouth, happy eyes"),

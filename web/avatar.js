@@ -169,6 +169,7 @@ export class Avatar {
         s.nextGaze = t + rand(0.8, 3.2);
       }
     }
+    if (this.gazeHold) [s.gazeTX, s.gazeTY] = this.gazeHold; // ?gaze=x,y holds it, for tuning
     s.gazeX = approach(s.gazeX, s.gazeTX, 35, dt);
     s.gazeY = approach(s.gazeY, s.gazeTY, 35, dt);
 
@@ -179,7 +180,7 @@ export class Avatar {
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
     this.renderer?.render({ visW: this.visW, expr: this.exprW, speaking: !!this.speech, blink, brow: s.brow,
-      level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
+      level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy, gazeX: s.gazeX, gazeY: s.gazeY });
     requestAnimationFrame(this.frame);
   };
 }

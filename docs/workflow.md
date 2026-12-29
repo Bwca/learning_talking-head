@@ -36,7 +36,8 @@ Follow [image-checklist.md](image-checklist.md). In short:
 - one **base**: neutral face, eyes open, mouth closed, front view, plain background;
 - **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
 - **recommended**: mouth G (`f`/`v`);
-- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions
+- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions, and
+  `eyes_empty` (plain white eyeballs) for moving eyes
   `expr_<word>`. Without them, the build makes half-closed eyes, the `l` mouth and the
   raised brows from the set's other images.
 

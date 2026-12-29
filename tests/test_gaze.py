@@ -1,0 +1,98 @@
+import unittest
+
+import numpy as np
+from PIL import Image
+
+from avatarkit import checks, gaze
+from avatarkit.config import Landmarks
+from avatarkit.imaging import FaceGeometry
+from avatarkit.sprites import pack
+
+SKIN, WHITE, IRIS, PUPIL, INK = (245, 210, 190), (250, 250, 250), (60, 150, 110), (20, 40, 30), (20, 15, 15)
+
+
+def face(iris_dx=0):
+    """k = 1. Each eye: a white almond, a green iris (with a pupil) shifted by iris_dx,
+    a dark upper lid line. Also the same face with empty (all white) eyes."""
+    base = np.zeros((400, 400, 3), np.float32) + SKIN
+    geo = FaceGeometry(Landmarks((140.0, 220.0), (255.0, 220.0), (197.0, 320.0)))
+    yy, xx = np.mgrid[0:400, 0:400]
+    for ex in (140, 255):
+        e = ((xx - ex) / 26.0) ** 2 + ((yy - 220) / 12.0) ** 2
+        base[e <= 1] = WHITE
+        base[(e > 1) & (e <= 1.5) & (yy < 220)] = INK              # upper lid line
+    empty = base.copy()
+    for ex in (140, 255):
+        e = ((xx - ex) / 26.0) ** 2 + ((yy - 220) / 12.0) ** 2
+        r2 = (xx - ex - iris_dx) ** 2 + (yy - 222) ** 2
+        base[(r2 <= 100) & (e <= 1)] = IRIS
+        base[(r2 <= 16) & (e <= 1)] = PUPIL
+    return base, empty, geo
+
+
+class Irises(unittest.TestCase):
+    def test_found_where_drawn(self):
+        base, _, geo = face()
+        found, note = gaze.irises(base, geo)
+        self.assertEqual(len(found), 2, note)
+        for e, ex in zip(found, (140, 255)):
+            cx, cy, rx, ry = e["ellipse"]
+            self.assertLess(abs(cx - ex), 2)
+            self.assertTrue(9 <= rx <= 14, rx)                     # iris plus its outline
+            layer = e["layer"]
+            self.assertGreater(layer[222, ex, 3], 200)            # opaque in the middle
+            self.assertEqual(layer[222, ex - 22, 3], 0)           # not the white beside it
+            self.assertLess(np.abs(layer[222, ex + 7, :3] - IRIS).max(), 2)
+
+    def test_no_iris_no_gaze(self):
+        _, empty, geo = face()
+        found, note = gaze.irises(empty, geo)
+        self.assertEqual(found, [])
+        self.assertIn("iris", note)
+
+    def test_whites_and_room(self):
+        base, empty, geo = face()
+        found, _ = gaze.irises(base, geo)
+        wm = gaze.whites(empty, geo, [e["ellipse"][:2] for e in found])
+        self.assertTrue(wm[222, 140] and wm[222, 255] and wm[222, 160])
+        self.assertFalse(wm[222, 197])                            # skin between the eyes
+        rng = gaze.room(wm, [e["ellipse"] for e in found])
+        # 26 px half-width of the white, ~12 px of iris: room on both sides, alike
+        self.assertTrue(4 <= rng["left"] <= 12 and 4 <= rng["right"] <= 12, rng)
+        self.assertAlmostEqual(rng["left"], rng["right"], delta=1.5)
+        self.assertGreater(rng["up"], rng["down"])
+
+    def test_room_follows_the_roomier_eye(self):
+        base, empty, geo = face(iris_dx=8)                        # irises pushed right
+        found, _ = gaze.irises(base, geo)
+        wm = gaze.whites(empty, geo, [e["ellipse"][:2] for e in found])
+        rng = gaze.room(wm, [e["ellipse"] for e in found])
+        self.assertGreater(rng["left"], rng["right"])
+
+
+class EmptyCheck(unittest.TestCase):
+    def test_iris_still_there_is_an_error(self):
+        base_metrics = {"align_error": 50, "scale": 1.0, "scale_at_limit": False, "change_ratio": 0.4,
+                        "mouth_offset_px": 0, "tone_shift": 1, "leak": 0, "eye_open_ratio": 1.0,
+                        "locked_change": 0}
+        bad = checks.evaluate("eyes_empty", "eyes", {**base_metrics, "empty_white": 0.2})
+        self.assertFalse(bad["ok"])
+        self.assertTrue(any(p["code"] == "content" for p in bad["problems"]))
+        good = checks.evaluate("eyes_empty", "eyes", {**base_metrics, "empty_white": 0.9})
+        self.assertTrue(good["ok"], good)
+
+
+class PackAlpha(unittest.TestCase):
+    def test_rgba_layer_keeps_its_alpha(self):
+        import tempfile, json
+        from pathlib import Path
+        base = Image.new("RGB", (64, 64), SKIN)
+        iris = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        iris.paste(Image.new("RGBA", (10, 10), SKIN + (255,)), (20, 20))   # same colour as the base
+        with tempfile.TemporaryDirectory() as d:
+            m = pack("t", base, {"iris_l": iris}, out_root=Path(d))
+            self.assertEqual(m["layers"]["iris_l"], {"file": "iris_l.png", "x": 20, "y": 20, "w": 10, "h": 10})
+
+
+if __name__ == "__main__":
+    unittest.main()

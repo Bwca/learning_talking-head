@@ -88,12 +88,33 @@
       "w": 253,
       "h": 86
     },
+    "eyes_empty": {
+      "file": "eyes_empty.png",
+      "x": 154,
+      "y": 217,
+      "w": 247,
+      "h": 81
+    },
     "eyes_half": {
       "file": "eyes_half.png",
       "x": 150,
       "y": 213,
       "w": 257,
       "h": 86
+    },
+    "iris_l": {
+      "file": "iris_l.png",
+      "x": 194,
+      "y": 232,
+      "w": 43,
+      "h": 50
+    },
+    "iris_r": {
+      "file": "iris_r.png",
+      "x": 316,
+      "y": 224,
+      "w": 48,
+      "h": 55
     },
     "mouth_B": {
       "file": "mouth_B.png",
@@ -143,11 +164,32 @@
       "y": 343,
       "w": 81,
       "h": 57
+    },
+    "white_eyes_empty": {
+      "file": "white_eyes_empty.png",
+      "x": 178,
+      "y": 240,
+      "w": 198,
+      "h": 48
     }
   },
   "noBlink": [
     "angry",
     "sad",
     "surprised"
-  ]
+  ],
+  "gaze": {
+    "frame": "eyes_empty",
+    "mask": "white_eyes_empty",
+    "irises": [
+      "iris_l",
+      "iris_r"
+    ],
+    "range": {
+      "left": 6.3,
+      "right": 3.7,
+      "up": 5.2,
+      "down": 1.3
+    }
+  }
 }

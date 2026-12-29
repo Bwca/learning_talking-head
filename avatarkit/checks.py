@@ -37,6 +37,7 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
 F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
+EMPTY_WHITE_MIN = 0.6   # eyes_empty: share of the base's iris area that must be white
 OPEN_TOL = 0.02            # openness differences below this count as equal
 WIDTH_TOL = 0.03
 
@@ -131,6 +132,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                              "face (hands, hair) or the pose is different")
 
     # content: does the image show what the role says?
+    empty = metrics.get("empty_white")
+    if role_name == "eyes_empty" and empty is not None and empty < EMPTY_WHITE_MIN:
+        add("error", "content", f"the eyes still show their irises (only {empty:.0%} of the base's iris "
+                                "area is white); eyes_empty needs plain white eyeballs")
     eyes = metrics.get("eye_open_ratio")
     if eyes is not None:
         if role_name == "eyes_closed" and eyes > 0.25:

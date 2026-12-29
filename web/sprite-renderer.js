@@ -60,16 +60,50 @@ export class SpriteRenderer {
       ...this.expressions.map((n) => `exprm_${n}`),
       ...this.expressions.map((n) => `expr_${n}`),
     ];
-    // Stack order: expressions, speech mouths, eyes (half under closed), brows.
-    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_half', 'eyes_closed', 'brows_up']) {
+    // Stack order: expressions, speech mouths, the empty eye and its irises, blink
+    // frames (half under closed), brows.
+    const g = manifest.gaze;
+    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_empty', 'eyes_half', 'eyes_closed', 'brows_up']) {
       const box = manifest.layers[key];
       if (box) this.layers[key] = img(box.file, box);
+      if (key === 'eyes_empty' && box && g) this.gaze = this.irises(g, baseUrl);
     }
     // Resolve the viseme -> layer mapping against what this set actually has.
     this.mouthFor = {};
     for (const [vis, prefs] of Object.entries(MOUTH_FOR)) {
       this.mouthFor[vis] = prefs.find((k) => this.layers[k]) || null;
     }
+  }
+
+  // Moving eyes: the irises, cut from the base, drawn through the empty eye's whites
+  // (a CSS mask), so they slide under the lids. Shifted per frame by the gaze.
+  irises(g, baseUrl) {
+    const { width: W, height: H, layers: L } = this.m;
+    const mb = L[g.mask];
+    if (!mb || !g.irises.every((k) => L[k])) return null;
+    const wrap = document.createElement('div');
+    wrap.className = 'sprite-irises';
+    const url = `url("${baseUrl}${mb.file}")`;
+    Object.assign(wrap.style, {
+      left: `${(mb.x / W) * 100}%`, top: `${(mb.y / H) * 100}%`,
+      width: `${(mb.w / W) * 100}%`, height: `${(mb.h / H) * 100}%`,
+      maskImage: url, webkitMaskImage: url, opacity: 0,
+    });
+    const els = g.irises.map((k) => {
+      const b = L[k];
+      const el = document.createElement('img');
+      el.src = baseUrl + b.file;
+      el.alt = '';
+      el.draggable = false;
+      Object.assign(el.style, {
+        left: `${((b.x - mb.x) / mb.w) * 100}%`, top: `${((b.y - mb.y) / mb.h) * 100}%`,
+        width: `${(b.w / mb.w) * 100}%`,
+      });
+      wrap.append(el);
+      return { el, w: b.w, h: b.h };
+    });
+    this.rig.append(wrap);
+    return { wrap, els, range: g.range };
   }
 
   // Show exactly one layer of a group (or none, meaning the base shows through).
@@ -118,6 +152,21 @@ export class SpriteRenderer {
     else if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
     else if (st.blink > 0.25) eyes = half ? 'eyes_half' : st.blink > 0.45 && closed ? 'eyes_closed' : null;
     this.show(['eyes_half', 'eyes_closed'], eyes);
+    // The moving eyes replace the base's while no image expression (it brings its own
+    // eyes) and no blink frame (cut from the base, with the iris in the middle) shows.
+    if (this.gaze) {
+      const on = !expr && !eyes;
+      this.layers.eyes_empty.style.opacity = on ? 1 : 0;
+      this.gaze.wrap.style.opacity = on ? 1 : 0;
+      if (on) {
+        const r = this.gaze.range;
+        const gx = st.gazeX || 0, gy = st.gazeY || 0;
+        const dx = gx * (gx < 0 ? r.left : r.right), dy = gy * (gy < 0 ? r.up : r.down);
+        for (const { el, w, h } of this.gaze.els) {
+          el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)`;
+        }
+      }
+    }
     // Brows: a whole frame too. Faded in part-way, both pairs showed (the talking
     // level kept it at 10-30 %). An expression brings its own brows.
     this.show(['brows_up'], !expr && st.brow > 0.5 ? 'brows_up' : null);

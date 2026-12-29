@@ -18,7 +18,8 @@ for `run.sh`; `VOICE`, the Piper voice for `setup.sh` to download and the server
 `scripts/check_sync.py` (below).
 
 Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, and
-`?pose=D` freezes the mouth on one shape (handy for tuning).
+`?pose=D` freezes the mouth on one shape, and `?gaze=X,Y` holds the eyes looking one way
+(each −1 to 1; X right, Y down), both handy for tuning.
 
 ### Static demo (GitHub Pages)
 
@@ -64,7 +65,9 @@ browser ─► Web Audio playback + animation state from the cues (web/avatar.js
 - **Idle life**: random blinks (sometimes double), saccadic gaze, eye contact while talking
   with occasional glances away, breathing, noise-driven head sway that grows while
   speaking, and brows that rise on questions. They're shown as whole frames (half-closed
-  and closed eyes, raised brows) plus a subtle sway of the whole image.
+  and closed eyes, raised brows) plus a subtle sway of the whole image. With an
+  `eyes_empty` image (the face with plain white eyeballs), the irises move: they're cut
+  from the base and slide inside the empty eye's whites, under the lids.
 
 ### HTTP API
 
@@ -143,7 +146,7 @@ in the text.
 The current sets, each a base and edited variants made with an online image editor:
 
 - `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
-  (the editor couldn't draw one).
+  (the editor couldn't draw one), and her eyes move, from an `eyes_empty` edit of her base.
 - `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):
   built by hand following docs/workflow.md. Its mouth and eye images are normalized copies
   (originals in `originals/`); F's tooth was painted over by the pipeline, and its `l`
@@ -186,7 +189,7 @@ avatarkit/     image pipeline, python -m avatarkit (docs/avatar-pipeline.md)
 agent/         the avatar agent, Node.js (docs/agent.md)
 scripts/       setup.sh, run.sh, check_sync.py, build_demo.py (the static demo's speech),
                inpaint_crop.py and vision-server.sh (the agent's image generator and vision model)
-tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth
+tests/         Python tests: visemes, checks, brows, eyes, tongue and teeth, gaze
 ```
 
 Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --test`.
