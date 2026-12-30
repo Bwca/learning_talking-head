@@ -37,7 +37,9 @@ Follow [image-checklist.md](image-checklist.md). In short:
 - **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
 - **recommended**: mouth G (`f`/`v`);
 - **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions,
-  `eyes_empty` (plain white eyeballs) for moving eyes, and `no_brows` (no eyebrows) for
+  `eyes_empty` (plain white eyeballs) for moving eyes, `eyes_wide` and `eyes_squint` (the
+  same, wide open and narrowed) for expressions made from the moving parts, and
+  `no_brows` (no eyebrows) for
   the moving brows when hair crosses them
   `expr_<word>`. Without them, the build makes half-closed eyes, the `l` mouth and the
   moving brows from the set's other images.

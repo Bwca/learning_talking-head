@@ -54,6 +54,14 @@
       "file": "no_brows.jpg",
       "note": "agent: passed every check with no warnings",
       "by": {"provider": "rules", "model": null, "run": "2026-12-29T21:57:21.711Z"}
+    },
+    "eyes_wide": {
+      "file": "eyes_wide.jpg",
+      "note": "agent: passed every check with no warnings",
+      "by": {"provider": "rules", "model": null, "run": "2026-12-30T02:17:27.290Z"}
+    },
+    "eyes_squint": {
+      "skipped": "eyes_squint.jpg draws its own lowered brows onto the lids (grey, below where the brow finder looks), so the angry recipe showed two pairs of brows; to be redone with the brows unchanged"
     }
   }
 }

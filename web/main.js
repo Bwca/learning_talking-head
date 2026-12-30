@@ -157,6 +157,8 @@ $('expr-select').onchange = () => {
 async function useAvatar(name) {
   try {
     avatar.renderer = await SpriteRenderer.load($('sprite-stage'), name);
+    // ?faces=images: show expression images even where moving parts could make them
+    avatar.renderer.imagesOnly = new URLSearchParams(location.search).get('faces') === 'images';
   } catch (err) {
     $('status').textContent = `Error: ${err.message}`;
     return;

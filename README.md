@@ -20,7 +20,8 @@ for `run.sh`; `VOICE`, the Piper voice for `setup.sh` to download and the server
 Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, and
 `?pose=D` freezes the mouth on one shape, `?gaze=X,Y` holds the eyes looking one way
 (each −1 to 1; X right, Y down), and `?brows=R,T,S` holds the brows (each −1 to 1: raised,
-inner ends up, the right one higher), all handy for tuning.
+inner ends up, the right one higher), all handy for tuning. `?faces=images` shows the
+expression images even where moving parts could make the expression.
 
 ### Static demo (GitHub Pages)
 
@@ -144,13 +145,17 @@ How it works, and every check: [docs/avatar-pipeline.md](docs/avatar-pipeline.md
 `expr_<name>` images become expressions. Their eyes and brows stay while the avatar
 talks, and their mouth gives way to the speech mouths. Pick one in the **Expression**
 dropdown, or leave it on **auto**, which picks smile, sad, surprised or angry from keywords
-in the text.
+in the text. Sets with moving eyes and brows also get expressions made from those parts
+(recipes: an eye frame, a brow pose, a gaze), which keep the eyes alive; see
+[docs/avatar-pipeline.md](docs/avatar-pipeline.md), "Expression recipes".
 
 The current sets, each a base and edited variants made with an online image editor:
 
 - `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
   (the editor couldn't draw one), her eyes move, from an `eyes_empty` edit of her base,
-  and her brows move over a `no_brows` edit, behind her fringe.
+  her brows move over a `no_brows` edit, behind her fringe, and "surprised" is made from
+  an `eyes_wide` edit with moving irises. Her `eyes_squint` is skipped (it drew its own
+  brows onto the lids) until it's redone.
 - `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):
   built by hand following docs/workflow.md. Its mouth and eye images are normalized copies
   (originals in `originals/`); F's tooth was painted over by the pipeline, and its `l`

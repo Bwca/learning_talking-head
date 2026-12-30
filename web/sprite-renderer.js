@@ -13,6 +13,20 @@ const MOUTH_FOR = {
   H: ['mouth_H', 'mouth_C', 'mouth_B', 'mouth_D'],
 };
 const MOUTH_ORDER = ['mouth_B', 'mouth_G', 'mouth_C', 'mouth_H', 'mouth_E', 'mouth_F', 'mouth_D'];
+// The empty-eye frames the irises move in: at rest, wide open, squinting.
+const EYE_FRAMES = ['eyes_empty', 'eyes_wide', 'eyes_squint'];
+
+// Expressions made from the moving parts: an eye frame, the brows (raise, inner ends
+// up, the right one higher; -1..1 like ?brows=) and a gaze. Used when the set has the
+// parts. One with an eye frame replaces an expression image's eyes and brows (which
+// would freeze the eyes; its mouth still shows while silent). Brows alone are weaker
+// than a drawn expression, so those recipes are used only where there's no image.
+const RECIPES = {
+  surprised: { lids: 'eyes_wide', brow: 1 },
+  sad: { brow: 0.35, tilt: 1 },
+  angry: { lids: 'eyes_squint', brow: -1, tilt: -1 },
+  thinking: { brow: 0.45, side: 0.6, gaze: [0.55, -0.6] },
+};
 
 export class SpriteRenderer {
   static async load(container, name) {
@@ -53,23 +67,29 @@ export class SpriteRenderer {
 
     img(manifest.base);
     this.layers = {};
+    this.imagesOnly = false; // ?faces=images: expression images even where a recipe works
     // Expressions: expr_<n> is the upper face, exprm_<n> its mouth.
-    this.expressions = Object.keys(manifest.layers)
+    this.images = Object.keys(manifest.layers)
       .filter((k) => k.startsWith('expr_')).map((k) => k.slice(5)).sort();
     const exprKeys = [
-      ...this.expressions.map((n) => `exprm_${n}`),
-      ...this.expressions.map((n) => `expr_${n}`),
+      ...this.images.map((n) => `exprm_${n}`),
+      ...this.images.map((n) => `expr_${n}`),
     ];
-    // Stack order: expressions, speech mouths, the empty eye and its irises, blink
-    // frames (half under closed), then the face without brows, the brows and the hair
-    // in front of them.
+    // Stack order: expressions, speech mouths, the eye frames each with its irises,
+    // blink frames (half under closed), then the face without brows, the brows and
+    // the hair in front of them.
     const g = manifest.gaze;
     const br = manifest.brows;
     const browKeys = br ? [br.bare, ...br.brows.map((b) => b.layer), br.hair].filter(Boolean) : [];
-    for (const key of [...exprKeys, ...MOUTH_ORDER, 'eyes_empty', 'eyes_half', 'eyes_closed', ...browKeys]) {
+    this.gaze = null;
+    for (const key of [...exprKeys, ...MOUTH_ORDER, ...EYE_FRAMES, 'eyes_half', 'eyes_closed', ...browKeys]) {
       const box = manifest.layers[key];
       if (box) this.layers[key] = img(box.file, box);
-      if (key === 'eyes_empty' && box && g) this.gaze = this.irises(g, baseUrl);
+      const frame = g?.frames?.[key];
+      if (box && frame) {
+        const rig = this.irises(frame, g.irises, baseUrl);
+        if (rig) (this.gaze ??= {})[key] = rig;
+      }
     }
     this.brows = br && browKeys.every((k) => this.layers[k]) ? this.browRig(br) : null;
     // Resolve the viseme -> layer mapping against what this set actually has.
@@ -79,12 +99,12 @@ export class SpriteRenderer {
     }
   }
 
-  // Moving eyes: the irises, cut from the base, drawn through the empty eye's whites
+  // Moving eyes: the irises, cut from the base, drawn through an eye frame's whites
   // (a CSS mask), so they slide under the lids. Shifted per frame by the gaze.
-  irises(g, baseUrl) {
+  irises(frame, irises, baseUrl) {
     const { width: W, height: H, layers: L } = this.m;
-    const mb = L[g.mask];
-    if (!mb || !g.irises.every((k) => L[k])) return null;
+    const mb = L[frame.mask];
+    if (!mb || !irises.every((k) => L[k])) return null;
     const wrap = document.createElement('div');
     wrap.className = 'sprite-irises';
     const url = `url("${baseUrl}${mb.file}")`;
@@ -93,7 +113,7 @@ export class SpriteRenderer {
       width: `${(mb.w / W) * 100}%`, height: `${(mb.h / H) * 100}%`,
       maskImage: url, webkitMaskImage: url, opacity: 0,
     });
-    const els = g.irises.map((k) => {
+    const els = irises.map((k) => {
       const b = L[k];
       const el = document.createElement('img');
       el.src = baseUrl + b.file;
@@ -107,7 +127,24 @@ export class SpriteRenderer {
       return { el, w: b.w, h: b.h };
     });
     this.rig.append(wrap);
-    return { wrap, els, range: g.range };
+    return { wrap, els, range: frame.range };
+  }
+
+  // The recipe used for expression `n`, or null: one whose parts the set has, and
+  // (when there's an image for it) only one with an eye frame.
+  recipe(n) {
+    const r = RECIPES[n];
+    if (!r) return null;
+    const fits = (!r.lids || this.gaze?.[r.lids]) && (!r.gaze || this.gaze) &&
+      (!(r.brow || r.tilt || r.side) || this.brows);
+    if (!fits) return null;
+    if (this.images.includes(n) && (this.imagesOnly || !r.lids || !this.gaze?.eyes_empty)) return null;
+    return r;
+  }
+
+  /** Every expression this set can show: its images and the recipes it has parts for. */
+  get expressions() {
+    return [...new Set([...this.images, ...Object.keys(RECIPES).filter((n) => this.recipe(n))])].sort();
   }
 
   // Moving brows: each turns about its outer end, so the inner end rises (sad,
@@ -144,7 +181,17 @@ export class SpriteRenderer {
     const ew = st.expr || {};
     let expr = null, best = 0.5;
     for (const n of this.expressions) if ((ew[n] || 0) > best) { best = ew[n]; expr = n; }
-    this.show(this.expressions.map((n) => `expr_${n}`), expr && `expr_${expr}`);
+    const recipe = expr && this.recipe(expr);
+    const image = expr && !recipe && this.images.includes(expr) ? expr : null;
+    this.show(this.images.map((n) => `expr_${n}`), image && `expr_${image}`);
+    // the recipes' brows and gaze, blended by the expressions' weights (smooth moves)
+    const mix = { brow: 0, tilt: 0, side: 0, gx: 0, gy: 0 };
+    for (const [n, w] of Object.entries(ew)) {
+      const r = w > 0.01 && this.recipe(n);
+      if (!r) continue;
+      mix.brow += (r.brow || 0) * w; mix.tilt += (r.tilt || 0) * w; mix.side += (r.side || 0) * w;
+      if (r.gaze) { mix.gx += r.gaze[0] * w; mix.gy += r.gaze[1] * w; }
+    }
 
     // Mouth: sum the smoothed viseme weights per layer and show the strongest,
     // holding each frame at least a few ms so fast cues don't flicker.
@@ -162,28 +209,35 @@ export class SpriteRenderer {
     // At rest (not talking), an expression shows its own mouth, e.g. the grin.
     const restMouth = expr && !st.speaking && this.layers[`exprm_${expr}`] ? `exprm_${expr}` : null;
     const shown = this.mouth === 'base' ? restMouth : this.mouth;
-    this.show([...this.expressions.map((n) => `exprm_${n}`), ...MOUTH_ORDER], shown);
+    this.show([...this.images.map((n) => `exprm_${n}`), ...MOUTH_ORDER], shown);
 
     // Eyes: open -> half -> closed as discrete frames.
     const { eyes_half: half, eyes_closed: closed } = this.layers;
     // Blink frames are cut from the neutral face; expressions listed in noBlink
     // (brows pulled into the eye area) would be chopped by them, so don't blink then.
     let eyes = null;
-    if (expr && (this.m.noBlink || []).includes(expr)) eyes = null;
+    if (image && (this.m.noBlink || []).includes(image)) eyes = null;
     else if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
     else if (st.blink > 0.25) eyes = half ? 'eyes_half' : st.blink > 0.45 && closed ? 'eyes_closed' : null;
     this.show(['eyes_half', 'eyes_closed'], eyes);
-    // The moving eyes replace the base's while no image expression (it brings its own
-    // eyes) and no blink frame (cut from the base, with the iris in the middle) shows.
+    // The moving eyes replace the base's while no expression image (it brings its own
+    // eyes) and no blink frame (cut from the base, with the iris in the middle) shows:
+    // the recipe's eye frame if it has one, else the empty eye.
     if (this.gaze) {
-      const on = !expr && !eyes;
-      this.layers.eyes_empty.style.opacity = on ? 1 : 0;
-      this.gaze.wrap.style.opacity = on ? 1 : 0;
-      if (on) {
-        const r = this.gaze.range;
-        const gx = st.gazeX || 0, gy = st.gazeY || 0;
+      const on = !image && !eyes;
+      const want = recipe?.lids || 'eyes_empty';
+      const frame = on && this.gaze[want] ? want : null;
+      for (const [name, rig] of Object.entries(this.gaze)) {
+        const vis = name === frame ? 1 : 0;
+        this.layers[name].style.opacity = vis;
+        rig.wrap.style.opacity = vis;
+      }
+      if (frame) {
+        const r = this.gaze[frame].range;
+        const clamp1 = (v) => Math.max(-1, Math.min(1, v));
+        const gx = clamp1((st.gazeX || 0) + mix.gx), gy = clamp1((st.gazeY || 0) + mix.gy);
         const dx = gx * (gx < 0 ? r.left : r.right), dy = gy * (gy < 0 ? r.up : r.down);
-        for (const { el, w, h } of this.gaze.els) {
+        for (const { el, w, h } of this.gaze[frame].els) {
           el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)`;
         }
       }
@@ -191,16 +245,16 @@ export class SpriteRenderer {
     // Brows: the base's own, moved, over the face without them. An image expression
     // brings its own brows, so they're hidden then.
     if (this.brows) {
-      const on = !expr;
+      const on = !image;
       for (const k of this.brows.keys) this.layers[k].style.opacity = on ? 1 : 0;
       const r = this.brows.range;
       for (const { el, h, inward, right } of this.brows.brows) {
         el.style.opacity = on ? 1 : 0;
         if (!on) continue;
-        const side = st.browSide || 0;
-        const raise = (st.brow || 0) * (1 + (right ? side : -side));
+        const side = (st.browSide || 0) + mix.side;
+        const raise = Math.max(-1, Math.min(1.3, (st.brow || 0) + mix.brow)) * (1 + (right ? side : -side));
         const dy = raise > 0 ? -raise * r.up : -raise * r.down;
-        const deg = (st.browTilt || 0) * r.tilt * inward;
+        const deg = Math.max(-1, Math.min(1, (st.browTilt || 0) + mix.tilt)) * r.tilt * inward;
         el.style.transform = `translate(0, ${((dy / h) * 100).toFixed(2)}%) rotate(${deg.toFixed(2)}deg)`;
       }
     }

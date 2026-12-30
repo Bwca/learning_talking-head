@@ -39,6 +39,8 @@ with a prompt describing each one.
 | `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth (made from `mouth_C` when no image is accepted) |
 | `eyes_half` | eyes | no | smoother blinks (made from the base and `eyes_closed` when no image is accepted) |
 | `eyes_empty` | eyes | no | moving eyes: the face with plain white eyeballs; the base's irises slide inside it (see "Moving eyes") |
+| `eyes_wide` | eyes | no | the same, opened wide: the eye frame of the "surprised" recipe, irises moving in it |
+| `eyes_squint` | eyes | no | the same, narrowed: the eye frame of the "angry" recipe, irises moving in it |
 | `brows_up` | brows | automatic | how far the brows rise on questions; the brows themselves are the base's, moved by the page (an image only sets how far) |
 | `no_brows` | brows | no | moving brows: the face with no eyebrows, which they're drawn on (without it skin is painted in; see "Moving brows") |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
@@ -132,8 +134,8 @@ web/sprites/<name>/
                     base itself), eyes_closed, eyes_half, and per expression
                     expr_<name> (eyes and brows) and exprm_<name> (its mouth); the
                     moving brows brows_bare, brow_l, brow_r and (with hair over them)
-                    brows_hair; with eyes_empty also eyes_empty, iris_l, iris_r and
-                    white_eyes_empty
+                    brows_hair; with eyes_empty (and eyes_wide, eyes_squint) also
+                    those frames, iris_l, iris_r and a white_<frame> mask for each
   manifest.json
 web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 ```
@@ -141,8 +143,8 @@ web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 `manifest.json` holds `name`, `width` and `height` (of `base.png`), `base`, and `layers`:
 for each layer its `file` and its place on the base, `x`, `y`, `w`, `h`, since a layer is
 cropped to the area it changes. Also `noBlink` (see below), `gaze` when the eyes move
-(`frame`, `mask`, `irises`, and `range`: how many pixels the irises may move `left`,
-`right`, `up` and `down`), `brows` when the brows move (`bare`, `hair` if any, `brows`:
+(`irises`, and `frames`: per eye frame its white `mask` and `range`, how many pixels
+the irises may move `left`, `right`, `up` and `down` in it), `brows` when the brows move (`bare`, `hair` if any, `brows`:
 each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
 `up` and `down` in pixels, `tilt` in degrees), and, if `avatar.json` has one, `persona`.
 Most layers get their transparency from where they differ from the base; the iris, mask,
@@ -212,8 +214,8 @@ its own part of the face, and everything else always comes from the base:
 | `mouth_H` without an image | inside of C's opening | everything else, as C |
 | `mouth_F` with teeth showing | the teeth, painted dark | everything else, as drawn |
 | `eyes_half` without an image | the upper lid's line work, lowered | everything else, as the base |
-| `eyes_empty` | lids, lashes, the whites (taken whole) | brows, including the image's own |
-| irises (with `eyes_empty`) | nothing is copied | cut from the base |
+| `eyes_empty`, `eyes_wide`, `eyes_squint` | lids, lashes, the whites (taken whole) | brows, including the image's own |
+| irises (with those frames) | nothing is copied | cut from the base |
 | expressions | brows (taken whole over both images' brows), eyes, mouth | everything outside those regions |
 
 **Moving brows** (`avatarkit/brows.py`). The page draws, over the base, the face without
@@ -280,7 +282,11 @@ the empty eye's whites, so they slide under the lids rather than over them.
 - **The empty eye** is the role's transplant with two changes: inside the aligned image's
   whites, its pixels are taken whole (the transplant takes only strong changes, which
   left a pale ring of the old iris), and the image's own brows are left out (an angry
-  squint's brows sit lower than where the base's are guarded).
+  squint's brows sit lower than where the base's are guarded). The lid line and lashes,
+  within 16 k above the frame's whites, are never taken for brows: a wide-open eye's
+  lashes reach into the brow finder's box, and its lid line was erased with them.
+  Eye frames aren't cut under the base's brows either, as blinks are: a wide-open lid
+  can reach higher.
 - **The irises are cut from the base.** Under the lid line (its lower edge fitted as one
   curve, so a dark band at the top of the iris isn't taken for it) and inside the eye's
   outline, the white is the unsaturated part and the iris the coloured one. An ellipse is
@@ -290,13 +296,40 @@ the empty eye's whites, so they slide under the lids rather than over them.
 - **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
   iris close to an inner corner slides partly under it. Up is a fifth of the iris's
   height; down stays small (5 %), since it would show the made-up top.
-- The build's `gaze` entry gets an `auto` note with the range; `female` has 6.3 px left,
-  3.7 px right, 5.2 px up. Without `eyes_empty`, or if no iris is found, the eyes stay
-  still.
+- **Other eye frames.** `eyes_wide` and `eyes_squint` are made the same way, each with
+  its own white mask and range, so the irises move inside wide-open or narrowed eyes
+  too. The page shows one frame at a time: the empty eye, or the frame of the recipe
+  showing (see "Expression recipes").
+- The build's `gaze` entry gets an `auto` note with the ranges; `female` has 6.3 px left,
+  3.7 px right, 5.2 px up in `eyes_empty`, and 10.5 / 9.9 / 5.2 px in `eyes_wide`.
+  Without an eye frame, or if no iris is found, the eyes stay still.
 
 Making `eyes_empty` in a first, automatic version (painting the iris out with the
 white's colour, row by row) left stripes and stark patches; a real empty eye is what
 makes it clean.
+
+**Expression recipes** (on the page, `RECIPES` in `web/sprite-renderer.js`): expressions
+made from the moving parts, an eye frame, a brow pose and a gaze:
+
+| recipe | eye frame | brows | gaze |
+|---|---|---|---|
+| surprised | `eyes_wide` | raised | — |
+| sad | — | a little up, inner ends up | — |
+| angry | `eyes_squint` | down, inner ends down | — |
+| thinking | — | a little up, the right one more | up and to the side |
+
+A recipe is offered when the set has its parts. One with an eye frame replaces the
+expression image's eyes and brows, which would freeze the eyes; the image's mouth
+still shows while the avatar is silent. Brows alone looked much weaker than a drawn
+expression (`female`'s sad), so a recipe without an eye frame is used only where there's
+no image. `?faces=images` shows the images anyway, for comparison. On `female` today:
+surprised is the recipe; sad, angry and thinking are the images.
+
+`female`'s `eyes_squint.jpg` is skipped: the editor drew lowered grey brows right onto
+the lids, below where the brow finder looks, so angry showed two pairs of brows.
+Painting them out left blocks and faint lashes of the base, and a squint made by
+lowering the empty eye's lid (as for `eyes_half`) read as sleepy, not angry. It needs
+redoing with the brows unchanged.
 
 **Brows drawn low** (bald-dude's reach 20 k above the eye) used to be missed:
 `find_brows` threw out any shape touching the bottom of its search box, as lashes. Now a
@@ -374,9 +407,12 @@ The **content** checks are colour heuristics, not image understanding:
 
 - `eye_open_ratio`: how much eye white and iris is visible, relative to the base.
   `eyes_closed` must be below 0.25. `eyes_half` must be at most 0.88 (warn above 0.7).
-- `empty_white`: for `eyes_empty`, the share of the base's visible iris that is white in
-  the result. Below 0.6 is an error (the eyes still show irises). `female`'s: 0.89; the
-  base itself offered as `eyes_empty`: 0.08.
+- `iris_left`: for the eye frames, how much of the base's iris colour is still there,
+  where its iris is (lid shading and lashes don't match it). Above 0.3 is an error (the
+  eyes still show irises). `female`'s frames: 0.00–0.05; the base itself: 1.0.
+- `open_area`: an eye frame's opening (its whites) over the base's (whites and iris).
+  `eyes_wide` must be at least 1.15; `eyes_squint` between 0.25 and 0.85 (narrower, but
+  not closed). `female`'s: empty 1.12, wide 1.49, squint 0.68.
 - `brows_left`: for `no_brows`, how much brow the brow finder still sees in the image,
   as a share of the base's. Above 0.3 is an error (the brows are still there).
   `female`'s: 0.0; the base itself: 1.0.

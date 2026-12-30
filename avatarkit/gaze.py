@@ -171,6 +171,18 @@ def without_own_brows(mask: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) 
     squint's are pulled down, below where the base's are guarded)."""
     k = geo.k
     b = find_brows(aligned, geo)
+    # a wide-open eye's lashes reach far up into the finder's box and join its finds:
+    # the lid line and lashes, within 16 k above the frame's whites, are never brows
+    yy = np.arange(b.shape[0])[:, None]
+    for c in (geo.lm.eye_left, geo.lm.eye_right):
+        wm = whites(aligned, geo, [c])
+        cols = np.nonzero(wm.any(axis=0))[0]
+        if cols.size < 10 * k:
+            continue
+        tops = np.array([np.nonzero(wm[:, x])[0].min() for x in cols], np.float32)
+        x0, x1 = max(0, int(cols.min() - 14 * k)), min(b.shape[1], int(cols.max() + 14 * k))
+        top = np.interp(np.arange(x0, x1), cols, tops)[None, :]
+        b[:, x0:x1] &= ~(yy > top - 16 * k)
     if not b.any():
         return mask
     grown = Image.fromarray((b * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(3 * k) * 2 + 1))
@@ -198,3 +210,37 @@ def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
     ry = float(np.mean([e[3] for e in ellipses]))
     return {"left": round(0.65 * float(max(left or [0])), 1), "right": round(0.65 * float(max(right or [0])), 1),
             "up": round(0.2 * ry, 1), "down": round(0.05 * ry, 1)}
+
+
+def frame_measures(base: np.ndarray, frame: np.ndarray, geo: FaceGeometry) -> dict:
+    """What an eye frame shows, against the base (the content checks of the frames):
+
+    iris_left: how much of the base's iris colour is still there, where its iris is
+        (an "empty" eye that still shows its irises: about 1; empty ones under 0.05).
+    open_area: the frame's eye opening (its whites) over the base's (whites and iris).
+        Wide eyes are larger, a squint smaller, closed eyes 0.
+    Colour tests, matched to the base's iris colour: lid shading and lashes aren't iris.
+    """
+    found, _ = irises(base, geo)
+    if not found:
+        return {}
+    skin = skin_colour(base, geo)
+    area = np.zeros(base.shape[:2], bool)
+    for e in found:
+        area |= e["visible"]
+
+    def coloured(a):
+        return area & (_sat(a) > 0.25) & (np.abs(a - skin).max(axis=2) > 40)
+
+    ref = coloured(base)
+    if ref.sum() < 20:
+        return {}
+    colour = np.median(base[ref], axis=0)
+
+    def iris_px(a):
+        return coloured(a) & (np.abs(a - colour).max(axis=2) < 40)
+
+    centres = [e["ellipse"][:2] for e in found]
+    base_open = whites(base, geo, centres) | area
+    return {"iris_left": round(float(iris_px(frame).sum() / max(1, iris_px(base).sum())), 2),
+            "open_area": round(float(whites(frame, geo, centres).sum() / max(1, base_open.sum())), 2)}

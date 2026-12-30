@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 23  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 32  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -81,7 +81,8 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     layers, metrics_all = {}, {}
     aligned_path = cdir / f"{role_name}.{key}.aligned.png"
     for layer_key, region in outs:
-        t = transplant(base, var, geo, region, alignment=alignment, nudge=nudge)
+        t = transplant(base, var, geo, region, alignment=alignment, nudge=nudge,
+                       guard_brows=layer_key not in GAZE_FRAMES)
         if layer_key == "mouth_F" and t.metrics.get("teeth_share", 0) > checks.F_TEETH_WARN:
             # F shows no teeth (Rhubarb): paint the opening dark rather than reject the image
             fixed, share = hide_teeth(np.asarray(t.image, dtype=np.float32), geo)
@@ -89,7 +90,8 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
                 t.image = Image.fromarray(np.clip(fixed, 0, 255).astype(np.uint8))
                 t.metrics["teeth_hidden"] = share
         if layer_key in GAZE_FRAMES:
-            t.image, t.metrics["empty_white"] = gaze_frame(np.asarray(base, np.float32), t, geo)
+            t.image, measures = gaze_frame(np.asarray(base, np.float32), t, geo)
+            t.metrics.update(measures)
         if layer_key == "no_brows":
             t.image, t.metrics["brows_left"] = bare_frame(np.asarray(base, np.float32), t, geo)
         p = cdir / f"{layer_key}.{key}.png"
@@ -106,53 +108,54 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     return result
 
 
-GAZE_FRAMES = ("eyes_empty",)   # eye frames with blank whites, for the moving irises
+# eye frames with blank whites, for the moving irises: at rest, wide open, squinting
+GAZE_FRAMES = ("eyes_empty", "eyes_wide", "eyes_squint")
 
 
-def gaze_frame(base: np.ndarray, t, geo: FaceGeometry) -> tuple[Image.Image, float]:
+def gaze_frame(base: np.ndarray, t, geo: FaceGeometry) -> tuple[Image.Image, dict]:
     """An empty-eye layer: its whites taken whole (no pale ring of the old iris), the
-    image's own brows left out. Returns it and how much of the base's iris it covers
-    with white (the content check: an "empty" eye that still shows the iris)."""
+    image's own brows left out. Returns it and what it shows (gaze.frame_measures: the
+    content checks)."""
     comp = np.asarray(t.image, np.float32)
     al = np.asarray(t.aligned, np.float32)
     comp = gaze.take_whites(comp, al, geo)
     keep = gaze.without_own_brows(np.ones(comp.shape[:2], np.float32), al, geo)[..., None]
     comp = comp * keep + base * (1 - keep)
-    found, _ = gaze.irises(base, geo)
-    share = 0.0
-    if found:
-        wm = gaze.whites(comp, geo, [e["ellipse"][:2] for e in found])
-        iris = np.zeros_like(wm)
-        for e in found:
-            iris |= e["visible"]
-        share = round(float((wm & iris).sum() / max(1, iris.sum())), 2)
-    return Image.fromarray(np.clip(comp, 0, 255).astype(np.uint8)), share
+    return Image.fromarray(np.clip(comp, 0, 255).astype(np.uint8)), gaze.frame_measures(base, comp, geo)
 
 
-def gaze_layers(cfg: AvatarConfig, base: Image.Image, empty: Image.Image) -> tuple[dict, dict | None, str]:
-    """The moving-eye layers, made from the base and the eyes_empty layer: the two
-    irises and the mask of the empty eye's whites they're drawn through, plus the
-    manifest's `gaze` entry (how far they may move). ({}, None, why) when not possible."""
+def gaze_layers(cfg: AvatarConfig, base: Image.Image, frames: dict[str, Image.Image]
+                ) -> tuple[dict, dict | None, str]:
+    """The moving-eye layers, made from the base and the empty-eye frames (eyes_empty,
+    eyes_wide, eyes_squint, whichever the set has): the two irises, and per frame the
+    mask of its whites they're drawn through, plus the manifest's `gaze` entry (per
+    frame, how far they may move). ({}, None, why) when not possible."""
     geo = _require_landmarks(cfg)
     b = np.asarray(base, np.float32)
     found, why = gaze.irises(b, geo)
     if not found:
         return {}, None, f"the eyes stay still: {why}"
-    face = np.asarray(empty.convert("RGB"), np.float32)
-    wm = gaze.whites(face, geo, [e["ellipse"][:2] for e in found])
-    if wm.sum() < 100 * geo.k ** 2:
-        return {}, None, "the eyes stay still: no white found in eyes_empty"
-    rng = gaze.room(wm, [e["ellipse"] for e in found])
-    white = np.zeros((*wm.shape, 4), np.uint8)
-    white[..., :3] = 255
-    soft = Image.fromarray((wm * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
-    white[..., 3] = np.asarray(soft)
-    layers = {"white_eyes_empty": Image.fromarray(white, "RGBA")}
+    layers, entry_frames, said = {}, {}, []
+    for name, img in frames.items():
+        face = np.asarray(img.convert("RGB"), np.float32)
+        wm = gaze.whites(face, geo, [e["ellipse"][:2] for e in found])
+        if wm.sum() < 100 * geo.k ** 2:
+            said.append(f"no white found in {name}")
+            continue
+        rng = gaze.room(wm, [e["ellipse"] for e in found])
+        white = np.zeros((*wm.shape, 4), np.uint8)
+        white[..., :3] = 255
+        soft = Image.fromarray((wm * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+        white[..., 3] = np.asarray(soft)
+        layers[f"white_{name}"] = Image.fromarray(white, "RGBA")
+        entry_frames[name] = {"mask": f"white_{name}", "range": rng}
+        said.append(f"{name}: {rng['left']:g} px left, {rng['right']:g} px right, {rng['up']:g} px up")
+    if not entry_frames:
+        return {}, None, "the eyes stay still: " + "; ".join(said)
     for side, e in zip("lr", found):
         layers[f"iris_{side}"] = Image.fromarray(np.clip(e["layer"], 0, 255).astype(np.uint8), "RGBA")
-    entry = {"frame": "eyes_empty", "mask": "white_eyes_empty", "irises": ["iris_l", "iris_r"], "range": rng}
-    return layers, entry, (f"made from the base's irises and eyes_empty: they move {rng['left']:g} px left, "
-                           f"{rng['right']:g} px right, {rng['up']:g} px up")
+    entry = {"frames": entry_frames, "irises": ["iris_l", "iris_r"]}
+    return layers, entry, "made from the base's irises; they move in " + "; ".join(said)
 
 
 BROW_LIFT = (2.0, 6.0, 14.0)   # in eye-distance units (k): least, default, most
@@ -447,8 +450,9 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
         if e_img is not None:
             layers["eyes_half"] = e_img
     gaze_entry = None
-    if "eyes_empty" in layers:
-        g_layers, gaze_entry, note = gaze_layers(cfg, base, layers["eyes_empty"])
+    gaze_frames = {f: layers[f] for f in GAZE_FRAMES if f in layers}
+    if gaze_frames:
+        g_layers, gaze_entry, note = gaze_layers(cfg, base, gaze_frames)
         layers.update(g_layers)
         report["gaze"] = {"ok": gaze_entry is not None, "made": sorted(g_layers),
                           "problems": [{"level": "info", "code": "auto", "message": note}]}

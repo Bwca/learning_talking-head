@@ -725,8 +725,11 @@ def brow_zone(base: np.ndarray, al: np.ndarray, geo: FaceGeometry) -> np.ndarray
 
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
-               feather_r: float = 5.0) -> Transplant:
-    """Copy `region` of `variant` onto `base`. Returns the composite and quality metrics."""
+               feather_r: float = 5.0, guard_brows: bool = True) -> Transplant:
+    """Copy `region` of `variant` onto `base`. Returns the composite and quality metrics.
+    `guard_brows`: eye regions stop under the base's brows (blinks); eye frames that
+    leave out their own brows otherwise (gaze.without_own_brows) and open wider than the
+    base don't."""
     if variant.size != base.size:
         variant = variant.resize(base.size, Image.LANCZOS)
     region_m = ellipse_mask(base.size, geo.ellipses(region))
@@ -772,7 +775,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     m = feather(region_m * changed, feather_r * k)
     if region == "mouth":
         m = mouth_layer_mask(m, geo, base_np, al)
-    elif region == "eyes":
+    elif region == "eyes" and guard_brows:
         m = m * brow_guard(base_np, geo)
     elif region == "upper":
         m = np.maximum(m, brow_zone(base_np, al, geo))

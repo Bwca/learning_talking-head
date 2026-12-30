@@ -37,7 +37,9 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
 F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
-EMPTY_WHITE_MIN = 0.6   # eyes_empty: share of the base's iris area that must be white
+IRIS_LEFT_MAX = 0.3     # eye frames (eyes_empty, eyes_wide, eyes_squint): iris colour left
+WIDE_OPEN_MIN = 1.15    # eyes_wide: eye opening over the base's
+SQUINT_OPEN = (0.25, 0.85)   # eyes_squint: narrower than the base, still open
 BROWS_LEFT_MAX = 0.3    # no_brows: brow left in it, as a share of the base's brows
 OPEN_TOL = 0.02            # openness differences below this count as equal
 WIDTH_TOL = 0.03
@@ -133,10 +135,16 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                              "face (hands, hair) or the pose is different")
 
     # content: does the image show what the role says?
-    empty = metrics.get("empty_white")
-    if role_name == "eyes_empty" and empty is not None and empty < EMPTY_WHITE_MIN:
-        add("error", "content", f"the eyes still show their irises (only {empty:.0%} of the base's iris "
-                                "area is white); eyes_empty needs plain white eyeballs")
+    iris = metrics.get("iris_left")
+    if iris is not None and iris > IRIS_LEFT_MAX:
+        add("error", "content", f"the eyes still show their irises ({iris:.0%} of the base's iris colour); "
+                                f"{role_name} needs plain white eyeballs")
+    opening = metrics.get("open_area")
+    if opening is not None and role_name == "eyes_wide" and opening < WIDE_OPEN_MIN:
+        add("error", "content", f"the eyes aren't wider than the base's (opening {opening:.0%} of it)")
+    if opening is not None and role_name == "eyes_squint" and not SQUINT_OPEN[0] <= opening <= SQUINT_OPEN[1]:
+        shown = "closed" if opening < SQUINT_OPEN[0] else "not narrower than the base's"
+        add("error", "content", f"the eyes are {shown} (opening {opening:.0%} of the base's); a squint narrows them")
     left = metrics.get("brows_left")
     if role_name == "no_brows" and left is not None and left > BROWS_LEFT_MAX:
         add("error", "content", f"the brows are still there ({left:.0%} of the base's); no_brows needs "

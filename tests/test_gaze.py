@@ -70,16 +70,61 @@ class Irises(unittest.TestCase):
         self.assertGreater(rng["left"], rng["right"])
 
 
-class EmptyCheck(unittest.TestCase):
+def frame(ry):
+    """Empty (all white) eyes opened to half-height ry (the base's: 12)."""
+    img = np.zeros((400, 400, 3), np.float32) + SKIN
+    yy, xx = np.mgrid[0:400, 0:400]
+    for ex in (140, 255):
+        e = ((xx - ex) / 26.0) ** 2 + ((yy - 220) / ry) ** 2
+        img[e <= 1] = WHITE
+        img[(e > 1) & (e <= 1.5) & (yy < 220)] = INK
+    return img
+
+
+class FrameMeasures(unittest.TestCase):
+    def test_iris_left_and_opening(self):
+        base, empty, geo = face()
+        same = gaze.frame_measures(base, base, geo)
+        self.assertGreater(same["iris_left"], 0.9)                # the base itself: irises there
+        m = gaze.frame_measures(base, empty, geo)
+        self.assertLess(m["iris_left"], 0.05)
+        self.assertAlmostEqual(m["open_area"], 1.0, delta=0.1)
+        self.assertGreater(gaze.frame_measures(base, frame(17), geo)["open_area"], 1.3)   # wide
+        self.assertLess(gaze.frame_measures(base, frame(7), geo)["open_area"], 0.7)       # squint
+
+
+class OwnBrows(unittest.TestCase):
+    def test_wide_eye_keeps_its_lashes_but_not_its_brows(self):
+        _, _, geo = face()
+        img = frame(24)                                          # the white's top at 196
+        for ex in (140, 255):
+            img[183:196, ex - 20:ex + 20] = INK                  # lashes 13 k up, into the brow box
+            img[158:164, ex - 35:ex + 35] = (70, 45, 45)         # the frame's own brows
+        keep = gaze.without_own_brows(np.ones(img.shape[:2], np.float32), img, geo)
+        self.assertGreater(keep[188, 140], 0.95)                 # lashes stay
+        self.assertLess(keep[161, 140], 0.1)                     # brows go
+
+
+class FrameChecks(unittest.TestCase):
+    base_metrics = {"align_error": 50, "scale": 1.0, "scale_at_limit": False, "change_ratio": 0.4,
+                    "mouth_offset_px": 0, "tone_shift": 1, "leak": 0, "eye_open_ratio": 1.0,
+                    "locked_change": 0}
+
+    def verdict(self, role, **m):
+        return checks.evaluate(role, "eyes", {**self.base_metrics, **m})
+
     def test_iris_still_there_is_an_error(self):
-        base_metrics = {"align_error": 50, "scale": 1.0, "scale_at_limit": False, "change_ratio": 0.4,
-                        "mouth_offset_px": 0, "tone_shift": 1, "leak": 0, "eye_open_ratio": 1.0,
-                        "locked_change": 0}
-        bad = checks.evaluate("eyes_empty", "eyes", {**base_metrics, "empty_white": 0.2})
+        bad = self.verdict("eyes_empty", iris_left=0.9, open_area=1.0)
         self.assertFalse(bad["ok"])
         self.assertTrue(any(p["code"] == "content" for p in bad["problems"]))
-        good = checks.evaluate("eyes_empty", "eyes", {**base_metrics, "empty_white": 0.9})
-        self.assertTrue(good["ok"], good)
+        self.assertTrue(self.verdict("eyes_empty", iris_left=0.02, open_area=1.1)["ok"])
+
+    def test_wide_must_be_wider_and_squint_narrower(self):
+        self.assertTrue(self.verdict("eyes_wide", iris_left=0, open_area=1.5)["ok"])
+        self.assertFalse(self.verdict("eyes_wide", iris_left=0, open_area=1.1)["ok"])
+        self.assertTrue(self.verdict("eyes_squint", iris_left=0, open_area=0.6)["ok"])
+        self.assertFalse(self.verdict("eyes_squint", iris_left=0, open_area=1.0)["ok"])
+        self.assertFalse(self.verdict("eyes_squint", iris_left=0, open_area=0.0)["ok"])   # closed
 
 
 class PackAlpha(unittest.TestCase):
