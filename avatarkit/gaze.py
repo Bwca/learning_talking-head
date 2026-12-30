@@ -9,7 +9,7 @@ Cutting the iris: below the lid line (its lower edge fitted as one smooth curve,
 dark band at the top of the iris isn't mistaken for it) and inside the eye's outline,
 the white is the unsaturated part and the iris the coloured one. An ellipse is fitted
 to the iris, which brings its outline and highlights with it; its top, hidden under
-the lid, is completed with the colour of its top band, so it can move without showing
+the lid, is drawn in from its own colours (see _complete_top), so it can move without showing
 a flat cut. Everything is measured in eye-distance units (k), as elsewhere.
 """
 
@@ -59,6 +59,114 @@ def _eye_box(geo: FaceGeometry, ex: float, ey: float, shape) -> tuple[int, int, 
     k = geo.k
     h, w = shape[:2]
     return (max(0, int(ex - 40 * k)), max(0, int(ey - 28 * k)), min(w, int(ex + 40 * k)), min(h, int(ey + 26 * k)))
+
+
+def _hue(arr: np.ndarray) -> np.ndarray:
+    """Hue in degrees (0-360) of RGB pixels (..., 3)."""
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    mx, mn = arr.max(axis=-1), arr.min(axis=-1)
+    d = np.maximum(mx - mn, 1e-3)
+    h = np.where(mx == r, (g - b) / d % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4))
+    return h * 60
+
+
+def _spread(rgb: np.ndarray, known: np.ndarray, todo: np.ndarray) -> np.ndarray:
+    """rgb with the `todo` pixels filled from their known neighbours, ring by ring inwards."""
+    out, known = rgb.copy(), known.copy()
+    todo = todo & ~known
+    while todo.any():
+        acc = np.zeros_like(out)
+        n = np.zeros(known.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            k_ = np.roll(known, (dy, dx), axis=(0, 1))
+            acc += np.roll(out * known[..., None], (dy, dx), axis=(0, 1))
+            n += k_
+        step = todo & (n > 0)
+        if not step.any():
+            break
+        out[step] = acc[step] / n[step][:, None]
+        known |= step
+        todo &= ~step
+    return out
+
+
+def _complete_top(base: np.ndarray, rgb: np.ndarray, visible: np.ndarray, ell: np.ndarray, dist: np.ndarray,
+                  cy: float, ry: float, k: float) -> tuple[np.ndarray, np.ndarray]:
+    """The iris with its top, hidden under the lid, drawn in: (colour, alpha 0-1).
+
+    Wide-open eyes show it. A flat cap with a straight edge read as a cut, with the lid's
+    line and reddish shading, and some of the eye's white, along its edges. So what is
+    kept is what is clearly iris: its colour (by hue), dark pixels (pupil, line work)
+    and highlights away from its edge, and the small gaps they enclose. The rest inside
+    the outline, down to a little past the middle, is drawn in with the iris's own top
+    colour, a little darker towards the top (anime irises are darkest there), and the
+    outline ring is redrawn round it in the darker shade it has where it shows.
+    """
+    h, w = visible.shape
+    yy = np.arange(h)[:, None]
+    sat, lum = _sat(base), base.mean(axis=2)
+    hue = _hue(base)
+    colour = visible & (sat > 0.25)
+    if colour.sum() < 10:
+        return rgb, visible.astype(np.float32)
+    h0 = float(np.median(hue[colour]))
+    near = np.abs((hue - h0 + 180) % 360 - 180) < 30
+    top_band = yy < cy - 0.35 * ry
+    inner = dist <= -2.0 * k
+    keep = visible & (
+        (near & (sat > 0.2)) |
+        ((lum < 0.3 * 255) & inner & ~top_band & (near | (sat < 0.3))) |
+        ((lum > 0.9 * 255) & (sat < 0.12) & inner))
+    # the iris's main body, with the small gaps it encloses (anti-aliased edges)
+    keep = _nearest_big(keep, (float(np.nonzero(ell.any(axis=0))[0].mean()), cy), 10) | \
+        (keep & ~top_band & inner)
+    low = yy >= cy + 0.3 * ry               # the lower part shows in the base as it is
+    keep = (_fill_holes(keep) | low) & visible
+    # but not the lid's reddish strokes it encloses, nor the eye's white at its edge
+    white = (sat < 0.1) & (lum > 0.8 * 255)
+    edge_white = np.zeros_like(white)
+    for comp in _components(white):
+        if (~ell[comp[:, 0], comp[:, 1]]).any():          # runs on out of the iris: the eye's white
+            edge_white[comp[:, 0], comp[:, 1]] = True
+    keep &= ~edge_white
+    hidden = ell & ~keep & ~low
+    # the lid's reddish strokes the iris encloses are painted over from around them
+    patch = keep & ~low & ~near & (sat > 0.15) & (lum > 0.15 * 255)
+    keep &= ~patch
+    # where the iris is drawn narrower than its ellipse, low down, it is drawn out to it
+    pale = (sat < 0.15) & (lum > 0.45 * 255)
+    gap = ell & low & (~keep | (pale & (dist > -4 * k)))
+    keep &= ~gap
+    out = rgb.copy()
+    band = keep & near & (sat > 0.2) & (yy < cy - 0.2 * ry)
+    if band.sum() < 5:
+        band = keep & near & (sat > 0.2)
+    top_colour = np.median(base[band], axis=0)
+    ytop = cy - ry
+    shade = 0.82 + 0.18 * np.clip((yy - ytop) / max(1.0, 0.65 * ry), 0, 1)
+    out[hidden] = np.broadcast_to(top_colour[None, None, :] * shade[..., None], (h, w, 3))[hidden]
+    ring = (dist > -1.5 * k) & (dist <= 0.5)
+    shown_ring = ring & keep & (yy > cy)
+    if shown_ring.sum() > 5:
+        dark = base[shown_ring][lum[shown_ring] <= np.percentile(lum[shown_ring], 40)]
+        out[ring & (hidden | gap)] = np.median(dark, axis=0)
+    # filled from the clean iris around them, not from pale anti-aliased edge pixels
+    clean = keep & ~pale
+    out = _spread(out, clean | hidden | (ring & gap), patch | gap)
+    # no hard seam where the drawn-in part meets what shows: blur across it
+    seam = np.zeros_like(hidden)
+    seam[1:] |= hidden[1:] & keep[:-1]
+    seam[:-1] |= hidden[:-1] & keep[1:]
+    seam[:, 1:] |= hidden[:, 1:] & keep[:, :-1]
+    seam[:, :-1] |= hidden[:, :-1] & keep[:, 1:]
+    r = max(1, int(1.5 * k))
+    near_seam = np.asarray(Image.fromarray((seam * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(r * 2 + 1))) > 0
+    soft = np.stack([np.asarray(Image.fromarray(np.clip(out[..., c], 0, 255).astype(np.uint8)).filter(
+        ImageFilter.GaussianBlur(0.8 * k)), np.float32) for c in range(3)], axis=-1)
+    blend = near_seam & (keep | hidden) & ~ring
+    out[blend] = soft[blend]
+    return out, ell.astype(np.float32)
 
 
 def irises(base: np.ndarray, geo: FaceGeometry) -> tuple[list[dict], str]:
@@ -118,20 +226,11 @@ def irises(base: np.ndarray, geo: FaceGeometry) -> tuple[list[dict], str]:
         shown &= white | ell
         shown[y0:y1, x0:x1] = _fill_holes(shown[y0:y1, x0:x1])
         visible = ell & shown
-        # the hidden top: the colour of the iris's top band, up to the ellipse's top
-        tops = {x: int(np.nonzero(visible[:, x])[0].min()) for x in range(int(cx - rx), int(cx + rx) + 1)
-                if 0 <= x < w and visible[:, x].any()}
-        band = np.array([base[t + j, x] for x, t in tops.items() for j in range(2) if t + j < h])
-        fill = np.median(band, axis=0)
         rgba = np.zeros((h, w, 4), np.float32)
         rgba[..., :3] = base
-        alpha = visible.astype(np.float32)
-        for x, t in tops.items():
-            col = ell[:t, x]
-            rgba[:t, x, :3][col] = fill
-            alpha[:t, x][col] = 1.0
-        # a soft rim, a pixel wide
         dist = (np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2) - 1) * min(rx, ry)
+        rgba[..., :3], alpha = _complete_top(base, rgba[..., :3], visible, ell, dist, cy, ry, k)
+        # a soft rim, a pixel wide
         rgba[..., 3] = alpha * np.clip(0.5 - dist, 0, 1) * 255
         out.append({"layer": rgba, "visible": visible, "ellipse": (float(cx), float(cy), float(rx), float(ry))})
     return out, "irises cut from the base"

@@ -300,8 +300,16 @@ the empty eye's whites, so they slide under the lids rather than over them.
   curve, so a dark band at the top of the iris isn't taken for it) and inside the eye's
   outline, the white is the unsaturated part and the iris the coloured one. An ellipse is
   fitted to the iris (plus 2 k for its outline), which brings its highlights along. Its
-  top, hidden under the lid, is filled with the colour of its top band, so moving it
-  doesn't show a flat cut. Its rim is soft over a pixel.
+  top, hidden under the lid, is drawn in, because wide-open eyes show it. A flat cap
+  with a straight edge read as a cut, with the lid's reddish strokes and bits of the
+  eye's white along it. So only what is clearly iris is kept: its colour (by hue), dark
+  neutral pixels (pupil, line work) and highlights, and the gaps they enclose, minus
+  reddish strokes and any white that runs on out of the ellipse. The rest of the upper
+  part is drawn with the iris's own top colour, a little darker towards the top, the
+  outline ring in the dark shade it has where it shows, and the seam blurred. Low down,
+  where the drawing is narrower than the ellipse, the iris is filled out from its clean
+  neighbours. The whole ellipse is the layer; its rim is soft over a pixel. No separate
+  iris image is needed: one drawn apart never matched the base's style.
 - **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
   iris close to an inner corner slides partly under it. It's measured across the middle
   of the iris's height, or, for a squint whose slit sits lower, on the rows of the iris's

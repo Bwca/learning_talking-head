@@ -44,6 +44,23 @@ class Irises(unittest.TestCase):
             self.assertEqual(layer[222, ex - 22, 3], 0)           # not the white beside it
             self.assertLess(np.abs(layer[222, ex + 7, :3] - IRIS).max(), 2)
 
+    def test_top_is_drawn_in_without_the_lid_strokes(self):
+        # a reddish lid stroke across the iris's top and the lid hiding the rest of it:
+        # the layer still has the whole iris there, in its own colour
+        base, _, geo = face()
+        for ex in (140, 255):
+            base[214:216, ex - 4:ex + 4] = (170, 70, 70)
+        found, note = gaze.irises(base, geo)
+        self.assertEqual(len(found), 2, note)
+        for e, ex in zip(found, (140, 255)):
+            cx, cy, rx, ry = e["ellipse"]
+            layer = e["layer"]
+            for y in (215, int(round(cy - ry + 3))):
+                px = layer[y, int(round(cx))]
+                self.assertGreater(px[3], 200, y)                  # opaque
+                self.assertGreater(px[1], px[0] + 20, (y, px))     # green, not the lid's red
+            self.assertEqual(layer[222, ex - 22, 3], 0)           # still not the white beside it
+
     def test_no_iris_no_gaze(self):
         _, empty, geo = face()
         found, note = gaze.irises(empty, geo)
