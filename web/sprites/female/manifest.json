@@ -133,9 +133,9 @@
     "iris_l": {
       "file": "iris_l.png",
       "x": 193,
-      "y": 239,
+      "y": 238,
       "w": 40,
-      "h": 44
+      "h": 45
     },
     "iris_r": {
       "file": "iris_r.png",
@@ -195,24 +195,24 @@
     },
     "white_eyes_empty": {
       "file": "white_eyes_empty.png",
-      "x": 178,
-      "y": 240,
-      "w": 198,
-      "h": 49
+      "x": 176,
+      "y": 238,
+      "w": 201,
+      "h": 51
     },
     "white_eyes_squint": {
       "file": "white_eyes_squint.png",
-      "x": 178,
-      "y": 263,
-      "w": 202,
-      "h": 21
+      "x": 176,
+      "y": 262,
+      "w": 206,
+      "h": 22
     },
     "white_eyes_wide": {
       "file": "white_eyes_wide.png",
       "x": 174,
       "y": 230,
-      "w": 209,
-      "h": 62
+      "w": 210,
+      "h": 63
     }
   },
   "noBlink": [

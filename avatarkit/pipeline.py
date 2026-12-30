@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 36  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 38  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -148,7 +148,8 @@ def gaze_layers(cfg: AvatarConfig, base: Image.Image, frames: dict[str, Image.Im
         rng = gaze.room(wm, [e["ellipse"] for e in found])
         white = np.zeros((*wm.shape, 4), np.uint8)
         white[..., :3] = 255
-        soft = Image.fromarray((wm * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+        soft = Image.fromarray((gaze.up_to_the_lines(face, wm, geo) * 255).astype(np.uint8)).filter(
+            ImageFilter.GaussianBlur(0.7))
         white[..., 3] = np.asarray(soft)
         layers[f"white_{name}"] = Image.fromarray(white, "RGBA")
         entry_frames[name] = {"mask": f"white_{name}", "range": rng}

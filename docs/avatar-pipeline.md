@@ -307,16 +307,23 @@ out and it seemed to change size.
   height held to the width in the first fit's ratio, since the lid hides the top, and
   outliers dropped). The first fit alone was a few pixels too wide where the outline
   was drawn thicker, and the filled-out iris showed that outline as a dark arc inside
-  a flattened oval. Its top, hidden under the lid, is drawn in, because wide-open eyes show it. A flat cap
-  with a straight edge read as a cut, with the lid's reddish strokes and bits of the
-  eye's white along it. So only what is clearly iris is kept: its colour (by hue), dark
-  neutral pixels (pupil, line work) and highlights, and the gaps they enclose, minus
-  reddish strokes and any white that runs on out of the ellipse. The rest of the upper
-  part is drawn with the iris's own top colour, a little darker towards the top, the
-  outline ring in the dark shade it has where it shows, and the seam blurred. Low down,
-  where the drawing is narrower than the ellipse, the iris is filled out from its clean
-  neighbours. The whole ellipse is the layer; its rim is soft over a pixel. No separate
-  iris image is needed: one drawn apart never matched the base's style.
+  a flattened oval. Its top, hidden under the lid, reaches 3 k past the lid line. Wide-open
+  eyes show the whole iris, and what the base shows of its upper half isn't usable
+  either: the lid casts a shadow over it whose edge, an arc following the lid, reads as
+  a line once the lid is raised, and the lid's line and reddish shading reach into it.
+  So the upper half is drawn anew: per column (smoothed sideways), a gradient from the
+  iris's colour just under the middle up to its own top colour, darkened (anime irises
+  are darkest at the top), with the base's highlights and pupil put back with a pixel of
+  their own anti-aliasing. The lower half is the base's, minus the eye's white where the
+  drawing is narrower than the ellipse and any reddish strokes, filled from the clean
+  iris around them. The outline is drawn round it all in the dark shade it has where it
+  shows, its inner edge anti-aliased, and the seam at the middle is blurred. The whole
+  ellipse is the layer; its rim is soft over a pixel. No separate iris image is needed:
+  one drawn apart never matched the base's style.
+- **The masks** the irises are drawn through are each frame's whites, grown (up to 2 k)
+  over the pale anti-aliased pixels between them and the lid's line, not over the line.
+  Faded there, the iris was half transparent over the eye's grey edge: a pale line
+  between the iris and the lid.
 - **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
   iris close to an inner corner slides partly under it. It's measured across the middle
   of the iris's height, or, for a squint whose slit sits lower (white in fewer than half

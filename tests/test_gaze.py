@@ -79,6 +79,38 @@ class Irises(unittest.TestCase):
             self.assertLess(abs(cx - ex), 0.8, cx)
             self.assertLess(abs(rx - 12), 1.2, rx)
 
+    def test_no_lid_shadow_edge_across_the_iris(self):
+        # the lid's shadow over the iris's top, ending in a hard arc: raised lids would
+        # show that edge as a line, so the upper half has none
+        base, _, geo = face()
+        yy, xx = np.mgrid[0:400, 0:400]
+        for ex in (140, 255):
+            r2 = (xx - ex) ** 2 + (yy - 222) ** 2
+            e = ((xx - ex) / 26.0) ** 2 + ((yy - 220) / 12.0) ** 2
+            shadow = (r2 <= 100) & (e <= 1) & (yy < 216) & (r2 > 16)
+            base[shadow] = (30, 80, 60)
+        found, note = gaze.irises(base, geo)
+        self.assertEqual(len(found), 2, note)
+        for e, ex in zip(found, (140, 255)):
+            col = e["layer"][212:221, ex + 5, :3].astype(float)
+            steps = np.abs(np.diff(col, axis=0)).max()
+            self.assertLess(steps, 25, col)
+
+    def test_whites_reach_the_lid_line(self):
+        # the pale, anti-aliased rows between the white and the lid's line join the mask
+        # (faded there, the iris showed a pale line under the lid); the line doesn't
+        _, empty, geo = face()
+        wm = gaze.whites(empty, geo, [(140, 220), (255, 220)])
+        img = empty.copy()
+        top = int(np.nonzero(wm[:, 140])[0].min())
+        img[top - 1, 130:150] = (200, 200, 200)                 # an anti-aliased row
+        img[top - 2, 130:150] = INK
+        wm2 = wm.copy()
+        wm2[top, 130:150] = True
+        out = gaze.up_to_the_lines(img, wm2, geo)
+        self.assertTrue(out[top - 1, 140])
+        self.assertFalse(out[top - 2, 140])
+
     def test_no_iris_no_gaze(self):
         _, empty, geo = face()
         found, note = gaze.irises(empty, geo)
