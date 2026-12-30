@@ -245,8 +245,8 @@ or off.
   the hair over them. Each comes with its inner and outer end: the page turns it about
   the outer end.
 - **The range.** Up is the lift measured on a `brows_up` image (the assigned one, or one
-  named `brows_up.*`) when it shows a plausible raise (2–14 k), otherwise 6 k. Down is a
-  third of that, and the turn is up to 12°. The `female` set's `brows_up.jpg` lowers the
+  named `brows_up.*`) when it shows a plausible raise (2–14 k), otherwise 6 k. Down is
+  0.6 of that (a third barely showed in the angry recipe), and the turn is up to 15°. The `female` set's `brows_up.jpg` lowers the
   brows by 11 px, so it gets the default, with a note saying so.
 
 The page raises the brows on questions (now and then one more than the other), a little
@@ -281,7 +281,9 @@ the empty eye's whites, so they slide under the lids rather than over them.
 
 - **The empty eye** is the role's transplant with two changes: inside the aligned image's
   whites, its pixels are taken whole (the transplant takes only strong changes, which
-  left a pale ring of the old iris), and the image's own brows are left out (an angry
+  left a pale ring of the old iris), and over the base's eyes and their line work
+  (`eye_ink`: the base's partly covered upper lashes showed as faint arcs above a
+  squint's lowered lids). The image's own brows are left out (an angry
   squint's brows sit lower than where the base's are guarded). The lid line and lashes,
   within 16 k above the frame's whites, are never taken for brows: a wide-open eye's
   lashes reach into the brow finder's box, and its lid line was erased with them.
@@ -294,7 +296,9 @@ the empty eye's whites, so they slide under the lids rather than over them.
   top, hidden under the lid, is filled with the colour of its top band, so moving it
   doesn't show a flat cut. Its rim is soft over a pixel.
 - **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
-  iris close to an inner corner slides partly under it. Up is a fifth of the iris's
+  iris close to an inner corner slides partly under it. It's measured across the middle
+  of the iris's height, or, for a squint whose slit sits lower, on the rows of the iris's
+  height that have white. Up is a fifth of the iris's
   height; down stays small (5 %), since it would show the made-up top.
 - **Other eye frames.** `eyes_wide` and `eyes_squint` are made the same way, each with
   its own white mask and range, so the irises move inside wide-open or narrowed eyes
@@ -323,13 +327,15 @@ expression image's eyes and brows, which would freeze the eyes; the image's mout
 still shows while the avatar is silent. Brows alone looked much weaker than a drawn
 expression (`female`'s sad), so a recipe without an eye frame is used only where there's
 no image. `?faces=images` shows the images anyway, for comparison. On `female` today:
-surprised is the recipe; sad, angry and thinking are the images.
+surprised and angry are recipes; sad and thinking are the images.
 
-`female`'s `eyes_squint.jpg` is skipped: the editor drew lowered grey brows right onto
-the lids, below where the brow finder looks, so angry showed two pairs of brows.
-Painting them out left blocks and faint lashes of the base, and a squint made by
-lowering the empty eye's lid (as for `eyes_half`) read as sleepy, not angry. It needs
-redoing with the brows unchanged.
+`female`'s first `eyes_squint.jpg` had lowered grey brows drawn right onto the lids,
+below where the brow finder looks, so angry showed two pairs of brows. Painting them out
+left blocks and faint lashes of the base, and a squint made by lowering the empty eye's
+lid (as for `eyes_half`) read as sleepy, not angry. A squint drawn with **no brows** at
+all solved it: above its lids there's only skin, and the moving brows are drawn on top.
+That image is a regenerated picture (no fringe, smaller head), but around the eyes it
+aligns like the other edits (error 218).
 
 **Brows drawn low** (bald-dude's reach 20 k above the eye) used to be missed:
 `find_brows` threw out any shape touching the bottom of its search box, as lashes. Now a

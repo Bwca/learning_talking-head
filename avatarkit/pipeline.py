@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 32  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 33  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -113,11 +113,14 @@ GAZE_FRAMES = ("eyes_empty", "eyes_wide", "eyes_squint")
 
 
 def gaze_frame(base: np.ndarray, t, geo: FaceGeometry) -> tuple[Image.Image, dict]:
-    """An empty-eye layer: its whites taken whole (no pale ring of the old iris), the
-    image's own brows left out. Returns it and what it shows (gaze.frame_measures: the
+    """An empty-eye layer: taken whole over the base's eyes and line work and inside its
+    own whites (no faint old lashes, no pale ring of the old iris), the image's own brows
+    left out. Returns it and what it shows (gaze.frame_measures: the
     content checks)."""
     comp = np.asarray(t.image, np.float32)
     al = np.asarray(t.aligned, np.float32)
+    ink = gaze.eye_ink(base, geo)[..., None]
+    comp = comp * (1 - ink) + al * ink
     comp = gaze.take_whites(comp, al, geo)
     keep = gaze.without_own_brows(np.ones(comp.shape[:2], np.float32), al, geo)[..., None]
     comp = comp * keep + base * (1 - keep)

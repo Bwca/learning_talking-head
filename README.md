@@ -154,8 +154,8 @@ The current sets, each a base and edited variants made with an online image edit
 - `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
   (the editor couldn't draw one), her eyes move, from an `eyes_empty` edit of her base,
   her brows move over a `no_brows` edit, behind her fringe, and "surprised" is made from
-  an `eyes_wide` edit with moving irises. Her `eyes_squint` is skipped (it drew its own
-  brows onto the lids) until it's redone.
+  an `eyes_wide` edit, "angry" from an `eyes_squint` drawn without brows, both with
+  moving irises.
 - `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):
   built by hand following docs/workflow.md. Its mouth and eye images are normalized copies
   (originals in `originals/`); F's tooth was painted over by the pipeline, and its `l`

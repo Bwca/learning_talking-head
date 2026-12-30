@@ -155,5 +155,6 @@ def layers(base: np.ndarray, bare_face: np.ndarray, geo: FaceGeometry, hair_m: n
 
 def lift_range(k: float, lift_px: float) -> dict:
     """How far the page moves the brows: up by the measured (or default) lift, down by
-    a third of it (a frown), and the tilt in degrees."""
-    return {"up": round(lift_px, 1), "down": round(lift_px / 3, 1), "tilt": 12}
+    0.6 of it (a frown: a third barely showed on the angry recipe), and the tilt in
+    degrees."""
+    return {"up": round(lift_px, 1), "down": round(lift_px * 0.6, 1), "tilt": 15}

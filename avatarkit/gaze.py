@@ -166,6 +166,25 @@ def take_whites(composite: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) -
     return composite * (1 - a) + aligned * a
 
 
+def eye_ink(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """0-1 over the base's eyes and their line work (lid lines, lashes, whites, irises),
+    grown a little: where an eye frame is taken whole. The diff-limited mask covered the
+    base's upper lashes at partial alpha, so they showed as faint arcs above a squint's
+    lowered lids. Not the base's brows."""
+    k = geo.k
+    h, w = base.shape[:2]
+    skin = skin_colour(base, geo)
+    brows = np.asarray(Image.fromarray((find_brows(base, geo) * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(int(2 * k) * 2 + 1))) > 0
+    ink = (np.abs(base - skin).max(axis=2) > 40) & ~brows
+    out = np.zeros((h, w), bool)
+    for ex, ey in (geo.lm.eye_left, geo.lm.eye_right):
+        x0, y0, x1, y1 = _eye_box(geo, ex, ey, base.shape)
+        out[y0:y1, x0:x1] = ink[y0:y1, x0:x1]
+    grown = Image.fromarray((out * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(2 * k) * 2 + 1))
+    return np.asarray(grown.filter(ImageFilter.GaussianBlur(0.7 * k)), np.float32) / 255
+
+
 def without_own_brows(mask: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     """An eye frame brings the lids, never brows: drop the image's own brows (an angry
     squint's are pulled down, below where the base's are guarded)."""
@@ -192,14 +211,18 @@ def without_own_brows(mask: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) 
 
 def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
     """How far the irises can move, in pixels: 0.65 of the white beside the roomier eye's
-    iris, across the middle of its height. Irises often sit close to the inner corners;
+    iris, across the middle of its height (a squint's slit, lower down: the rows of the
+    iris's height that have white). Irises often sit close to the inner corners;
     the tighter one then slides partly under its corner, as real ones do (averaging the
     two halved the range). Up: a fifth of the iris's height; down stays small, since
     its hidden top is made up."""
     left, right = [], []
     for cx, cy, rx, ry in ellipses:
         L, R = [], []
-        for row in range(int(cy - 0.3 * ry), int(cy + 0.5 * ry)):
+        rows = range(int(cy - 0.3 * ry), int(cy + 0.5 * ry))
+        if not any(white[r, int(cx - 3 * rx):int(cx + 3 * rx)].any() for r in rows):
+            rows = range(int(cy - ry), int(cy + ry) + 1)
+        for row in rows:
             xs = np.nonzero(white[row, int(cx - 3 * rx):int(cx + 3 * rx)])[0] + int(cx - 3 * rx)
             if xs.size:
                 L.append((cx - rx) - xs.min())

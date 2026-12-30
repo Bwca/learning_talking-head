@@ -69,6 +69,16 @@ class Irises(unittest.TestCase):
         rng = gaze.room(wm, [e["ellipse"] for e in found])
         self.assertGreater(rng["left"], rng["right"])
 
+    def test_room_in_a_squint_whose_slit_sits_low(self):
+        base, _, geo = face()
+        found, _ = gaze.irises(base, geo)
+        wm = np.zeros(base.shape[:2], bool)
+        for ex in (140, 255):
+            wm[230:234, ex - 24:ex + 24] = True                  # below the iris's middle rows
+        rng = gaze.room(wm, [e["ellipse"] for e in found])
+        self.assertGreater(rng["left"], 4)
+        self.assertGreater(rng["right"], 4)
+
 
 def frame(ry):
     """Empty (all white) eyes opened to half-height ry (the base's: 12)."""
