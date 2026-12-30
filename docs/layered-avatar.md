@@ -75,6 +75,33 @@ Each edit prompt ends with what must stay unchanged: edit models drift otherwise
 | 16 | `eyes_smile.png` | optional | normal | edit `face.png`: eyes closed in a happy upward curve, as when smiling with the eyes, no eyebrows; everything else unchanged |
 | 17 | `highlights.png` | optional | transparent | only the white highlights of the eyes, in the same place and size; everything else removed, flat magenta background (`irises.png` is then made without them) |
 
+### Expressions from parts
+
+A layered set needs no whole-face expression images (`expr_*`): an expression is a
+recipe of parts, an eye frame, a brow pose, a gaze, and a mood mouth shown while
+silent (speech mouths take over while talking). The mood mouths, and a blush, are the
+only extra images:
+
+| # | File | Need | Background | Prompt |
+|---|---|---|---|---|
+| 18 | `mouth_smile.png` | recommended | normal | a gentle closed-mouth smile, corners of the mouth raised; everything else unchanged |
+| 19 | `mouth_laugh.png` | optional | normal | an open, laughing smile, upper teeth showing, corners raised; everything else unchanged |
+| 20 | `mouth_frown.png` | recommended | normal | mouth closed, corners turned down, as when sad or displeased; everything else unchanged |
+| 21 | `mouth_o.png` | optional | normal | a small round open mouth, as when surprised ("oh!"), not puckered; everything else unchanged |
+| 22 | `blush.png` | optional | transparent | only the blush on both cheeks, soft pink, in the same place; everything else removed, flat magenta background |
+
+How the recipes would use them:
+
+| Expression | Eyes | Brows | Mouth (silent) | Other |
+|---|---|---|---|---|
+| smile | open (or `eyes_smile`) | slightly up | `mouth_smile` | |
+| laugh | `eyes_smile` | up | `mouth_laugh` | blush |
+| sad | open | inner ends up | `mouth_frown` | |
+| angry | `eyes_squint` | down, inner ends down | `mouth_frown` | |
+| surprised | `eyes_wide` | up | `mouth_o` | |
+| thinking | open, looking up and aside | one up | closed | |
+| embarrassed | open, looking down | inner ends up | `mouth_smile` | blush |
+
 Notes:
 
 - Rows 2 and 14 to 16 have **no brows** on purpose. The brows come from `brows.png`
