@@ -208,6 +208,7 @@ Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --tes
 - [docs/system.md](docs/system.md): every element of the system and what it's for (start here)
 - [docs/workflow.md](docs/workflow.md): the runbook, from images to a committed avatar
 - [docs/image-checklist.md](docs/image-checklist.md): which images to make, and how
+- [docs/layered-avatar.md](docs/layered-avatar.md): the layered-avatar experiment: parts supplied whole, with prompts
 - [docs/mouth-shapes.md](docs/mouth-shapes.md): the mouth-shape reference, and how the sets compare
 - [docs/avatar-pipeline.md](docs/avatar-pipeline.md): how images become layers; every command and check
 - [docs/agent.md](docs/agent.md): the agent, its providers (rules, vision models), records, image generation

@@ -5,6 +5,9 @@ easy for the pipeline. The mouth shapes follow the reference in
 [mouth-shapes.md](mouth-shapes.md), after Rhubarb Lip Sync's
 [illustrated chart](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
 
+A layered set (parts supplied whole: irises, brows, a face without them) is an
+experiment with its own list and prompts: [layered-avatar.md](layered-avatar.md).
+
 ## Rules for every image
 
 The pipeline aligns each image to the base and copies only the mouth, the eyes or the
