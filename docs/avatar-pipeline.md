@@ -284,7 +284,9 @@ faded in from above so its edge doesn't show. The strip that moves stops under t
 
 **Moving eyes** (`avatarkit/gaze.py`), with an `eyes_empty` image. The page draws the
 empty eye over the base's and the irises on top, shifted by the gaze, through a mask of
-the empty eye's whites, so they slide under the lids rather than over them.
+the empty eye's whites, so they slide under the lids rather than over them. The shift is
+in whole source pixels: moved by fractions of one, the iris's sharp rim blurred in and
+out and it seemed to change size.
 
 - **The empty eye** is the role's transplant with two changes: inside the aligned image's
   whites, its pixels are taken whole (the transplant takes only strong changes, which
@@ -299,8 +301,13 @@ the empty eye's whites, so they slide under the lids rather than over them.
 - **The irises are cut from the base.** Under the lid line (its lower edge fitted as one
   curve, so a dark band at the top of the iris isn't taken for it) and inside the eye's
   outline, the white is the unsaturated part and the iris the coloured one. An ellipse is
-  fitted to the iris (plus 2 k for its outline), which brings its highlights along. Its
-  top, hidden under the lid, is drawn in, because wide-open eyes show it. A flat cap
+  fitted to the iris, which brings its outline and highlights along: first from the
+  colour's widest rows plus 2 k for the outline, then refined to where the drawn outline
+  meets the white (rays inwards from the white to the first pixel that isn't; the
+  height held to the width in the first fit's ratio, since the lid hides the top, and
+  outliers dropped). The first fit alone was a few pixels too wide where the outline
+  was drawn thicker, and the filled-out iris showed that outline as a dark arc inside
+  a flattened oval. Its top, hidden under the lid, is drawn in, because wide-open eyes show it. A flat cap
   with a straight edge read as a cut, with the lid's reddish strokes and bits of the
   eye's white along it. So only what is clearly iris is kept: its colour (by hue), dark
   neutral pixels (pupil, line work) and highlights, and the gaps they enclose, minus
@@ -312,8 +319,8 @@ the empty eye's whites, so they slide under the lids rather than over them.
   iris image is needed: one drawn apart never matched the base's style.
 - **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
   iris close to an inner corner slides partly under it. It's measured across the middle
-  of the iris's height, or, for a squint whose slit sits lower, on the rows of the iris's
-  height that have white. Up is a fifth of the iris's
+  of the iris's height, or, for a squint whose slit sits lower (white in fewer than half
+  of those rows), on the rows of the iris's height that have white. Up is a fifth of the iris's
   height; down stays small (5 %), since it would show the made-up top.
 - **Other eye frames.** `eyes_wide` and `eyes_squint` are made the same way, each with
   its own white mask and range, so the irises move inside wide-open or narrowed eyes

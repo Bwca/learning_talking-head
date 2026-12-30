@@ -169,6 +169,53 @@ def _complete_top(base: np.ndarray, rgb: np.ndarray, visible: np.ndarray, ell: n
     return out, ell.astype(np.float32)
 
 
+def _fit_outline(white: np.ndarray, guess: tuple[float, float, float, float],
+                 k: float) -> tuple[float, float, float, float] | None:
+    """The iris's ellipse (cx, cy, rx, ry), fitted to its edge against the eye's white:
+    along rays from the guessed centre, inwards from the white to the first pixel that
+    isn't. Rays that meet no white (under the lid) are left out. None when too few rays meet it, or the fit is
+    far from the guess."""
+    cx, cy, rx, ry = guess
+    h, w = white.shape
+    P = []
+    for a in np.linspace(0, 2 * np.pi, 180, endpoint=False):
+        dx, dy = np.cos(a), np.sin(a)
+        # inwards from the white just outside the guess, to the first pixel that isn't
+        # white (from inside, the highlights would stop the ray first)
+        inside_white = False
+        for t in np.arange(1.35, 0.6, -0.02):
+            x, y = cx + dx * rx * t, cy + dy * ry * t
+            xi, yi = int(round(x)), int(round(y))
+            if not (0 <= xi < w and 0 <= yi < h):
+                break
+            if white[yi, xi]:
+                inside_white = True
+            elif inside_white:
+                P.append((x + dx * 0.5, y + dy * 0.5))
+                break
+    if len(P) < 40:
+        return None
+    P = np.array(P)
+    for _ in range(3):                          # least squares, then again without outliers
+        X, Y = P[:, 0], P[:, 1]
+        # a circle in coordinates squeezed by the guess's height/width: the top, under
+        # the lid, gives no points, so the height is held to the width
+        U, V = (X - cx) / rx, (Y - cy) / ry
+        A = np.stack([U, V, np.ones_like(U)], axis=1)
+        sol, *_ = np.linalg.lstsq(A, U * U + V * V, rcond=None)
+        c, d, e = sol
+        g = e + c * c / 4 + d * d / 4
+        if g <= 0:
+            return None
+        fx, fy = cx + c / 2 * rx, cy + d / 2 * ry
+        frx, fry = np.sqrt(g) * rx, np.sqrt(g) * ry
+        r = np.sqrt(((X - fx) / frx) ** 2 + ((Y - fy) / fry) ** 2)
+        P = P[np.abs(r - 1) < 0.06] if (np.abs(r - 1) < 0.06).sum() >= 30 else P
+    if abs(fx - cx) > 0.3 * rx or abs(frx - rx) > 0.3 * rx or abs(fry - ry) > 0.35 * ry:
+        return None
+    return float(fx), float(fy), float(frx), float(fry)
+
+
 def irises(base: np.ndarray, geo: FaceGeometry) -> tuple[list[dict], str]:
     """Per eye, the iris cut from the base: {layer (RGBA, full size), visible (the part
     the base shows), ellipse (cx, cy, rx, ry)}, left eye first. Returns ([], why) when the eyes don't show one."""
@@ -220,6 +267,12 @@ def irises(base: np.ndarray, geo: FaceGeometry) -> tuple[list[dict], str]:
         bottom = np.percentile(ys, 99) + 2.0 * k
         ry = max(rx * 1.1, (bottom - ys.min()) / 2)
         cy = bottom - ry
+        # refined: fitted to where the drawn outline meets the white, so the ellipse is
+        # the iris as drawn (the colour's extent plus a fixed margin missed a thicker
+        # outline on one side, which then showed as a dark arc inside it)
+        fit = _fit_outline(white, (cx, cy, rx, ry), k)
+        if fit is not None:
+            cx, cy, rx, ry = fit
         ell = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
         # what of it shows: inside the ellipse, the opening (white and iris joined up)
         shown = _nearest_big((opening | ell & opening) & box, (cx, cy), int(30 * k * k))
@@ -311,7 +364,8 @@ def without_own_brows(mask: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) 
 def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
     """How far the irises can move, in pixels: 0.65 of the white beside the roomier eye's
     iris, across the middle of its height (a squint's slit, lower down: the rows of the
-    iris's height that have white). Irises often sit close to the inner corners;
+    iris's height that have white, also when the slit has white in fewer than half of the
+    middle rows). Irises often sit close to the inner corners;
     the tighter one then slides partly under its corner, as real ones do (averaging the
     two halved the range). Up: a fifth of the iris's height; down stays small, since
     its hidden top is made up."""
@@ -319,7 +373,8 @@ def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
     for cx, cy, rx, ry in ellipses:
         L, R = [], []
         rows = range(int(cy - 0.3 * ry), int(cy + 0.5 * ry))
-        if not any(white[r, int(cx - 3 * rx):int(cx + 3 * rx)].any() for r in rows):
+        # (a slit that only grazes the middle rows gives the narrow ends of its white)
+        if sum(white[r, int(cx - 3 * rx):int(cx + 3 * rx)].any() for r in rows) < len(rows) / 2:
             rows = range(int(cy - ry), int(cy + ry) + 1)
         for row in rows:
             xs = np.nonzero(white[row, int(cx - 3 * rx):int(cx + 3 * rx)])[0] + int(cx - 3 * rx)

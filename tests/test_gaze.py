@@ -61,6 +61,24 @@ class Irises(unittest.TestCase):
                 self.assertGreater(px[1], px[0] + 20, (y, px))     # green, not the lid's red
             self.assertEqual(layer[222, ex - 22, 3], 0)           # still not the white beside it
 
+    def test_ellipse_follows_the_drawn_outline(self):
+        # an outline drawn thicker on one side: the ellipse is the iris's edge against
+        # the white, not the colour's extent plus a margin (which left a dark arc inside)
+        base, _, geo = face()
+        yy, xx = np.mgrid[0:400, 0:400]
+        for ex in (140, 255):
+            e = ((xx - ex) / 26.0) ** 2 + ((yy - 220) / 12.0) ** 2
+            r2 = (xx - ex) ** 2 + (yy - 222) ** 2
+            base[(r2 <= 144) & (e <= 1)] = IRIS
+            base[(r2 > 64) & (r2 <= 144) & (xx > ex) & (e <= 1)] = INK
+            base[(r2 <= 16) & (e <= 1)] = PUPIL
+        found, note = gaze.irises(base, geo)
+        self.assertEqual(len(found), 2, note)
+        for e, ex in zip(found, (140, 255)):
+            cx, cy, rx, ry = e["ellipse"]
+            self.assertLess(abs(cx - ex), 0.8, cx)
+            self.assertLess(abs(rx - 12), 1.2, rx)
+
     def test_no_iris_no_gaze(self):
         _, empty, geo = face()
         found, note = gaze.irises(empty, geo)
@@ -92,6 +110,21 @@ class Irises(unittest.TestCase):
         wm = np.zeros(base.shape[:2], bool)
         for ex in (140, 255):
             wm[230:234, ex - 24:ex + 24] = True                  # below the iris's middle rows
+        rng = gaze.room(wm, [e["ellipse"] for e in found])
+        self.assertGreater(rng["left"], 4)
+        self.assertGreater(rng["right"], 4)
+
+    def test_room_in_a_squint_whose_slit_grazes_the_middle(self):
+        # a slit, low, whose narrow ends reach a row or two of the iris's middle: the
+        # range still comes from the whole slit, not from those ends
+        base, _, geo = face()
+        found, _ = gaze.irises(base, geo)
+        cx, cy, rx, ry = found[0]["ellipse"]
+        wm = np.zeros(base.shape[:2], bool)
+        top = int(cy + 0.5 * ry) - 2
+        for ex in (140, 255):
+            wm[top:top + 2, ex - 14:ex + 14] = True               # its narrow top
+            wm[top + 2:top + 6, ex - 24:ex + 24] = True
         rng = gaze.room(wm, [e["ellipse"] for e in found])
         self.assertGreater(rng["left"], 4)
         self.assertGreater(rng["right"], 4)

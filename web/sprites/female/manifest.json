@@ -132,17 +132,17 @@
     },
     "iris_l": {
       "file": "iris_l.png",
-      "x": 194,
-      "y": 232,
-      "w": 45,
-      "h": 50
+      "x": 193,
+      "y": 239,
+      "w": 40,
+      "h": 44
     },
     "iris_r": {
       "file": "iris_r.png",
-      "x": 315,
-      "y": 224,
-      "w": 49,
-      "h": 55
+      "x": 324,
+      "y": 235,
+      "w": 41,
+      "h": 45
     },
     "mouth_B": {
       "file": "mouth_B.png",
@@ -198,7 +198,7 @@
       "x": 178,
       "y": 240,
       "w": 198,
-      "h": 48
+      "h": 49
     },
     "white_eyes_squint": {
       "file": "white_eyes_squint.png",
@@ -212,7 +212,7 @@
       "x": 174,
       "y": 230,
       "w": 209,
-      "h": 58
+      "h": 62
     }
   },
   "noBlink": [
@@ -225,28 +225,28 @@
       "eyes_empty": {
         "mask": "white_eyes_empty",
         "range": {
-          "left": 6.3,
-          "right": 3.7,
-          "up": 5.2,
-          "down": 1.3
+          "left": 7.4,
+          "right": 5.0,
+          "up": 4.5,
+          "down": 1.1
         }
       },
       "eyes_wide": {
         "mask": "white_eyes_wide",
         "range": {
-          "left": 10.5,
-          "right": 9.9,
-          "up": 5.2,
-          "down": 1.3
+          "left": 10.0,
+          "right": 10.2,
+          "up": 4.5,
+          "down": 1.1
         }
       },
       "eyes_squint": {
         "mask": "white_eyes_squint",
         "range": {
-          "left": 5.3,
-          "right": 4.7,
-          "up": 5.2,
-          "down": 1.3
+          "left": 4.8,
+          "right": 4.4,
+          "up": 4.5,
+          "down": 1.1
         }
       }
     },

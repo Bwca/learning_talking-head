@@ -236,7 +236,9 @@ export class SpriteRenderer {
         const r = this.gaze[frame].range;
         const clamp1 = (v) => Math.max(-1, Math.min(1, v));
         const gx = clamp1((st.gazeX || 0) + mix.gx), gy = clamp1((st.gazeY || 0) + mix.gy);
-        const dx = gx * (gx < 0 ? r.left : r.right), dy = gy * (gy < 0 ? r.up : r.down);
+        // whole source pixels: a sharp-edged iris moved by fractions of one blurs its
+        // rim in and out, and reads as the iris changing size
+        const dx = Math.round(gx * (gx < 0 ? r.left : r.right)), dy = Math.round(gy * (gy < 0 ? r.up : r.down));
         for (const { el, w, h } of this.gaze[frame].els) {
           el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)`;
         }
