@@ -25,13 +25,6 @@
       "w": 255,
       "h": 54
     },
-    "brows_hair": {
-      "file": "brows_hair.png",
-      "x": 146,
-      "y": 182,
-      "w": 259,
-      "h": 47
-    },
     "expr_angry": {
       "file": "expr_angry.png",
       "x": 143,
@@ -292,7 +285,6 @@
       "up": 6.9,
       "down": 4.1,
       "tilt": 15
-    },
-    "hair": "brows_hair"
+    }
   }
 }

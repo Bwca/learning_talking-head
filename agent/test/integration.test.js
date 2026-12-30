@@ -34,7 +34,7 @@ test("rules provider fills roles, builds and reviews", { skip: !available && "av
     assert.equal(summary.outcomes.expr_thinking.file, "expr_thinking.jpg");
     // the moving brows are made from the base, eyes_half from the base and eyes_closed
     // (no mouth_C here, so no mouth_H)
-    assert.deepEqual(summary.layers, ["brow_l", "brow_r", "brows_bare", "brows_hair", "expr_thinking", "exprm_thinking", "eyes_closed", "eyes_half", "mouth_B", "mouth_F"]);
+    assert.deepEqual(summary.layers, ["brow_l", "brow_r", "brows_bare", "expr_thinking", "exprm_thinking", "eyes_closed", "eyes_half", "mouth_B", "mouth_F"]);
     assert.ok(existsSync(join(tmp, "sprites", "ittest", "manifest.json")));
     const saved = JSON.parse(readFileSync(join(dir, "avatar.json"), "utf8"));
     assert.equal(saved.roles.mouth_F.file, "mouth_F.jpg");

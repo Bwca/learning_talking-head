@@ -153,7 +153,7 @@ The current sets, each a base and edited variants made with an online image edit
 
 - `avatars/female` (`?avatar=female`): its `l` mouth is made by the pipeline from `mouth_C`
   (the editor couldn't draw one), her eyes move, from an `eyes_empty` edit of her base,
-  her brows move over a `no_brows` edit, behind her fringe, and "surprised" is made from
+  her brows move over a `no_brows` edit, drawn over her fringe as anime does, and "surprised" is made from
   an `eyes_wide` edit, "angry" from an `eyes_squint` drawn without brows, both with
   moving irises.
 - `avatars/bald-dude` (`?avatar=bald-dude`, a new set of 2026-12-24 reusing an old name):

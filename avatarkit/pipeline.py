@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 33  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 34  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -214,8 +214,8 @@ def brow_lift(cfg: AvatarConfig, file: str | None = None) -> dict:
 
 def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | None, lift_px: float
                 ) -> tuple[dict, dict | None, list[dict]]:
-    """The moving-brow layers: the face without brows, the two brows, the hair in front,
-    plus the manifest's `brows` entry. `bare_img`: the no_brows layer, if the set has
+    """The moving-brow layers: the face without brows and the two brows (drawn over the
+    hair, completed across it), plus the manifest's `brows` entry. `bare_img`: the no_brows layer, if the set has
     one; else the brows are painted out with skin. ({}, None, notes) when not possible."""
     geo = _require_landmarks(cfg)
     b = np.asarray(base, np.float32)
@@ -224,7 +224,7 @@ def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | No
         face, src = np.asarray(bare_img.convert("RGB"), np.float32), "the brow area of no_brows"
     else:
         face, _, src = browkit.bare(b, geo)
-    sides, hair_a = browkit.layers(b, face, geo, hair_m)
+    sides = browkit.layers(b, face, geo, hair_m)
     if not sides:
         return {}, None, [{"level": "info", "code": "auto", "message": "no brows found, so the brows don't move"}]
     x0, y0 = (cfg.crop or (0, 0))[:2]
@@ -237,14 +237,10 @@ def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | No
                                "outer": [round(sd["outer"][0] - x0, 1), round(sd["outer"][1] - y0, 1)]})
     notes = [{"level": "info", "code": "auto", "message":
               f"the base's brows, moved by the page over {src}; up to {lift_px:g} px"}]
-    if hair_a.max() > 0.05:
-        hair = np.dstack([b, hair_a * 255])
-        layers["brows_hair"] = Image.fromarray(np.clip(hair, 0, 255).astype(np.uint8), "RGBA")
-        entry["hair"] = "brows_hair"
-        if bare_img is None and (browkit.grow(hair_m, int(2 * geo.k)) & find_brows(b, geo)).any():
-            notes.append({"level": "warning", "code": "hair", "message":
-                          "hair crosses the brows: the skin painted under it shows when they move; "
-                          "a no_brows image gives a clean brow-less face"})
+    if bare_img is None and (browkit.grow(hair_m, int(2 * geo.k)) & find_brows(b, geo)).any():
+        notes.append({"level": "warning", "code": "hair", "message":
+                      "hair crosses the brows: the skin painted between its strands shows when they "
+                      "move; a no_brows image gives a clean brow-less face"})
     return layers, entry, notes
 
 

@@ -82,7 +82,7 @@ class MovingBrows(unittest.TestCase):
         bare, _, note = B.bare(img, geo)
         self.assertIn("filled", note)
         self.assertLess(np.abs(bare[166:172, 110:170] - SKIN).max(), 12)
-        sides, hair_a = B.layers(img, bare, geo, B.hair(img, geo))
+        sides = B.layers(img, bare, geo, B.hair(img, geo))
         self.assertEqual([s["side"] for s in sides], ["l", "r"])
         left, right = sides
         # the inner ends face the nose
@@ -91,7 +91,6 @@ class MovingBrows(unittest.TestCase):
         self.assertAlmostEqual(left["outer"][0], 105, delta=3)
         self.assertGreater(left["layer"][169, 140, 3], 200)       # opaque on the brow
         self.assertEqual(left["layer"][169, 255, 3], 0)           # only its own side
-        self.assertEqual(hair_a.max(), 0)                        # no hair on this face
 
     def test_no_brows_image_gives_the_bare_face(self):
         img, geo = face()
@@ -116,6 +115,20 @@ class MovingBrows(unittest.TestCase):
         self.assertFalse(hm[166:172, 220:290].any())            # not the other brow
         bare, _, _ = B.bare(img, geo)
         self.assertLess(np.abs(bare[160:188, 101:109] - HAIR).max(), 12)   # the strand stays
+
+    def test_brow_is_drawn_over_the_hair_crossing_it(self):
+        img, geo = face()
+        img[120:150, 60:200] = HAIR                              # a fringe
+        img[120:190, 132:142] = HAIR                             # a strand from it, across the left brow
+        img[120:190, 131] = img[120:190, 142] = (20, 20, 20)     # with dark outlines
+        bare, _, _ = B.bare(img, geo)
+        left = B.layers(img, bare, geo, B.hair(img, geo))[0]
+        a, rgb = left["layer"][..., 3], left["layer"][..., :3]
+        # under the strand the brow goes on: opaque, in the brow's colour
+        self.assertGreater(a[169, 137], 200)
+        self.assertLess(np.abs(rgb[169, 137] - BROW).max(), 25)
+        self.assertLess(a[180, 137], 10)                         # not the strand below it
+        self.assertLess(a[155, 137], 10)                         # nor above
 
     def test_no_brows_check_rejects_an_image_with_brows(self):
         metrics = {"align_error": 10, "scale": 1, "scale_at_limit": False, "change_ratio": 0.3,

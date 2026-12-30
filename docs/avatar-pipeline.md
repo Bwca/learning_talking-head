@@ -133,8 +133,7 @@ web/sprites/<name>/
   <layer>.png       one per layer: mouth_B..mouth_H (A and X, the closed mouth, are the
                     base itself), eyes_closed, eyes_half, and per expression
                     expr_<name> (eyes and brows) and exprm_<name> (its mouth); the
-                    moving brows brows_bare, brow_l, brow_r and (with hair over them)
-                    brows_hair; with eyes_empty (and eyes_wide, eyes_squint) also
+                    moving brows brows_bare, brow_l and brow_r; with eyes_empty (and eyes_wide, eyes_squint) also
                     those frames, iris_l, iris_r and a white_<frame> mask for each
   manifest.json
 web/sprites/index.json   the list of sets, which fills the Avatar dropdown
@@ -144,7 +143,7 @@ web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 for each layer its `file` and its place on the base, `x`, `y`, `w`, `h`, since a layer is
 cropped to the area it changes. Also `noBlink` (see below), `gaze` when the eyes move
 (`irises`, and `frames`: per eye frame its white `mask` and `range`, how many pixels
-the irises may move `left`, `right`, `up` and `down` in it), `brows` when the brows move (`bare`, `hair` if any, `brows`:
+the irises may move `left`, `right`, `up` and `down` in it), `brows` when the brows move (`bare`, `brows`:
 each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
 `up` and `down` in pixels, `tilt` in degrees), and, if `avatar.json` has one, `persona`.
 Most layers get their transparency from where they differ from the base; the iris, mask,
@@ -210,7 +209,7 @@ its own part of the face, and everything else always comes from the base:
 |---|---|---|
 | mouths | lips, teeth, jaw opening | nose (nose guard), eyes, brows |
 | blinks | lids, lashes | brows (cut per column under them) |
-| moving brows | the skin where the brows were (`no_brows`'s, or painted) | the brows themselves and the hair over them |
+| moving brows | the skin where the brows were (`no_brows`'s, or painted) | the brows themselves (completed across hair) and the hair |
 | `mouth_H` without an image | inside of C's opening | everything else, as C |
 | `mouth_F` with teeth showing | the teeth, painted dark | everything else, as drawn |
 | `eyes_half` without an image | the upper lid's line work, lowered | everything else, as the base |
@@ -219,10 +218,14 @@ its own part of the face, and everything else always comes from the base:
 | expressions | brows (taken whole over both images' brows), eyes, mouth | everything outside those regions |
 
 **Moving brows** (`avatarkit/brows.py`). The page draws, over the base, the face without
-brows (`brows_bare`), the base's two brows (`brow_l`, `brow_r`) raised and turned by code,
-and the hair over the brows again (`brows_hair`), so a raised brow goes behind a strand
-rather than over it. This replaced a whole "raised brows" frame, which could only be on
-or off.
+brows (`brows_bare`) and the base's two brows (`brow_l`, `brow_r`), raised and turned by
+code. This replaced a whole "raised brows" frame, which could only be on or off.
+
+The brows are drawn **over the hair**, as anime does so expressions read in every pose.
+At first the hair was redrawn on top, keeping the base exactly as drawn; but the part of
+a brow under a strand was never drawn, so a moved brow showed a gap where the strand had
+crossed it. Now each brow is completed across the strands (`bridge`), and at rest the
+`female` set's left brow sits on top of the strand that crossed it.
 
 - **Finding the brows.** `find_brows` locates them: dark-by-colour shapes above each eye
   (brow shading can be as bright as skin, but not the same colour), dropping shapes that
@@ -236,14 +239,18 @@ or off.
   column between the skin above and below the brow, and the hair is kept. Where a strand
   crosses a brow, painted skin can't know what's under the strand, so the build warns
   (`hair`) that a `no_brows` image gives a clean result.
-- **The hair** is learnt from the top of the area above each brow (only hair can be there
+- **The hair** (where a brow is bridged, and what the face without brows keeps) is learnt
+  from the top of the area above each brow (only hair can be there
   that isn't skin, as on `female`'s fringe): pixels of that colour, or of its saturation
   and no lighter, connected to that top band, plus the strands' dark outlines beside them
   (not the brow). Only above the lashes, since the eye's whites can be as grey. A bald
   face has none.
 - **The brows** are what the base has and the bare face doesn't, near the brows, without
-  the hair over them. Each comes with its inner and outer end: the page turns it about
-  the outer end.
+  the hair over them, then bridged across it. In each column the brow is its main run of
+  pixels; a column is clean when no hair touches that run. Between clean columns, the
+  run's top and bottom edges are interpolated and its colour carried at the same depth
+  from both sides. An end hidden under hair isn't extended, since the brow may end there.
+  Each brow comes with its inner and outer end: the page turns it about the outer end.
 - **The range.** Up is the lift measured on a `brows_up` image (the assigned one, or one
   named `brows_up.*`) when it shows a plausible raise (2–14 k), otherwise 6 k. Down is
   0.6 of that (a third barely showed in the angry recipe), and the turn is up to 15°. The `female` set's `brows_up.jpg` lowers the

@@ -76,11 +76,11 @@ export class SpriteRenderer {
       ...this.images.map((n) => `expr_${n}`),
     ];
     // Stack order: expressions, speech mouths, the eye frames each with its irises,
-    // blink frames (half under closed), then the face without brows, the brows and
-    // the hair in front of them.
+    // blink frames (half under closed), then the face without brows and the brows
+    // (over the hair, as anime draws them).
     const g = manifest.gaze;
     const br = manifest.brows;
-    const browKeys = br ? [br.bare, ...br.brows.map((b) => b.layer), br.hair].filter(Boolean) : [];
+    const browKeys = br ? [br.bare, ...br.brows.map((b) => b.layer)] : [];
     this.gaze = null;
     for (const key of [...exprKeys, ...MOUTH_ORDER, ...EYE_FRAMES, 'eyes_half', 'eyes_closed', ...browKeys]) {
       const box = manifest.layers[key];
@@ -161,7 +161,7 @@ export class SpriteRenderer {
       const right = b.outer[0] > b.inner[0];   // the brow on the right of the picture
       return { el, h: box.h, inward, right };
     });
-    return { keys: [br.bare, br.hair].filter(Boolean), brows, range: br.range };
+    return { keys: [br.bare], brows, range: br.range };
   }
 
   // Show exactly one layer of a group (or none, meaning the base shows through).
