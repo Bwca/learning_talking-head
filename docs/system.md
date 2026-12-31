@@ -181,7 +181,7 @@ have been built without them, which doesn't make them less part of the system.
 
 | AI | what it is | what it did |
 |---|---|---|
-| Image generators | the tools the source images were made with (outside this repo) | every avatar's base face, mouth shapes, closed eyes and expressions |
+| Image generators | the tools the source images were made with (outside this repo) | every avatar's base face, mouth shapes, closed eyes and expressions; all of the layered `ambiguous` set's parts were made with **MAI Image 2.7 Flash** (Budget tier) |
 | **Piper** (`en_US-ljspeech-high`) | a neural text-to-speech model (VITS, ONNX) | every word the avatar says, and the per-sound timings the lip sync is built on |
 | **Qwen2.5-VL 7B Instruct** (Apache-2.0), on llama.cpp | a vision-language model, the agent's decision-maker through the `openai-compatible` provider | on the elf set (2026-12-18) it looked at the candidates and decided: it accepted the wide-open mouth for `mouth_D` ("wide open, fitting the role for a wide 'ah' sound"), the surprised face for `expr_surprised`, and the closed eyes. Its runs shaped the agent: the tool-calling chat template, one thread per core, and forgiving near-miss file names (it asked for `eyes_closed.jpeg` when the file was `eyes closed.jpeg`) |
 | **FLUX.1-schnell** (Apache-2.0), on stable-diffusion.cpp | an image-generation model, the agent's generator through `scripts/inpaint_crop.py` | generated **all six mouth shapes** of the `elf-gen` avatar (2026-12-18): from a copy of the elf with every mouth image removed, the agent generated, checked and accepted mouths B to G, a complete avatar in 33 minutes. The sketch-then-refine method in `inpaint_crop.py` came out of those runs |

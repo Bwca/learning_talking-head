@@ -12,7 +12,10 @@ layered avatar beside `female` and `bald-dude` and compare the two approaches.
 
 The first layered set is `ambiguous` (`avatars/ambiguous/`): `"layered": true` in its
 `avatar.json`, the parts found by name. How the build fits and assembles them:
-[avatar-pipeline.md](avatar-pipeline.md#layered-sets).
+[avatar-pipeline.md](avatar-pipeline.md#layered-sets). Its images were generated with
+**MAI Image 2.7 Flash** (the "Budget" tier), from the prompts below. `mouth_D` was
+redone (2026-12-30): the first one, from "wide open, jaw dropped", was open far wider
+than the other mouths, and the "ah" of speech jumped; the new one opens far less.
 
 ## What moves, and why these parts
 
