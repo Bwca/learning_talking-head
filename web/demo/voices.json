@@ -1,0 +1,14 @@
+{
+ "default": "en_US-ljspeech-high",
+ "lead": 0.035,
+ "voices": {
+  "en_US-ljspeech-high": {
+   "browser": "en_US-ljspeech-medium",
+   "lead": 0.053
+  },
+  "en_US-norman-medium": {
+   "browser": "en_US-norman-medium",
+   "lead": 0.017
+  }
+ }
+}

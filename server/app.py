@@ -17,7 +17,8 @@ from pydantic import BaseModel, Field
 from piper_tts import PiperVoice, SynthesisConfig
 
 from .studio import router as studio_router
-from .visemes import NEUTRAL, PHONEME_TO_VISEME, SOFTER, alignments_to_cues
+from .visemes import (MERGE_NEXT, MERGE_PREV, NEUTRAL, PHONEME_TO_VISEME, REST, SOFTER, VOWEL_SHAPES,
+                      alignments_to_cues)
 
 ROOT = Path(__file__).resolve().parent.parent
 VOICE = os.environ.get("VOICE", "en_US-ljspeech-high")
@@ -28,8 +29,13 @@ SENTENCE_PAUSE = 0.3  # seconds of silence between sentences
 # page then adds its own small lead, as animators do.
 CUE_LEAD = 0.035
 # per voice where it differs (scripts/check_sync.py --voice NAME measures it): Norman's
-# cues lag less (with 35 ms they came 18 ms early, median of 6 sentences: 0-30)
-CUE_LEADS: dict[str, float] = {"en_US-norman-medium": 0.017}
+# cues lag less (with 35 ms they came 18 ms early, median of 6 sentences: 0-30); the
+# medium LJ Speech voice (the page's, without the server) more: 18 ms late with 35.
+CUE_LEADS: dict[str, float] = {"en_US-norman-medium": 0.017, "en_US-ljspeech-medium": 0.053}
+# The voice the page uses for each voice when it speaks without the server (Piper in
+# the browser, web/tts.js): a "high" voice takes twice as long as it speaks there, the
+# "medium" one of the same speaker a quarter (one thread, measured on the dev VM).
+BROWSER_VOICES: dict[str, str] = {"en_US-ljspeech-high": "en_US-ljspeech-medium"}
 
 VOICES_DIR = ROOT / "voices"
 _voices: dict[str, PiperVoice] = {}
@@ -64,8 +70,12 @@ class SayRequest(BaseModel):
 
 @app.get("/api/visemes")
 def visemes():
-    """The phoneme -> mouth shape mapping speech uses, for the page's mouth test."""
-    return {"map": PHONEME_TO_VISEME, "neutral": sorted(NEUTRAL), "softer": SOFTER}
+    """The phoneme -> mouth shape mapping speech uses: for the page's mouth test, and
+    for turning alignments into cues in the page (web/cues.js, the same rules as
+    visemes.alignments_to_cues)."""
+    return {"map": PHONEME_TO_VISEME, "neutral": sorted(NEUTRAL), "softer": SOFTER,
+            "vowel_shapes": sorted(VOWEL_SHAPES), "rest": sorted(REST),
+            "merge_next": sorted(MERGE_NEXT), "merge_prev": sorted(MERGE_PREV)}
 
 
 @app.get("/api/voices")
