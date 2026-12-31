@@ -22,8 +22,10 @@ Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, 
 `?pose=D` freezes the mouth on one shape, `?gaze=X,Y` holds the eyes looking one way
 (each −1 to 1; X right, Y down), and `?brows=R,T,S` holds the brows (each −1 to 1: raised,
 inner ends up, the right one higher), all handy for tuning. `?faces=images` shows the
-expression images even where moving parts could make the expression, and
-`?browhair=over|under` puts a layered set's brows over or under its hair, to compare.
+expression images even where moving parts could make the expression,
+`?browhair=over|under` puts a layered set's brows over or under its hair, to compare, and
+`?speech=page|clips` (without the server) makes every line in the browser or uses the
+pre-rendered clips where there are some.
 
 ### Static demo (GitHub Pages): Piper in the browser
 
@@ -51,6 +53,9 @@ The page decides by asking for itself (a HEAD request): the server marks its res
   in the page, so the page runs `en_US-ljspeech-medium`, the same speaker (public
   domain). Norman is a medium voice already. `BROWSER_VOICES` in `server/app.py` maps
   them, and the medium voice has its own cue lead (53 ms, `CUE_LEADS`).
+- **Speech** (shown only without the server) switches between the pre-rendered clips
+  (the default; anything without a clip is still made in the page) and **in the browser**,
+  every line made in the page, to compare; `?speech=page` sets it.
 - Without WebAssembly, the page falls back to the pre-rendered lines only.
 
 - GitHub Pages serves the repository from the `master` branch, so the demo is at

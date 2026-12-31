@@ -62,6 +62,20 @@ function showPersona(persona) {
   $('text').value = lines[0] || '';
 }
 
+// Without the server, a choice: the pre-rendered clips where there's one (instant), or
+// every line made in the page (?speech=page).
+const speechParam = new URLSearchParams(location.search).get('speech');
+if (!live && inPage && demo) {
+  $('speech-select').parentElement.hidden = false;
+  if (speechParam === 'page' || speechParam === 'clips') $('speech-select').value = speechParam;
+  $('speech-select').onchange = () => {
+    const url = new URL(location);
+    url.searchParams.set('speech', $('speech-select').value);
+    history.replaceState(null, '', url);
+  };
+}
+const useClips = () => !inPage || $('speech-select').value !== 'page';
+
 if (!live) {
   $('demo-note').hidden = false;
   if (!inPage) {
@@ -126,7 +140,7 @@ async function speak(text = $('text').value.trim(), opts = {}) {
       data = await res.json();
       wav = b64ToBytes(data.audio);
       $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
-    } else if ((data = clipFor(text, speed, currentVoice()))) {
+    } else if (useClips() && (data = clipFor(text, speed, currentVoice()))) {
       const res = await fetch('demo/' + data.file);
       if (!res.ok) throw new Error(`${res.status} demo/${data.file}`);
       wav = await res.arrayBuffer();

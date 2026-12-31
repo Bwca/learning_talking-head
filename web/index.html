@@ -21,7 +21,8 @@
         <span id="demo-note-any">The lines below were synthesised in advance; anything
         else you type is spoken by the same voice running in your browser (Piper, with
         ONNX Runtime Web and eSpeak NG). The voice is downloaded from Piper's voice
-        repository on Hugging Face the first time (about 63 MB) and kept by the browser.</span>
+        repository on Hugging Face the first time (about 63 MB) and kept by the browser.
+        Set <i>Speech</i> to <i>in the browser</i> to have every line made here.</span>
         <span id="demo-note-fixed" hidden>The avatar can only say the lines below, which
         were synthesised in advance (with the same voice and lip-sync code as the live
         app). Typing and the speed slider need the server, or a browser with WebAssembly.</span>
@@ -35,6 +36,8 @@
         <label>Speed <input id="speed" type="range" min="0.5" max="1.6" step="0.05" value="1"> <span id="speed-value"></span></label>
         <label>Avatar <select id="avatar-select"></select></label>
         <label hidden>Voice <select id="voice-select"></select></label>
+        <label hidden title="Without the server: the lines below as pre-rendered clips, or every line made by Piper in your browser">Speech
+          <select id="speech-select"><option value="clips">pre-rendered</option><option value="page">in the browser</option></select></label>
         <label hidden>Expression <select id="expr-select"><option value="auto">auto</option></select></label>
         <label><input id="show-debug" type="checkbox"> debug</label>
       </div>
