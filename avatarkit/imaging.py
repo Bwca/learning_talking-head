@@ -168,11 +168,25 @@ def mouth_mid(arr: np.ndarray, geo: FaceGeometry) -> float:
 
 # ---------------------------------------------------------------- content features
 
-def features(im: Image.Image, geo: FaceGeometry) -> dict:
+def iris_hue(im: Image.Image, geo: FaceGeometry) -> float | None:
+    """The hue (PIL's 0-255) of the irises: saturated pixels close round the eyes'
+    centres. None when there are too few."""
+    hsv = np.asarray(im.convert("HSV"), dtype=np.float32)
+    k = geo.k
+    near = ellipse_mask(im.size, [(x, y, 8 * k, 8 * k) for x, y in (geo.lm.eye_left, geo.lm.eye_right)]) > 0
+    sel = near & (hsv[..., 1] > 110) & (hsv[..., 2] > 60)
+    if sel.sum() < 20:
+        return None
+    ang = hsv[..., 0][sel] / 256 * 2 * np.pi
+    return float(np.angle(np.exp(1j * ang).mean()) % (2 * np.pi) / (2 * np.pi) * 256)
+
+
+def features(im: Image.Image, geo: FaceGeometry, hue: float | None = None) -> dict:
     """Cheap content measures of an (aligned) face, used to check that an image shows
     what its role says (eyes closed? mouth open?). Fractions of the region's area.
 
-    eye_open:   share of the eye region that is eye white or iris colour
+    eye_open:   share of the eye region that is eye white or iris colour (green to blue,
+                and `hue`: the base's own, from iris_hue)
     mouth_open: share of the mouth region that clearly isn't skin (opening, teeth, lips)
     teeth:      share of the mouth region that is bright, unsaturated (teeth)
     mouth_w:    width of the mouth's line work, in eye-distance/115 units
@@ -187,6 +201,10 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     eyes = ellipse_mask(im.size, [(lx, ly, 30 * k, 18 * k), (rx, ry, 30 * k, 18 * k)]) > 0
     white = (v > 215) & (s < 40)
     iris = (s > 110) & (v > 60) & (h > 90) & (h < 160)   # green/cyan/blue irises (PIL hue 0-255)
+    if hue is not None:
+        # and the base's own iris colour (brown irises weren't counted, so a brown-eyed
+        # base looked barely open and its blink frames as open)
+        iris |= (s > 110) & (v > 60) & (np.abs((h - hue + 128) % 256 - 128) < 14)
     mouth = ellipse_mask(im.size, [(mx, my + 6 * k, 26 * k, 22 * k)]) > 0
     ring = (ellipse_mask(im.size, [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~mouth
     skin = np.median(a[ring], axis=0)
@@ -804,7 +822,8 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
             locked_change = round(float((diff[zone] > 40).mean()), 3)
 
     region_px = float(region_m.sum())
-    f_base, f_var = features(base, geo), features(al_img, geo)
+    hue = iris_hue(base, geo)
+    f_base, f_var = features(base, geo, hue), features(al_img, geo, hue)
     metrics = {
         "align_error": round(alignment.error, 1),
         "scale": round(alignment.scale, 3),

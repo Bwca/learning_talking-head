@@ -13,15 +13,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from . import brows as browkit, checks, gaze, sprites
-from .config import AvatarConfig
+from . import brows as browkit, checks, gaze, layered, sprites
+from .config import AvatarConfig, Landmarks
 from .imaging import (FaceGeometry, region_box, transplant, align, ellipse_mask, Alignment, transform,
                       brow_height, find_brows, raise_tongue, half_close_eyes, hide_teeth)
 from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 38  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 40  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -31,7 +31,59 @@ def _digest(*parts) -> str:
     return h.hexdigest()[:16]
 
 
+def is_layered(cfg: AvatarConfig) -> bool:
+    return bool(cfg.extra.get("layered"))
+
+
+def assembled(cfg: AvatarConfig) -> dict:
+    """A layered set's parts, fitted and put together (layered.assemble), cached by the
+    part images' contents. Paths of the images it made, its irises, landmarks and notes.
+    Fills in the config's landmarks (and saves them) when it has none."""
+    files = [layered.part_file(cfg, p) for p in layered.PARTS]
+    blobs = [cfg.file(f).read_bytes() for f in files if f]
+    mouth = [cfg.roles.get(r, {}).get("file") for r in ("mouth_D", "mouth_C")]
+    lm = cfg.to_json().get("landmarks")
+    key = _digest(VERSION, layered.VERSION, *blobs, files, mouth, lm)
+    d = CACHE / cfg.name / f"layered.{key}"
+    meta = d / "meta.json"
+    if not meta.exists():
+        r = layered.assemble(cfg)
+        d.mkdir(parents=True, exist_ok=True)
+        save = lambda a, n, mode="RGB": Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), mode).save(d / n)
+        save(r["bald"], "bald.png")
+        save(r["nobrows"], "nobrows.png")
+        save(r["base"], "base.png")
+        if r["hair_front"] is not None:
+            save(r["hair_front"], "hair_front.png", "RGBA")
+        if r["blush"] is not None:
+            save(r["blush"], "blush.png", "RGBA")
+        irises = []
+        for i, e in enumerate(r["irises"] or []):
+            save(e["layer"], f"iris_{i}.png", "RGBA")
+            np.save(d / f"iris_{i}_visible.npy", e["visible"])
+            irises.append({"layer": f"iris_{i}.png", "visible": f"iris_{i}_visible.npy", "ellipse": e["ellipse"]})
+        m = r["landmarks"]
+        meta.write_text(json.dumps({"irises": irises, "notes": r["notes"], "hair_front": r["hair_front"] is not None,
+                                    "blush": r["blush"] is not None,
+                                    "landmarks": {k: list(v) for k, v in vars(m).items()}}, indent=2))
+    info = json.loads(meta.read_text())
+    if cfg.landmarks is None:
+        cfg.landmarks = Landmarks(**{k: tuple(v) for k, v in info["landmarks"].items()})
+        cfg.save()
+    info["dir"] = d
+    return info
+
+
+def base_path(cfg: AvatarConfig) -> Path:
+    """The image role images are aligned to and transplanted into: the base, or for a
+    layered set the face put together from its parts (without the hair: generated
+    images are bald, and hair would throw off the alignment)."""
+    return assembled(cfg)["dir"] / "bald.png" if is_layered(cfg) else cfg.file(cfg.base)
+
+
 def _require_landmarks(cfg: AvatarConfig) -> FaceGeometry:
+    if not cfg.landmarks and is_layered(cfg):
+        assembled(cfg)                     # finds them on the parts
     if not cfg.landmarks:
         raise SystemExit("avatar.json has no landmarks yet; mark them with the landmark page "
                          "(/landmarks.html) or `python -m avatarkit landmarks`")
@@ -56,8 +108,8 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     src = cfg.file(file)
     if not src.exists():
         raise SystemExit(f"no such file: {src}")
-    base_path = cfg.file(cfg.base)
-    key = _digest(VERSION, src.read_bytes(), base_path.read_bytes(), cfg.to_json().get("landmarks"),
+    base_file = base_path(cfg)
+    key = _digest(VERSION, src.read_bytes(), base_file.read_bytes(), cfg.to_json().get("landmarks"),
                   role_name, list(nudge))
     cdir = CACHE / cfg.name
     meta_path = cdir / f"{role_name}.{key}.json"
@@ -69,7 +121,7 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
         return result
 
     cdir.mkdir(parents=True, exist_ok=True)
-    base = Image.open(base_path).convert("RGB")
+    base = Image.open(base_file).convert("RGB")
     var = Image.open(src).convert("RGB")
     if var.size != base.size:
         var = var.resize(base.size, Image.LANCZOS)
@@ -136,6 +188,13 @@ def gaze_layers(cfg: AvatarConfig, base: Image.Image, frames: dict[str, Image.Im
     geo = _require_landmarks(cfg)
     b = np.asarray(base, np.float32)
     found, why = gaze.irises(b, geo)
+    if is_layered(cfg) and assembled(cfg)["irises"]:
+        # the supplied irises, whole, fitted to the blueprint's
+        info = assembled(cfg)
+        found = [{"layer": np.asarray(Image.open(info["dir"] / e["layer"]), np.float32),
+                  "visible": np.load(info["dir"] / e["visible"]), "ellipse": tuple(e["ellipse"])}
+                 for e in info["irises"]]
+        why = "the supplied irises"
     if not found:
         return {}, None, f"the eyes stay still: {why}"
     layers, entry_frames, said = {}, {}, []
@@ -159,7 +218,8 @@ def gaze_layers(cfg: AvatarConfig, base: Image.Image, frames: dict[str, Image.Im
     for side, e in zip("lr", found):
         layers[f"iris_{side}"] = Image.fromarray(np.clip(e["layer"], 0, 255).astype(np.uint8), "RGBA")
     entry = {"frames": entry_frames, "irises": ["iris_l", "iris_r"]}
-    return layers, entry, "made from the base's irises; they move in " + "; ".join(said)
+    whose = "the supplied irises" if is_layered(cfg) else "the base's irises"
+    return layers, entry, f"made from {whose}; they move in " + "; ".join(said)
 
 
 BROW_LIFT = (2.0, 6.0, 14.0)   # in eye-distance units (k): least, default, most
@@ -186,7 +246,7 @@ def brow_lift(cfg: AvatarConfig, file: str | None = None) -> dict:
     geo = _require_landmarks(cfg)
     k = geo.k
     lo, default, hi = BROW_LIFT
-    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    base = Image.open(base_path(cfg)).convert("RGB")
     b = np.asarray(base, dtype=np.float32)
     if file is None:
         spec = cfg.roles.get("brows_up", {})
@@ -221,7 +281,15 @@ def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | No
     geo = _require_landmarks(cfg)
     b = np.asarray(base, np.float32)
     hair_m = browkit.hair(b, geo)
-    if bare_img is not None:
+    if is_layered(cfg):
+        # the supplied brows, fitted, over the face without them; no hair crosses them
+        # (the hair in front is its own layer, under the brows)
+        hair_m = np.zeros_like(hair_m)
+        bare_img = Image.open(assembled(cfg)["dir"] / "nobrows.png").convert("RGB")
+        src = "the supplied brows fitted to the blueprint's"
+    if bare_img is not None and is_layered(cfg):
+        face = np.asarray(bare_img, np.float32)
+    elif bare_img is not None:
         face, src = np.asarray(bare_img.convert("RGB"), np.float32), "the brow area of no_brows"
     else:
         face, _, src = browkit.bare(b, geo)
@@ -236,8 +304,9 @@ def brow_layers(cfg: AvatarConfig, base: Image.Image, bare_img: Image.Image | No
         layers[key] = Image.fromarray(np.clip(sd["layer"], 0, 255).astype(np.uint8), "RGBA")
         entry["brows"].append({"layer": key, "inner": [round(sd["inner"][0] - x0, 1), round(sd["inner"][1] - y0, 1)],
                                "outer": [round(sd["outer"][0] - x0, 1), round(sd["outer"][1] - y0, 1)]})
+    what = "the supplied brows" if is_layered(cfg) else "the base's brows"
     notes = [{"level": "info", "code": "auto", "message":
-              f"the base's brows, moved by the page over {src}; up to {lift_px:g} px"}]
+              f"{what}, moved by the page over {src}; up to {lift_px:g} px"}]
     if bare_img is None and (browkit.grow(hair_m, int(2 * geo.k)) & find_brows(b, geo)).any():
         notes.append({"level": "warning", "code": "hair", "message":
                       "hair crosses the brows: the skin painted between its strands shows when they "
@@ -395,7 +464,7 @@ def check(cfg: AvatarConfig, role_name: str, file: str, preview: Path | None = N
 def candidate_preview(cfg: AvatarConfig, res: dict, path: Path, size: int = 220) -> None:
     """Side by side, around the role's region: base | candidate as drawn | composite."""
     geo = _require_landmarks(cfg)
-    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    base = Image.open(base_path(cfg)).convert("RGB")
     region = lookup_role(res["role"]).region
     box = region_box(geo, "expr" if region in ("expr", "upper") else region, base.size)
     first_layer = next(iter(res["layers"].values()))
@@ -416,7 +485,7 @@ def candidate_preview(cfg: AvatarConfig, res: dict, path: Path, size: int = 220)
 
 def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
     """Process every role in the config and write web/sprites/<name>/."""
-    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    base = Image.open(base_path(cfg)).convert("RGB")
     layers, report, metrics = {}, {}, {}
     for role_name, spec in cfg.roles.items():
         if not spec.get("file") or lookup_role(role_name).auto:
@@ -464,6 +533,20 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
         extra["gaze"] = gaze_entry
     if brows_entry:
         extra["brows"] = brows_entry
+    if is_layered(cfg):
+        # the hair: behind the head in the base, in front as a layer under the brows
+        info = assembled(cfg)
+        bald = np.asarray(base, np.float32)
+        full = np.asarray(Image.open(info["dir"] / "base.png").convert("RGB"), np.float32)
+        layers = {k: layered.with_back(v, bald, full) for k, v in layers.items()}
+        base = Image.fromarray(np.clip(full, 0, 255).astype(np.uint8))
+        if info["hair_front"]:
+            layers["hair_front"] = Image.open(info["dir"] / "hair_front.png")
+            extra["over"] = ["hair_front"]
+        if info.get("blush"):
+            layers["blush"] = Image.open(info["dir"] / "blush.png")
+        report["layered"] = {"ok": True, "problems": [{"level": "info", "code": "auto", "message": n}
+                                                      for n in info["notes"]]}
     manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona,
                             extra=extra)
     return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,
@@ -513,7 +596,7 @@ def _grid(items: list[tuple[str, Image.Image]], box, path: Path, tile: int, cols
 def sheet(cfg: AvatarConfig, path: Path, tile: int = 200) -> dict:
     """Contact sheet of every built role's face (composited), for review."""
     geo = _require_landmarks(cfg)
-    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    base = Image.open(base_path(cfg)).convert("RGB")
     box = region_box(geo, "expr", base.size, pad=1.25)
     items = [("base", base)]
     for role_name, spec in cfg.roles.items():
@@ -529,7 +612,7 @@ def sheet(cfg: AvatarConfig, path: Path, tile: int = 200) -> dict:
 def thumbs(cfg: AvatarConfig, files: list[str], path: Path, tile: int = 180) -> dict:
     """The faces of candidate images, as drawn (not aligned), labelled with their file names."""
     geo = _require_landmarks(cfg)
-    base = Image.open(cfg.file(cfg.base)).convert("RGB")
+    base = Image.open(base_path(cfg)).convert("RGB")
     box = region_box(geo, "expr", base.size, pad=1.25)
     items = [("BASE " + cfg.base, base)]
     for f in files:
@@ -545,7 +628,7 @@ def thumbs(cfg: AvatarConfig, files: list[str], path: Path, tile: int = 180) -> 
 def landmark_preview(cfg: AvatarConfig, path: Path) -> dict:
     """The base image with the landmarks and role regions drawn on, to verify them."""
     geo = _require_landmarks(cfg)
-    im = Image.open(cfg.file(cfg.base)).convert("RGB")
+    im = Image.open(base_path(cfg)).convert("RGB")
     d = ImageDraw.Draw(im)
     colours = {"mouth": (255, 60, 60), "eyes": (40, 160, 255), "brows": (60, 200, 90)}
     for region, col in colours.items():

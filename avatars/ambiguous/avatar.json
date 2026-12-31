@@ -1,0 +1,26 @@
+{
+  "name": "ambiguous",
+  "base": "neutral.jpg",
+  "landmarks": {"eye_left": [363.9, 528.1], "eye_right": [653.6, 527.1], "mouth": [508.9, 726.1]},
+  "style": "anime illustration, young woman with long wavy platinum-blonde hair and brown eyes, plain light background",
+  "roles": {
+    "mouth_B": {"file": "mouth_B.jpg"},
+    "mouth_C": {"file": "mouth_C.jpg"},
+    "mouth_D": {"file": "mouth_D.jpg"},
+    "mouth_E": {"file": "mouth_E.jpg"},
+    "mouth_F": {"file": "mouth_F.jpg"},
+    "mouth_G": {"file": "mouth_G.jpg"},
+    "mouth_H": {"file": "mouth_H.jpg"},
+    "eyes_closed": {"file": "eyes_closed.jpg"},
+    "eyes_half": {"file": "eyes_half.jpg"},
+    "eyes_empty": {"file": "face.jpg"},
+    "eyes_wide": {"file": "eyes_wide.jpg"},
+    "eyes_squint": {"file": "eyes_squint.jpg"},
+    "eyes_smile": {"file": "eyes_smile.jpg"},
+    "mouth_smile": {"file": "mouth_smile.jpg"},
+    "mouth_laugh": {"file": "mouth_laugh.jpg"},
+    "mouth_frown": {"file": "mouth_frown.jpg"},
+    "mouth_o": {"file": "mouth_o.jpg"}
+  },
+  "layered": true
+}

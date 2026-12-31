@@ -1,0 +1,268 @@
+{
+  "name": "ambiguous",
+  "width": 1024,
+  "height": 1024,
+  "base": "base.png",
+  "layers": {
+    "blush": {
+      "file": "blush.png",
+      "x": 255,
+      "y": 561,
+      "w": 507,
+      "h": 144
+    },
+    "brow_l": {
+      "file": "brow_l.png",
+      "x": 246,
+      "y": 397,
+      "w": 210,
+      "h": 44
+    },
+    "brow_r": {
+      "file": "brow_r.png",
+      "x": 567,
+      "y": 396,
+      "w": 198,
+      "h": 53
+    },
+    "brows_bare": {
+      "file": "brows_bare.png",
+      "x": 238,
+      "y": 388,
+      "w": 535,
+      "h": 69
+    },
+    "eyes_closed": {
+      "file": "eyes_closed.png",
+      "x": 230,
+      "y": 436,
+      "w": 560,
+      "h": 158
+    },
+    "eyes_empty": {
+      "file": "eyes_empty.png",
+      "x": 304,
+      "y": 409,
+      "w": 405,
+      "h": 168
+    },
+    "eyes_half": {
+      "file": "eyes_half.png",
+      "x": 230,
+      "y": 436,
+      "w": 561,
+      "h": 158
+    },
+    "eyes_smile": {
+      "file": "eyes_smile.png",
+      "x": 226,
+      "y": 436,
+      "w": 566,
+      "h": 193
+    },
+    "eyes_squint": {
+      "file": "eyes_squint.png",
+      "x": 226,
+      "y": 407,
+      "w": 568,
+      "h": 220
+    },
+    "eyes_wide": {
+      "file": "eyes_wide.png",
+      "x": 226,
+      "y": 407,
+      "w": 566,
+      "h": 203
+    },
+    "hair_front": {
+      "file": "hair_front.png",
+      "x": 52,
+      "y": 0,
+      "w": 906,
+      "h": 1024
+    },
+    "iris_l": {
+      "file": "iris_l.png",
+      "x": 314,
+      "y": 423,
+      "w": 99,
+      "h": 144
+    },
+    "iris_r": {
+      "file": "iris_r.png",
+      "x": 602,
+      "y": 424,
+      "w": 97,
+      "h": 142
+    },
+    "mouth_B": {
+      "file": "mouth_B.png",
+      "x": 443,
+      "y": 668,
+      "w": 133,
+      "h": 140
+    },
+    "mouth_C": {
+      "file": "mouth_C.png",
+      "x": 444,
+      "y": 668,
+      "w": 131,
+      "h": 151
+    },
+    "mouth_D": {
+      "file": "mouth_D.png",
+      "x": 444,
+      "y": 668,
+      "w": 133,
+      "h": 160
+    },
+    "mouth_E": {
+      "file": "mouth_E.png",
+      "x": 444,
+      "y": 670,
+      "w": 131,
+      "h": 138
+    },
+    "mouth_F": {
+      "file": "mouth_F.png",
+      "x": 444,
+      "y": 668,
+      "w": 131,
+      "h": 145
+    },
+    "mouth_G": {
+      "file": "mouth_G.png",
+      "x": 444,
+      "y": 668,
+      "w": 131,
+      "h": 140
+    },
+    "mouth_H": {
+      "file": "mouth_H.png",
+      "x": 444,
+      "y": 668,
+      "w": 131,
+      "h": 150
+    },
+    "mouth_frown": {
+      "file": "mouth_frown.png",
+      "x": 435,
+      "y": 674,
+      "w": 150,
+      "h": 134
+    },
+    "mouth_laugh": {
+      "file": "mouth_laugh.png",
+      "x": 400,
+      "y": 668,
+      "w": 219,
+      "h": 155
+    },
+    "mouth_o": {
+      "file": "mouth_o.png",
+      "x": 444,
+      "y": 669,
+      "w": 131,
+      "h": 143
+    },
+    "mouth_smile": {
+      "file": "mouth_smile.png",
+      "x": 417,
+      "y": 669,
+      "w": 195,
+      "h": 139
+    },
+    "white_eyes_empty": {
+      "file": "white_eyes_empty.png",
+      "x": 296,
+      "y": 466,
+      "w": 425,
+      "h": 101
+    },
+    "white_eyes_squint": {
+      "file": "white_eyes_squint.png",
+      "x": 300,
+      "y": 517,
+      "w": 417,
+      "h": 38
+    },
+    "white_eyes_wide": {
+      "file": "white_eyes_wide.png",
+      "x": 288,
+      "y": 450,
+      "w": 439,
+      "h": 117
+    }
+  },
+  "noBlink": [],
+  "gaze": {
+    "frames": {
+      "eyes_empty": {
+        "mask": "white_eyes_empty",
+        "range": {
+          "left": 8.6,
+          "right": 7.7,
+          "up": 14.3,
+          "down": 3.6
+        }
+      },
+      "eyes_wide": {
+        "mask": "white_eyes_wide",
+        "range": {
+          "left": 13.8,
+          "right": 14.8,
+          "up": 14.3,
+          "down": 3.6
+        }
+      },
+      "eyes_squint": {
+        "mask": "white_eyes_squint",
+        "range": {
+          "left": 1.8,
+          "right": 0.0,
+          "up": 14.3,
+          "down": 3.6
+        }
+      }
+    },
+    "irises": [
+      "iris_l",
+      "iris_r"
+    ]
+  },
+  "brows": {
+    "bare": "brows_bare",
+    "brows": [
+      {
+        "layer": "brow_l",
+        "inner": [
+          453.0,
+          433.0
+        ],
+        "outer": [
+          248.0,
+          424.5
+        ]
+      },
+      {
+        "layer": "brow_r",
+        "inner": [
+          569.0,
+          440.0
+        ],
+        "outer": [
+          762.0,
+          427.0
+        ]
+      }
+    ],
+    "range": {
+      "up": 15.1,
+      "down": 9.1,
+      "tilt": 15
+    }
+  },
+  "over": [
+    "hair_front"
+  ]
+}

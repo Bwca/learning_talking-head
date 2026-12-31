@@ -134,7 +134,9 @@ web/sprites/<name>/
                     base itself), eyes_closed, eyes_half, and per expression
                     expr_<name> (eyes and brows) and exprm_<name> (its mouth); the
                     moving brows brows_bare, brow_l and brow_r; with eyes_empty (and eyes_wide, eyes_squint) also
-                    those frames, iris_l, iris_r and a white_<frame> mask for each
+                    those frames, iris_l, iris_r and a white_<frame> mask for each;
+                    eyes_smile and the mood mouths (mouth_smile, mouth_laugh,
+                    mouth_frown, mouth_o); a layered set's hair_front and blush
   manifest.json
 web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 ```
@@ -145,11 +147,52 @@ cropped to the area it changes. Also `noBlink` (see below), `gaze` when the eyes
 (`irises`, and `frames`: per eye frame its white `mask` and `range`, how many pixels
 the irises may move `left`, `right`, `up` and `down` in it), `brows` when the brows move (`bare`, `brows`:
 each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
-`up` and `down` in pixels, `tilt` in degrees), and, if `avatar.json` has one, `persona`.
+`up` and `down` in pixels, `tilt` in degrees), `over` (a layered set's layers drawn
+over the face and under the brows: the hair in front), and, if `avatar.json` has one,
+`persona`.
 Most layers get their transparency from where they differ from the base; the iris, mask,
 brow and hair layers bring their own (an iris or a brow at rest *is* the base). Every build replaces the folder's PNGs, so files from roles that were dropped
 don't linger. The page loads only these files; the source images in `avatars/` aren't
 served to it.
+
+## Layered sets
+
+A set with `"layered": true` in `avatar.json` supplies its moving parts whole instead of
+having them cut from one picture: `face` (white eyeballs, no brows), `irises`, `brows`,
+optionally `neutral_hair` with `hair_front` and `hair_back`, and `blush`. The list, with
+prompts: [layered-avatar.md](layered-avatar.md). Files are found by name (`face.*`,
+`irises.*`, ...) or by a `"parts"` entry in `avatar.json`. `avatarkit/layered.py` puts
+them together before anything else runs, cached in `.cache/avatars/<name>/layered.<key>/`
+(keyed by the part images and `layered.VERSION`):
+
+- **Keying.** A part comes on a flat background: magenta, or whatever the generator
+  gave (a cream one came back for the irises, a red-pink one for the blush). The
+  background is the border's median colour; alpha rises with the distance from it, and
+  on the soft edge the background's share is taken back out of the colour, then what is
+  left of its tint (a purple fringe on blond hair). Specks are dropped.
+- **Landmarks** are found on the parts when `avatar.json` has none: the eyes are the
+  centres of `face`'s white eyeballs, the mouth the centre of what `mouth_D` (else
+  `mouth_C`) changes between the eyes' columns. They're saved to `avatar.json`. The one
+  manual step of other sets isn't needed.
+- **Fitting.** Generators don't keep a part's size or place (irises came 4 to 5 times
+  too big, brows 1.7 times too long). Each part is fitted to its blueprint: each iris as
+  wide as the blueprint's iris (its outline fit, as `gaze.irises` finds it), centred on
+  it, its bottom on the bottom of what shows, its colours moved to the blueprint's;
+  each brow into the box of the blueprint's brow; the blush onto the blueprint's
+  cheeks (pinker than the forehead), softened, at half strength. The hair blueprint is
+  laid on the face blueprint through the eyes (scale and shift); `hair_front` was drawn
+  on the hair blueprint, so it follows; `hair_back` is fitted to the hair the blueprint
+  shows (a search over scale and shift: covering it, not the background).
+- **The face put together**: `face` with the irises at rest inside its whites and the
+  brows: the image every role image is aligned to and transplanted into (without hair:
+  generated images are bald, and hair would throw off the alignment). The built base
+  adds `hair_back` behind the head; every layer gets it where it didn't change
+  anything. `hair_front` is a layer over everything but the brows (`over`).
+- **The rest is the ordinary build**: `face.jpg` as `eyes_empty`, the eye frames, the
+  blink frames, the mouths. The moving irises are the supplied ones, the moving brows
+  the supplied ones over the face without them.
+
+The build reports what it fitted under `layered` (scales, what was left out).
 
 ## How a candidate is processed
 
@@ -421,6 +464,10 @@ runs it after filling roles (see [agent.md](agent.md)).
 Teeth count as open too. On pale skin (the `female` set) teeth are close to the skin
 colour, so a smile with teeth measured as closed and `mouth_B`/`mouth_G` were rejected
 with "mouth looks closed". Those two roles now skip that error when they show teeth.
+Likewise `mouth_F` when it is much narrower than the closed mouth (under 0.7 of its
+width): `ambiguous`'s closed mouth is a long line, which covers as much of the mouth
+region as its F's small round opening (0.097 against 0.092), so a clear pucker was
+rejected as closed.
 
 | code | catches | metric |
 |---|---|---|
@@ -441,6 +488,9 @@ with "mouth looks closed". Those two roles now skip that error when they show te
 The **content** checks are colour heuristics, not image understanding:
 
 - `eye_open_ratio`: how much eye white and iris is visible, relative to the base.
+  Iris colour is green to blue, plus the base's own iris hue (saturated pixels round the
+  eyes' centres): brown irises weren't counted, so `ambiguous`'s base looked barely
+  open and its blink frames were rejected as open.
   `eyes_closed` must be below 0.25. `eyes_half` must be at most 0.88 (warn above 0.7).
 - `iris_left`: for the eye frames, how much of the base's iris colour is still there,
   where its iris is (lid shading and lashes don't match it). Above 0.3 is an error (the

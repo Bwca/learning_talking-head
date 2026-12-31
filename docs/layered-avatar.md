@@ -10,6 +10,10 @@ eye's white painted in full, the brows alone. Nothing hidden has to be invented.
 page lists the images such a set needs and how to make them. The plan is to build one
 layered avatar beside `female` and `bald-dude` and compare the two approaches.
 
+The first layered set is `ambiguous` (`avatars/ambiguous/`): `"layered": true` in its
+`avatar.json`, the parts found by name. How the build fits and assembles them:
+[avatar-pipeline.md](avatar-pipeline.md#layered-sets).
+
 ## What moves, and why these parts
 
 The widely used reference for what a 2D face rig moves is Live2D's standard parameter
@@ -43,8 +47,8 @@ Every file is a PNG on the same canvas as `neutral.png`, with the character in e
 the same place: a part sits where it belongs on the face. "Transparent" means a real
 alpha channel. A checkerboard painted into the picture is not transparency. Where a
 tool can't make one, use a flat magenta background (`#FF00FF`), which clashes with
-neither a green iris nor white highlights; the build will key it out (the layered
-mode is still to be built).
+neither a green iris nor white highlights; the build keys it out (any flat colour
+works, see [avatar-pipeline.md](avatar-pipeline.md#layered-sets)).
 
 **Make `neutral.png` first, and every other image as an edit of the image in the
 "From" column** (an image-edit model, or by hand in GIMP or Krita), so the style stays

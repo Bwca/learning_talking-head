@@ -45,6 +45,14 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "brows unchanged"),
     Role("eyes_squint", "eyes", "eyes narrowed in a squint, with plain white eyeballs: no iris, no pupil, "
          "no highlights; brows unchanged"),
+    # eyes closed in a happy curve (^^): the lids of the laugh recipe
+    Role("eyes_smile", "eyes", "eyes closed in a happy upward curve, as when smiling with the eyes"),
+    # mood mouths: shown while silent by the expression recipes (speech mouths take over
+    # while talking); with these, expressions need no whole-face images
+    Role("mouth_smile", "mouth", "a gentle closed-mouth smile, corners of the mouth raised"),
+    Role("mouth_laugh", "mouth", "an open, laughing smile, upper teeth showing, corners raised"),
+    Role("mouth_frown", "mouth", "mouth closed, corners turned down, as when sad or displeased"),
+    Role("mouth_o", "mouth", "a small round open mouth, as when surprised ('oh!'), not puckered"),
     # the base's own brows are moved by the page; an image of raised brows only sets how far
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged", auto=True),
     # the face the moving brows are drawn on (avatarkit/brows.py); without it skin is painted in

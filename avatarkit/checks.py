@@ -36,6 +36,7 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
     "mouth_H": (0.05, None),
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
+F_PUCKER_W = 0.7          # mouth_F narrower than this share of the closed mouth: a pucker, not closed
 F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
 IRIS_LEFT_MAX = 0.3     # eye frames (eyes_empty, eyes_wide, eyes_squint): iris colour left
 WIDE_OPEN_MIN = 1.15    # eyes_wide: eye opening over the base's
@@ -172,7 +173,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
         if hi is not None and d > hi:
             add("error", "content", f"mouth is too open for {role_name} (opening {d:.2f} beyond the closed mouth)")
         shows_teeth = role_name in NEEDS_TEETH and metrics.get("teeth", 0) >= 0.015
-        if d < 0.015 and not shows_teeth:
+        # a pucker much narrower than the closed mouth isn't the closed mouth, even when
+        # it covers as much (a long closed line counts as much as a small round opening)
+        pucker = role_name == "mouth_F" and metrics.get("mouth_w_ratio", 1) < F_PUCKER_W
+        if d < 0.015 and not shows_teeth and not pucker:
             # (f/v is nearly closed by design; its teeth are what set it apart)
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:

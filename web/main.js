@@ -126,6 +126,8 @@ $('speak').onclick = () => speak();
 // ---- expressions ----
 // Until an LLM picks expressions, "auto" guesses one from keywords in the text.
 const EXPR_RULES = [
+  ['laugh', /\b(ha(ha)+|lol|hilarious|so funny)\b/i],
+  ['embarrassed', /\b(oops|embarrass\w*|you flatter me|blush\w*)\b/i],
   ['smile', /\b(thanks?|thank you|brilliant|great|glad|welcome|wonderful|nice|excellent|pleasure|congrat\w*)\b/i],
   ['sad', /\b(sorry|unfortunately|regret|sadly)\b/i],
   // (no \b after ! or ?: there is no word boundary between "!" and a space)
