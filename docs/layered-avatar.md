@@ -7,15 +7,16 @@ up, and that shows, mostly in wide-open eyes.
 
 A layered set supplies those parts whole, as 2D rigs do: the iris drawn in full, the
 eye's white painted in full, the brows alone. Nothing hidden has to be invented. This
-page lists the images such a set needs and how to make them. The plan is to build one
-layered avatar beside `female` and `bald-dude` and compare the two approaches.
+page lists the images such a set needs and how to make them. One layered avatar now
+stands beside `female` and `bald-dude`, to compare the two approaches.
 
 The first layered set is `ambiguous` (`avatars/ambiguous/`): `"layered": true` in its
 `avatar.json`, the parts found by name. How the build fits and assembles them:
 [avatar-pipeline.md](avatar-pipeline.md#layered-sets). Its images were generated with
 **MAI Image 2.7 Flash** (the "Budget" tier), from the prompts below. `mouth_D` was
 redone (2026-12-30): the first one, from "wide open, jaw dropped", was open far wider
-than the other mouths, and the "ah" of speech jumped; the new one opens far less.
+than the other mouths, and the "ah" of speech jumped; the new one opens far less
+(row 9's prompt is reworded for it).
 
 ## What moves, and why these parts
 
@@ -28,11 +29,12 @@ published standard list yet. How it maps onto this project:
 |---|---|
 | Eye open/close per eye (0 closed, 1 open, over 1 wide) | blink frames `eyes_half`, `eyes_closed`; frames `eyes_wide`, `eyes_squint` |
 | Eye "smile" per eye (^^) | frame `eyes_smile` (optional) |
-| Eyeball X, Y (gaze) | the irises, slid inside the eye's white |
+| Eyeball X, Y (gaze) | the irises, slid inside the eye's white, each on its own (crossed, apart) |
 | Brow up/down, angle, left/right | the brows, moved by the page |
 | Brow shape (bending it) | not done (needs mesh warping) |
 | Mouth open, mouth form | whole mouth images per sound (visemes), plus expressions |
-| Cheek (blush), eyeball scale | not done |
+| Cheek (blush) | `blush.png`, faded in by the expressions (laugh, embarrassed) |
+| Eyeball scale | the irises shrink in the stare, crossed and dazed eyes |
 | Head angle X/Y/Z, body, breathing | head tilt and bob only; turning needs mesh warping |
 | Hair sway (front, side, back) | not done; needs the hair split into bangs, sides and back |
 
@@ -79,7 +81,7 @@ Need: **required**, **recommended** (expressions look flat without it), optional
 | 6 | `eyes_closed.png` | **required** | `face.png` | normal | eyes fully closed, relaxed, no eyebrows; everything else unchanged |
 | 7 | `mouth_B.png` | **required** | either | normal | lips slightly parted, upper and lower teeth together, mouth no wider than at rest and corners not raised (not a smile), as when saying 'ee' or 's'; everything else unchanged |
 | 8 | `mouth_C.png` | **required** | either | normal | mouth open, jaw relaxed and dropped a little, as when saying 'eh'; everything else unchanged |
-| 9 | `mouth_D.png` | **required** | either | normal | mouth wide open, jaw dropped, as when saying 'ah'; everything else unchanged |
+| 9 | `mouth_D.png` | **required** | either | normal | mouth open as when saying 'ah', the most open of the mouths but in proportion to the face, not a dropped jaw; nose and everything else unchanged |
 | 10 | `mouth_E.png` | **required** | either | normal | slightly rounded mouth, open no more than for 'eh', as when saying 'aw' or 'er'; everything else unchanged |
 | 11 | `mouth_F.png` | **required** | either | normal | lips puckered forward with a small dark round opening, narrower than at rest, no teeth, as when saying 'oo' or 'w'; everything else unchanged |
 | 12 | `mouth_G.png` | optional | either | normal | upper teeth resting on the lower lip, mouth nearly closed, no lower teeth, as when saying 'f' or 'v'; everything else unchanged |
@@ -87,7 +89,7 @@ Need: **required**, **recommended** (expressions look flat without it), optional
 | 14 | `eyes_wide.png` | optional | `face.png` | normal | eyes opened wide, plain white eyeballs, no iris, no pupil, no highlights, no eyebrows; everything else unchanged |
 | 15 | `eyes_squint.png` | optional | `face.png` | normal | eyes narrowed in a squint, plain white eyeballs, no iris, no pupil, no highlights, no eyebrows; everything else unchanged |
 | 16 | `eyes_smile.png` | optional | `face.png` | normal | eyes closed in a happy upward curve, as when smiling with the eyes, no eyebrows; everything else unchanged |
-| 17 | `highlights.png` | optional | `irises.png` | transparent | only the white highlights of the irises, in the same place and size; everything else removed, flat magenta background (then make `irises.png` again without them: "the same irises with no highlights") |
+| 17 | `highlights.png` | optional | `irises.png` | transparent | only the white highlights of the irises, in the same place and size; everything else removed, flat magenta background (then make `irises.png` again without them: "the same irises with no highlights"). Not used yet: `ambiguous`'s irises carry their highlights |
 | 18 | `mouth_smile.png` | **recommended** | either | normal | a gentle closed-mouth smile, corners of the mouth raised; everything else unchanged |
 | 19 | `mouth_laugh.png` | optional | either | normal | an open, laughing smile, upper teeth showing, corners raised; everything else unchanged |
 | 20 | `mouth_frown.png` | **recommended** | either | normal | mouth closed, corners turned down, as when sad or displeased; everything else unchanged |
@@ -115,6 +117,10 @@ shown while silent; speech mouths take over while talking.
 | thinking | open, looking up and aside | one up | closed | |
 | embarrassed | open, looking down | inner ends up | `mouth_smile` | blush |
 
+The eye expressions (eye roll, crossed eyes, dazed, shifty, side-eye, a stare) need no
+images at all: they move and shrink the irises. The list:
+[avatar-pipeline.md](avatar-pipeline.md), "Eye expressions".
+
 ### Hair
 
 The bald images stay as they are: hair comes as its own layers (rows 23 to 27), laid
@@ -139,7 +145,7 @@ under the mouths, whose corners cross it in a smile.
 Notes:
 
 - Rows 2, 5, 6 and 14 to 16 have **no brows** on purpose. The brows come from `brows.png`
-  and are drawn over the face (and over the hair, as anime does). Edit models asked for
+  and are drawn over the face (under the hair, unless the set asks for over). Edit models asked for
   lowered lids tend to draw lowered brows onto them, which can't be told apart from lid
   shading, and brows in a blink frame would show twice once the brows move. Starting
   the frames from `face.png` avoids both.
@@ -151,3 +157,7 @@ Notes:
   roles`), with the notes from [image-checklist.md](image-checklist.md) (F: dark
   opening, no teeth), so a layered set's mouths are checked the same way as any
   other set's.
+- Edit models redraw more than asked: `ambiguous`'s second `mouth_D` came back with the
+  middle of the face 46 px shorter (the nose higher). The build keeps such a mouth at its
+  own distance below the nose (`nose_offset`), but a mouth image that leaves the nose
+  where it was needs no correcting.

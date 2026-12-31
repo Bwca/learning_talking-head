@@ -22,7 +22,7 @@ The slide guide at `/guide/` shows earlier runs, which still had manual steps.
 ## 0. Once per machine
 
 ```sh
-scripts/setup.sh                      # Python venv, packages, Piper voice
+scripts/setup.sh                      # Python venv, packages, Piper voices
 node --version                        # the agent needs Node.js 22 or newer
 HOST=0.0.0.0 scripts/run.sh           # server on port 8000; leave it running
 ```
@@ -36,13 +36,17 @@ Follow [image-checklist.md](image-checklist.md). In short:
 - one **base**: neutral face, eyes open, mouth closed, front view, plain background;
 - **required**: mouths B, C, D, E, F (`ee`, `eh`, `ah`, `aw`, `oo`) and eyes closed;
 - **recommended**: mouth G (`f`/`v`);
-- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions,
-  `eyes_empty` (plain white eyeballs) for moving eyes, `eyes_wide` and `eyes_squint` (the
-  same, wide open and narrowed) for expressions made from the moving parts, and
-  `no_brows` (no eyebrows) for
-  the moving brows when hair crosses them
-  `expr_<word>`. Without them, the build makes half-closed eyes, the `l` mouth and the
-  moving brows from the set's other images.
+- **optional**: eyes half closed, mouth H (`l`), a raised-brows image, expressions
+  (`expr_<word>`), `eyes_empty` (plain white eyeballs) for moving eyes, `eyes_wide`,
+  `eyes_squint` and `eyes_smile` (the same, wide open, narrowed, closed in a smile) and
+  the mood mouths (`mouth_smile`, `mouth_laugh`, `mouth_frown`, `mouth_o`) for
+  expressions made from the moving parts, and `no_brows` (no eyebrows) for the moving
+  brows when hair crosses them. Without them, the build makes half-closed eyes, the `l`
+  mouth and the moving brows from the set's other images.
+
+A **layered** set (irises, brows, hair and blush as separate images, fitted to a
+blueprint; no landmark clicks) has its own list and prompts:
+[layered-avatar.md](layered-avatar.md).
 
 Best results come from editing the base (inpainting only the mouth or the eyes) rather than
 generating each image separately. Separate images work too; the pipeline aligns each one
@@ -219,7 +223,7 @@ As a last resort, you can pick an image yourself:
 The assignment is recorded without `by`, i.e. as made by hand. That's a manual step, so
 also note what the pipeline got wrong, so that it can be fixed for every set.
 
-## 9. Optional: its own lines
+## 9. Optional: its own lines and voices
 
 Add a persona to `avatar.json`. Its lines appear as buttons on the page:
 
@@ -227,9 +231,18 @@ Add a persona to `avatar.json`. Its lines appear as buttons on the page:
 "persona": {"name": "Ada", "lines": ["Hello, I'm Ada.", "..."]}
 ```
 
-Without one, the page offers neutral test sentences. If the avatar has lines of its own,
-run `.venv/bin/python scripts/build_demo.py` afterwards, so the static demo can say them
-too (README, "Static demo").
+Without one, the page offers neutral test sentences. Its voices, `{label: Piper voice}`,
+the first the default (with more than one, the page shows a Voice picker):
+
+```json
+"voices": {"female": "en_US-ljspeech-high", "male": "en_US-norman-medium"}
+```
+
+Only voices with an open licence (data and weights): `setup.sh` downloads the ones named,
+and after a new one, `scripts/check_sync.py --voice NAME` says whether it needs its own
+cue lead. Rebuild the avatar (`avatarkit build`) so the page sees the change. If the
+avatar has lines or voices of its own, run `.venv/bin/python scripts/build_demo.py`
+afterwards, so the static demo can say them too (README, "Static demo").
 
 ## 10. Keep it
 
@@ -245,12 +258,17 @@ can rebuild the sprites with `avatarkit build` and get the same layers.
 
 ## Known gaps
 
-- **Expressions can't be made**, only picked. An expression changes the eyes' shape and
-  direction, which needs real drawing, not rearranging the set's pixels (an attempt at
-  "thinking", irises moved up and aside, painted the eye outlines white). Without an
-  image, an expression just isn't offered.
+- **Expressions can't be drawn by the build**, only picked or put together from parts.
+  An expression changes the eyes' shape, which needs real drawing, not rearranging the
+  set's pixels (an early attempt at "thinking", irises moved up and aside, painted the
+  eye outlines white). With moving eyes and brows, and eye frames and mood mouths
+  drawn as images, the page builds expressions from those parts (recipes, and the eye
+  expressions that only move the irises); without them, or an `expr_*` image, an
+  expression isn't offered.
 
 - ~~The `l` mouth~~: closed on 2026-12-24. Without a usable image, the build makes H from C
   (see [avatar-pipeline.md](avatar-pipeline.md), "Normalising to the base").
 - **Landmarks** (step 4) are clicked by a person. Automatic face landmarks would need a
   FOSS detector whose weights are also under an open licence; none has been added yet.
+  A layered set needs no clicks: its landmarks are found on its parts (white eyeballs,
+  the open mouth's change).

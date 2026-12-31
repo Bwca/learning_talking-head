@@ -41,6 +41,8 @@ with a prompt describing each one.
 | `eyes_empty` | eyes | no | moving eyes: the face with plain white eyeballs; the base's irises slide inside it (see "Moving eyes") |
 | `eyes_wide` | eyes | no | the same, opened wide: the eye frame of the "surprised" recipe, irises moving in it |
 | `eyes_squint` | eyes | no | the same, narrowed: the eye frame of the "angry" recipe, irises moving in it |
+| `eyes_smile` | eyes | no | eyes closed in a happy curve (^^): the lids of the "laugh" recipe, shown as they are |
+| `mouth_smile`, `mouth_laugh`, `mouth_frown`, `mouth_o` | mouth | no | mood mouths, shown while silent by the recipes (smile and embarrassed, laugh, sad and angry, surprised) |
 | `brows_up` | brows | automatic | how far the brows rise on questions; the brows themselves are the base's, moved by the page (an image only sets how far) |
 | `no_brows` | brows | no | moving brows: the face with no eyebrows, which they're drawn on (without it skin is painted in; see "Moving brows") |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
