@@ -37,6 +37,39 @@ const RECIPES = {
   smile: { brow: 0.2, mouth: 'mouth_smile', need: ['mouth_smile'] },
   laugh: { lids: 'eyes_smile', brow: 0.5, mouth: 'mouth_laugh', blush: 0.7, need: ['mouth_laugh'] },
   embarrassed: { brow: 0.3, tilt: 0.6, gaze: [0, 0.7], mouth: 'mouth_smile', blush: 1, need: ['blush'] },
+  // Eye expressions: the irises alone. `eyes` moves them, which needs moving eyes:
+  // `path` a timed gaze path (EYE_PATHS) that owns the gaze while it plays; `cross`
+  // each iris toward the nose (negative: apart); `scale` the irises' size (small irises
+  // read as shock, and sell crossed eyes); `noBlink` holds the eyes open (a number:
+// for that many seconds, so a blink doesn't cut a roll short). Paths may go
+// past the usual range (1) to 1.6, into the corners and up (the iris slides under
+// the lids; not down, which would show the made-up top of an iris cut from the base).
+  eyeroll: { brow: 0.3, side: 0.4, eyes: { path: 'roll', noBlink: 1.5 } },
+  crosseyed: { brow: 0.6, tilt: 0.5, eyes: { cross: 1, scale: 0.75 } },
+  dazed: { brow: 0.2, tilt: 0.7, eyes: { cross: -0.8, scale: 0.8, path: 'wobble' } },
+  shifty: { brow: -0.5, tilt: -0.4, eyes: { path: 'shifty' } },
+  sideeye: { brow: 0.1, side: 0.9, tilt: -0.4, eyes: { path: 'side' } },
+  stare: { brow: 0.5, eyes: { scale: 0.72, gaze: [0, 0], noBlink: true } },
+};
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const ease = (u) => u * u * (3 - 2 * u);
+// Gaze paths, [x, y] (-1..1, x right, y down) at t seconds since the expression began.
+const EYE_PATHS = {
+  // up to one side, over the top, down the other, then left looking a little up
+  roll(t) {
+    const u = clamp((t - 0.15) / 1.1, 0, 1);
+    if (u < 0.2) { const v = ease(u / 0.2); return [-1.4 * v, -0.6 * v]; }
+    if (u < 0.8) { const a = Math.PI * (u - 0.2) / 0.6; return [-1.4 * Math.cos(a), -0.6 - Math.sin(a)]; }
+    const v = ease((u - 0.8) / 0.2);
+    return [1.4 - 1.4 * v, -0.6 + 0.45 * v];
+  },
+  // quick looks to one side and the other, held a moment each
+  shifty(t) { return [1.4 * clamp(Math.sin((2 * Math.PI * t) / 2.4) * 5, -1, 1), 0.05]; },
+  // a slow drift, as if unfocused
+  wobble(t) { return [0.25 * Math.sin(t * 1.9), 0.25 * Math.sin(t * 1.3 + 1)]; },
+  // a look to the side, kept there
+  side(t) { return [1.5 * ease(clamp(t / 0.25, 0, 1)), 0.1]; },
 };
 
 export class SpriteRenderer {
@@ -137,8 +170,10 @@ export class SpriteRenderer {
       width: `${(mb.w / W) * 100}%`, height: `${(mb.h / H) * 100}%`,
       maskImage: url, webkitMaskImage: url, opacity: 0,
     });
+    const mid = irises.reduce((a, k) => a + L[k].x + L[k].w / 2, 0) / irises.length;
     const els = irises.map((k) => {
       const b = L[k];
+      const inward = b.x + b.w / 2 < mid ? 1 : -1;   // the way to the nose
       const el = document.createElement('img');
       el.src = baseUrl + b.file;
       el.alt = '';
@@ -148,7 +183,7 @@ export class SpriteRenderer {
         width: `${(b.w / mb.w) * 100}%`,
       });
       wrap.append(el);
-      return { el, w: b.w, h: b.h };
+      return { el, w: b.w, h: b.h, inward };
     });
     this.rig.append(wrap);
     return { wrap, els, range: frame.range, rest: frame.rest || 0 };
@@ -160,7 +195,7 @@ export class SpriteRenderer {
     const r = RECIPES[n];
     if (!r) return null;
     const fits = (!r.lids || this.gaze?.[r.lids] || (LID_FRAMES.includes(r.lids) && this.layers[r.lids])) &&
-      (!r.gaze || this.gaze) && (!(r.brow || r.tilt || r.side) || this.brows) &&
+      (!r.gaze || this.gaze) && (!r.eyes || this.gaze?.eyes_empty) && (!(r.brow || r.tilt || r.side) || this.brows) &&
       (r.need || []).every((k) => this.layers[k]);
     if (!fits) return null;
     if (this.images.includes(n) && (this.imagesOnly || !r.lids || !this.gaze?.eyes_empty)) return null;
@@ -210,10 +245,22 @@ export class SpriteRenderer {
     const image = expr && !recipe && this.images.includes(expr) ? expr : null;
     this.show(this.images.map((n) => `expr_${n}`), image && `expr_${image}`);
     // the recipes' brows and gaze, blended by the expressions' weights (smooth moves)
-    const mix = { brow: 0, tilt: 0, side: 0, gx: 0, gy: 0, blush: 0 };
+    const mix = { brow: 0, tilt: 0, side: 0, gx: 0, gy: 0, blush: 0, cross: 0, scale: 0, own: 0 };
+    this.since ??= {};
     for (const [n, w] of Object.entries(ew)) {
       const r = w > 0.01 && this.recipe(n);
-      if (!r) continue;
+      if (!r) { delete this.since[n]; continue; }
+      const e = r.eyes;
+      if (e) {
+        // the eye expressions own the gaze (idle glances fade out under them), at full
+        // strength from half the expression's weight; a path's clock starts there
+        const we = Math.min(1, 2 * w);
+        if (w >= 0.5) this.since[n] ??= now;
+        const t = this.since[n] ? (now - this.since[n]) / 1000 : 0;
+        const [px, py] = e.path ? EYE_PATHS[e.path](t) : e.gaze || [0, 0];
+        mix.gx += px * we; mix.gy += py * we; mix.own += we;
+        mix.cross += (e.cross || 0) * we; mix.scale += ((e.scale || 1) - 1) * we;
+      }
       mix.brow += (r.brow || 0) * w; mix.tilt += (r.tilt || 0) * w; mix.side += (r.side || 0) * w;
       mix.blush += (r.blush || 0) * w;
       if (r.gaze) { mix.gx += r.gaze[0] * w; mix.gy += r.gaze[1] * w; }
@@ -249,10 +296,12 @@ export class SpriteRenderer {
     // (brows pulled into the eye area) would be chopped by them, so don't blink then.
     let eyes = null;
     // a recipe's lids with no white (closed in a smile) show as they are, without blinks
+    const nb = recipe?.eyes?.noBlink;
+    const holdOpen = nb === true || (nb > 0 && (!this.since[expr] || now - this.since[expr] < nb * 1000));
     const lidFrame = recipe?.lids && LID_FRAMES.includes(recipe.lids) && this.layers[recipe.lids] ? recipe.lids : null;
     this.show(LID_FRAMES, lidFrame);
     if (lidFrame) eyes = null;
-    else if (image && (this.m.noBlink || []).includes(image)) eyes = null;
+    else if (holdOpen || (image && (this.m.noBlink || []).includes(image))) eyes = null;
     else if (st.blink > 0.7 && closed) eyes = 'eyes_closed';
     else if (st.blink > 0.25) eyes = half ? 'eyes_half' : st.blink > 0.45 && closed ? 'eyes_closed' : null;
     this.show(['eyes_half', 'eyes_closed'], eyes);
@@ -270,15 +319,21 @@ export class SpriteRenderer {
       }
       if (frame) {
         const r = this.gaze[frame].range;
-        const clamp1 = (v) => Math.max(-1, Math.min(1, v));
-        const gx = clamp1((st.gazeX || 0) + mix.gx), gy = clamp1((st.gazeY || 0) + mix.gy);
+        const idle = 1 - Math.min(1, mix.own);
+        const far = 1 + 0.6 * Math.min(1, mix.own);   // the eye expressions reach the corners
+        const gx = clamp((st.gazeX || 0) * idle + mix.gx, -far, far), gy = clamp((st.gazeY || 0) * idle + mix.gy, -far, 1);
+        const scale = 1 + mix.scale;
         // whole source pixels: a sharp-edged iris moved by fractions of one blurs its
         // rim in and out, and reads as the iris changing size
         // (a squint's irises rest lower, their pupils in its slit)
-        const dx = Math.round(gx * (gx < 0 ? r.left : r.right));
         const dy = this.gaze[frame].rest + Math.round(gy * (gy < 0 ? r.up : r.down));
-        for (const { el, w, h } of this.gaze[frame].els) {
-          el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)`;
+        for (const { el, w, h, inward } of this.gaze[frame].els) {
+          // each eye on its own: crossed (toward the nose) or apart, by up to a fifth
+          // of the iris's width (the usual range is too small for it to read); past
+          // the white the iris slides under the lids
+          const dx = Math.round(gx * (gx < 0 ? r.left : r.right) + mix.cross * inward * 0.2 * w);
+          el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)` +
+            (scale !== 1 ? ` scale(${scale.toFixed(3)})` : '');
         }
       }
     }

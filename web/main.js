@@ -137,6 +137,13 @@ const EXPR_RULES = [
   // (no \b after ! or ?: there is no word boundary between "!" and a space)
   ['surprised', /\b(wow|impressive|amazing)\b|\b(really\?|oh!)/i],
   ['angry', /\b(how dare|outrageous|furious|unacceptable|not acceptable)\b|\benough!/i],
+  // the eye expressions, after the others (a sentence with both reads as the other)
+  ['eyeroll', /\b(ugh|seriously|whatever|yeah,? right)\b/i],
+  ['shifty', /\b(act natural|nobody saw|nothing to see|i didn'?t do it)\b/i],
+  ['sideeye', /\b(suspicious|uh-huh|sure you did|if you say so)\b/i],
+  ['stare', /\b(oh no|i can'?t even|speechless)\b/i],
+  ['crosseyed', /\b(derp|cross-eyed|my brain hurts)\b/i],
+  ['dazed', /\b(dizzy|dazed|my head is spinning)\b/i],
 ];
 function guessExpression(text) {
   const have = avatar.renderer?.expressions || [];

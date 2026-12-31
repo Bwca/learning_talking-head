@@ -25,6 +25,7 @@ export class Avatar {
     this.state = {
       brow: 0, browTilt: 0, browSide: 0, browSideT: 0, level: 0,
       gazeX: 0, gazeY: 0, gazeTX: 0, gazeTY: 0, nextGaze: 0,
+      gesture: null, nextGesture: 6,
       blinkStart: -1, nextBlink: 1.5, doubleBlink: false,
       speakAmt: 0,
     };
@@ -166,8 +167,31 @@ export class Avatar {
       }
     }
 
-    // ---- gaze (saccades) ----
-    if (t >= s.nextGaze) {
+    // ---- gaze (saccades, and now and then an idle eye gesture) ----
+    // Idle, the eyes now and then do something on purpose rather than drift: a glance
+    // aside, a look around the room, a look up as if thinking, a glance down. Each is a
+    // list of [x, y, seconds] holds; the saccades wait while one plays.
+    const idle = !this.speech && !this.expression && !this.gazeHold;
+    if (!idle) s.gesture = null;
+    else if (!s.gesture && t >= s.nextGesture) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const gestures = [
+        [[0.85 * side, 0.05, 0.55], [0, 0, 0.3]],                          // glance aside
+        [[-0.75, -0.1, 0.8], [0.75, -0.1, 0.9], [0, 0, 0.3]],              // look around
+        [[0.5 * side, -0.75, 1.4], [0.15 * side, -0.2, 0.4]],              // look up, thinking
+        [[0.2 * side, 0.65, 0.9], [0, 0, 0.3]],                            // glance down
+      ];
+      s.gesture = { steps: gestures[Math.floor(Math.random() * gestures.length)], i: 0, until: t };
+      s.gesture.until = t + s.gesture.steps[0][2];
+    }
+    if (s.gesture) {
+      const g = s.gesture;
+      [s.gazeTX, s.gazeTY] = g.steps[g.i];
+      if (t >= g.until) {
+        if (++g.i < g.steps.length) g.until = t + g.steps[g.i][2];
+        else { s.gesture = null; s.nextGesture = t + rand(7, 16); s.nextGaze = t + rand(0.8, 2); }
+      }
+    } else if (t >= s.nextGaze) {
       if (this.speech) {
         // Mostly hold eye contact, occasionally glance away as if thinking.
         const away = Math.random() < 0.2;

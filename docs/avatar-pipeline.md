@@ -428,6 +428,34 @@ expression (`female`'s sad), so a recipe without an eye frame is used only where
 no image. `?faces=images` shows the images anyway, for comparison. On `female` today:
 surprised and angry are recipes; sad and thinking are the images.
 
+**Eye expressions** are recipes of the irises alone (`eyes` in a recipe), offered on any
+set with moving eyes (`eyes_empty`). Each eye can move on its own, and the irises can
+shrink:
+
+| recipe | the irises | brows | auto mode, on |
+|---|---|---|---|
+| eyeroll | up to one side, over the top, down the other (1.1 s), then a little up; no blinks while it plays | up, one side more | ugh, seriously, whatever, yeah right |
+| crosseyed | each toward the nose, by a fifth of the iris's width; 75 % size | up, inner ends up | derp, cross-eyed, my brain hurts |
+| dazed | apart, drifting slowly; 80 % size | inner ends up | dizzy, dazed, my head is spinning |
+| shifty | quick looks to one side and the other, held a moment each | down, inner ends down | act natural, nobody saw, nothing to see, I didn't do it |
+| sideeye | hard to one side, kept there | one raised, inner ends down | suspicious, uh-huh, sure you did, if you say so |
+| stare | straight ahead, 72 % size, no blinks | up | oh no, I can't even, speechless |
+
+- They own the gaze: the idle glances fade out under them. A path's clock starts when
+  the expression reaches half its weight, and the eye motion is at full strength from
+  there (expressions fade in over about a second, which made a roll start feeble).
+- They reach past the usual range, up to 1.6 times it, into the corners and upward:
+  the iris slides under the lids. Not downward, which would show the made-up top of an
+  iris cut from the base. The usual range (`ambiguous`: about 8 px sideways for irises
+  about 98 px wide) barely showed crossed eyes; crossing is measured in the iris's width.
+- The eye rules come after the others in auto mode: "Ugh, this is unacceptable!" is
+  angry.
+
+**Idle eye gestures** (`web/avatar.js`). Between the small saccades, while the avatar is
+silent with no expression, every 7 to 16 s the eyes do something on purpose: a glance
+aside, a look around (one side, the other, back), a look up as if thinking, or a glance
+down. Each is a few timed holds; the saccades wait while one plays.
+
 `female`'s first `eyes_squint.jpg` had lowered grey brows drawn right onto the lids,
 below where the brow finder looks, so angry showed two pairs of brows. Painting them out
 left blocks and faint lashes of the base, and a squint made by lowering the empty eye's
