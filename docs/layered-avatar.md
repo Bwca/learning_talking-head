@@ -102,6 +102,33 @@ How the recipes would use them:
 | thinking | open, looking up and aside | one up | closed | |
 | embarrassed | open, looking down | inner ends up | `mouth_smile` | blush |
 
+### Hair
+
+The bald images above stay as they are: hair comes as its own layers, laid over and
+under the bald face. A set can then swap hairstyles without redoing anything else.
+`neutral_hair.png` is the hair's blueprint, as `neutral.png` is the face's: where the
+layers go, and what the assembled head is checked against.
+
+Draw order, back to front: `hair_back`, the face and eyes, `hair_front`, the brows (over
+the hair, as anime draws them).
+
+| # | File | Need | Background | Prompt |
+|---|---|---|---|---|
+| 23 | `neutral_hair.png` | required for hair | normal | edit `neutral.png`: the same character with `<hairstyle>`; face, eyes, brows and everything else unchanged |
+| 24 | `hair_front.png` | required for hair | transparent | edit `neutral_hair.png`: only the hair in front of the face and head (bangs, side locks), in the same place; everything else removed, flat magenta background |
+| 25 | `hair_back.png` | required for hair | transparent | edit `neutral_hair.png`: only the hair behind the head, drawn whole, including the part the head covers; everything else removed, flat magenta background |
+| 26 | `hair_shadow.png` | optional | transparent | edit `neutral_hair.png`: only the soft shadow the bangs cast on the forehead, in the same place; everything else removed, flat magenta background |
+| 27 | `hair_side_l.png`, `hair_side_r.png` | later | transparent | as row 24, one side lock each, for swaying them separately |
+
+Notes on hair:
+
+- Brows go over the hair; the eyes go under it. Bangs that cover part of an eye then
+  hide the iris too, without any extra mask.
+- Row 25's hidden part (behind the head) only shows when the hair moves against the
+  head (sway, turns). For a still back it can be left as it comes.
+- Hair over the eyes or brows is where checks matter: `hair_front` laid over the bald
+  face should match `neutral_hair`.
+
 Notes:
 
 - Rows 2 and 14 to 16 have **no brows** on purpose. The brows come from `brows.png`
