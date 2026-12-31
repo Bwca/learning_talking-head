@@ -119,8 +119,12 @@ over and under the bald face. A set can then swap hairstyles without redoing any
 else. `neutral_hair.png` is the hair's blueprint, as `neutral.png` is the face's: where
 the layers go, and what the assembled head is checked against.
 
-Draw order, back to front: `hair_back`, the face and eyes, `hair_shadow`, `hair_front`,
-the brows (over the hair, as anime draws them).
+Draw order, back to front: `hair_back`, the face, the blush, the mouths and eyes,
+`hair_shadow`, the brows, `hair_front`. The brows go under the hair: with the hair its own
+layer nothing needs them over it. Anime draws them over it so they read through a fringe;
+a set that wants that sets `"browsOverHair": true` (the cost of under: a raised brow
+hides behind the fringe, as `ambiguous`'s outer ends do in "surprised"). The blush goes
+under the mouths, whose corners cross it in a smile.
 
 - The eyes go under the hair: bangs that cover part of an eye hide the iris too,
   without any extra mask.

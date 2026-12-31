@@ -17,6 +17,10 @@ if (browParam) {
   const v = browParam.split(',').map(Number).map((x) => Math.max(-1, Math.min(1, x || 0)));
   avatar.browHold = [v[0] || 0, v[1] || 0, v[2] || 0];
 }
+// ?browhair=over|under puts the brows over or under a layered set's hair, to compare
+// (by default, as the set's avatar.json says: under unless "browsOverHair": true).
+const browHair = new URLSearchParams(location.search).get('browhair');
+if (browHair === 'over' || browHair === 'under') SpriteRenderer.browHair = browHair;
 
 // Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
 // server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),

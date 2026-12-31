@@ -185,6 +185,17 @@ class FrameMeasures(unittest.TestCase):
         self.assertLess(gaze.frame_measures(base, frame(7), geo)["open_area"], 0.7)       # squint
 
 
+class Rest(unittest.TestCase):
+    def test_a_squint_lowers_the_irises_into_its_slit(self):
+        ells = [(100.0, 100.0, 20.0, 30.0), (200.0, 100.0, 20.0, 30.0)]
+        open_eye = np.zeros((300, 300), bool)
+        open_eye[80:125, 60:240] = True          # the centre (row 100) inside the white
+        self.assertEqual(gaze.rest(open_eye, ells), 0)
+        slit = np.zeros((300, 300), bool)
+        slit[110:121, 60:240] = True             # the upper lid below the centre
+        self.assertEqual(gaze.rest(slit, ells), 15)   # to the slit's middle, row 115
+
+
 class OwnBrows(unittest.TestCase):
     def test_wide_eye_keeps_its_lashes_but_not_its_brows(self):
         _, _, geo = face()

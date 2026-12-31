@@ -40,6 +40,10 @@ const RECIPES = {
 };
 
 export class SpriteRenderer {
+  // 'over' | 'under': where the brows go against a layered set's hair, for every set
+  // loaded from now on (?browhair=); null: as each set's manifest says
+  static browHair = null;
+
   static async load(container, name) {
     const base = `sprites/${name}/`;
     const res = await fetch(base + 'manifest.json');
@@ -86,17 +90,21 @@ export class SpriteRenderer {
       ...this.images.map((n) => `exprm_${n}`),
       ...this.images.map((n) => `expr_${n}`),
     ];
-    // Stack order: expressions, speech mouths, the eye frames each with its irises,
-    // blink frames (half under closed), then the face without brows, the layers over
-    // the face (a layered set's hair in front), and the brows (over the hair, as anime
-    // draws them).
+    // Stack order: expressions, the blush (under the mouths, whose corners cross it),
+    // speech and mood mouths, the eye frames each with its irises, blink frames (half
+    // under closed), then the face without brows, and the brows and the layers over the
+    // face (a layered set's hair in front). Brows go over that hair where the set asks
+    // (browsOverHair, as anime draws them, so they show through a fringe), else under it.
     const g = manifest.gaze;
     const br = manifest.brows;
     const over = manifest.over || [];
-    const browKeys = br ? [br.bare, ...over, ...br.brows.map((b) => b.layer)] : over;
+    const browsOver = SpriteRenderer.browHair ? SpriteRenderer.browHair === 'over' : !!manifest.browsOverHair;
+    this.browsOverHair = browsOver;
+    const brows = br ? br.brows.map((b) => b.layer) : [];
+    const browKeys = br ? (browsOver ? [br.bare, ...over, ...brows] : [br.bare, ...brows, ...over]) : over;
     this.gaze = null;
-    const stack = [...exprKeys, ...MOUTH_ORDER, ...MOOD_MOUTHS, ...EYE_FRAMES, ...LID_FRAMES,
-      'eyes_half', 'eyes_closed', 'blush', ...browKeys];
+    const stack = [...exprKeys, 'blush', ...MOUTH_ORDER, ...MOOD_MOUTHS, ...EYE_FRAMES, ...LID_FRAMES,
+      'eyes_half', 'eyes_closed', ...browKeys];
     for (const key of stack) {
       const box = manifest.layers[key];
       if (box) this.layers[key] = img(box.file, box);
@@ -143,7 +151,7 @@ export class SpriteRenderer {
       return { el, w: b.w, h: b.h };
     });
     this.rig.append(wrap);
-    return { wrap, els, range: frame.range };
+    return { wrap, els, range: frame.range, rest: frame.rest || 0 };
   }
 
   // The recipe used for expression `n`, or null: one whose parts the set has, and
@@ -266,7 +274,9 @@ export class SpriteRenderer {
         const gx = clamp1((st.gazeX || 0) + mix.gx), gy = clamp1((st.gazeY || 0) + mix.gy);
         // whole source pixels: a sharp-edged iris moved by fractions of one blurs its
         // rim in and out, and reads as the iris changing size
-        const dx = Math.round(gx * (gx < 0 ? r.left : r.right)), dy = Math.round(gy * (gy < 0 ? r.up : r.down));
+        // (a squint's irises rest lower, their pupils in its slit)
+        const dx = Math.round(gx * (gx < 0 ? r.left : r.right));
+        const dy = this.gaze[frame].rest + Math.round(gy * (gy < 0 ? r.up : r.down));
         for (const { el, w, h } of this.gaze[frame].els) {
           el.style.transform = `translate(${((dx / w) * 100).toFixed(2)}%, ${((dy / h) * 100).toFixed(2)}%)`;
         }

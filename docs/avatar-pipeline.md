@@ -145,10 +145,12 @@ web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 for each layer its `file` and its place on the base, `x`, `y`, `w`, `h`, since a layer is
 cropped to the area it changes. Also `noBlink` (see below), `gaze` when the eyes move
 (`irises`, and `frames`: per eye frame its white `mask` and `range`, how many pixels
-the irises may move `left`, `right`, `up` and `down` in it), `brows` when the brows move (`bare`, `brows`:
+the irises may move `left`, `right`, `up` and `down` in it, and in a squint `rest`, how
+many pixels lower they sit at rest), `brows` when the brows move (`bare`, `brows`:
 each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
 `up` and `down` in pixels, `tilt` in degrees), `over` (a layered set's layers drawn
-over the face and under the brows: the hair in front), and, if `avatar.json` has one,
+over the face: the hair in front), `browsOverHair` (a layered set's brows over that hair,
+from `avatar.json`; default false, under it), and, if `avatar.json` has one,
 `persona`.
 Most layers get their transparency from where they differ from the base; the iris, mask,
 brow and hair layers bring their own (an iris or a brow at rest *is* the base). Every build replaces the folder's PNGs, so files from roles that were dropped
@@ -188,7 +190,11 @@ them together before anything else runs, cached in `.cache/avatars/<name>/layere
   brows: the image every role image is aligned to and transplanted into (without hair:
   generated images are bald, and hair would throw off the alignment). The built base
   adds `hair_back` behind the head; every layer gets it where it didn't change
-  anything. `hair_front` is a layer over everything but the brows (`over`).
+  anything. `hair_front` is a layer over the face (`over`). The brows go under it unless
+  `avatar.json` has `"browsOverHair": true` (the page's `?browhair=over|under` overrides
+  this, to compare). With the hair its own layer, nothing needs them over it; only
+  anime's convention does: a brow raised under a fringe hides behind it, as `ambiguous`'s
+  outer ends do in "surprised".
 - **The rest is the ordinary build**: `face.jpg` as `eyes_empty`, the eye frames, the
   blink frames, the mouths. The moving irises are the supplied ones, the moving brows
   the supplied ones over the face without them.
@@ -265,7 +271,8 @@ its own part of the face, and everything else always comes from the base:
 brows (`brows_bare`) and the base's two brows (`brow_l`, `brow_r`), raised and turned by
 code. This replaced a whole "raised brows" frame, which could only be on or off.
 
-The brows are drawn **over the hair**, as anime does so expressions read in every pose.
+The brows are drawn **over the hair**, as anime does so expressions read in every pose
+(in a layered set, whose hair is its own layer, under it unless it asks; see "Layered sets").
 At first the hair was redrawn on top, keeping the base exactly as drawn; but the part of
 a brow under a strand was never drawn, so a moved brow showed a gap where the strand had
 crossed it. Now each brow is completed across the strands (`bridge`), and at rest the
@@ -379,6 +386,11 @@ out and it seemed to change size.
   of the iris's height, or, for a squint whose slit sits lower (white in fewer than half
   of those rows), on the rows of the iris's height that have white. Up is a fifth of the iris's
   height; down stays small (5 %), since it would show the made-up top.
+- **Resting lower in a squint** (`gaze.rest`). Where a frame's upper lid comes down past
+  the iris's centre (the squint of "angry"), the irises at rest drop so their centre, the
+  pupil, sits in the middle of the slit (`rest` in the frame's entry); else only the
+  iris's bottom edge showed under the lid and the eyes looked blank. The lower lid hides
+  the rest. `ambiguous`'s squint: 41 px.
 - **Other eye frames.** `eyes_wide` and `eyes_squint` are made the same way, each with
   its own white mask and range, so the irises move inside wide-open or narrowed eyes
   too. The page shows one frame at a time: the empty eye, or the frame of the recipe

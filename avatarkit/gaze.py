@@ -441,6 +441,20 @@ def room(white: np.ndarray, ellipses: list[tuple]) -> dict:
             "up": round(0.2 * ry, 1), "down": round(0.05 * ry, 1)}
 
 
+def rest(white: np.ndarray, ellipses: list[tuple]) -> int:
+    """How far down (px) the irises sit in a frame at rest. 0 while the iris's centre is
+    within the frame's opening; in a squint, whose upper lid comes down past the centre,
+    the irises drop so their centre (the pupil) is in the middle of the slit, as drawn
+    in a grumpy look: else only their bottom edge shows and the eyes look blank."""
+    drops = []
+    for cx, cy, rx, ry in ellipses:
+        cols = white[:, max(0, int(cx - 0.3 * rx)):int(cx + 0.3 * rx) + 1]
+        rows = np.nonzero(cols.any(axis=1))[0]
+        if rows.size and cy < rows.min():
+            drops.append((rows.min() + rows.max()) / 2 - cy)
+    return int(round(float(np.mean(drops)))) if len(drops) == len(ellipses) else 0
+
+
 def frame_measures(base: np.ndarray, frame: np.ndarray, geo: FaceGeometry) -> dict:
     """What an eye frame shows, against the base (the content checks of the frames):
 

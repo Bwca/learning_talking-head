@@ -226,7 +226,11 @@ def gaze_layers(cfg: AvatarConfig, base: Image.Image, frames: dict[str, Image.Im
         white[..., 3] = np.asarray(soft)
         layers[f"white_{name}"] = Image.fromarray(white, "RGBA")
         entry_frames[name] = {"mask": f"white_{name}", "range": rng}
-        said.append(f"{name}: {rng['left']:g} px left, {rng['right']:g} px right, {rng['up']:g} px up")
+        drop = gaze.rest(wm, [e["ellipse"] for e in found])
+        if drop:
+            entry_frames[name]["rest"] = drop
+        said.append(f"{name}: {rng['left']:g} px left, {rng['right']:g} px right, {rng['up']:g} px up"
+                    + (f", resting {drop} px lower" if drop else ""))
     if not entry_frames:
         return {}, None, "the eyes stay still: " + "; ".join(said)
     for side, e in zip("lr", found):
@@ -548,7 +552,7 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
     if brows_entry:
         extra["brows"] = brows_entry
     if is_layered(cfg):
-        # the hair: behind the head in the base, in front as a layer under the brows
+        # the hair: behind the head in the base, in front as a layer
         info = assembled(cfg)
         bald = np.asarray(base, np.float32)
         full = np.asarray(Image.open(info["dir"] / "base.png").convert("RGB"), np.float32)
@@ -557,6 +561,9 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
         if info["hair_front"]:
             layers["hair_front"] = Image.open(info["dir"] / "hair_front.png")
             extra["over"] = ["hair_front"]
+            # brows under the hair unless the set asks otherwise (anime's convention:
+            # over it, so they read through a fringe)
+            extra["browsOverHair"] = bool(cfg.extra.get("browsOverHair", False))
         if info.get("blush"):
             layers["blush"] = Image.open(info["dir"] / "blush.png")
         report["layered"] = {"ok": True, "problems": [{"level": "info", "code": "auto", "message": n}
