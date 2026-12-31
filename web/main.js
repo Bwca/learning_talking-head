@@ -26,8 +26,11 @@ if (browHair === 'over' || browHair === 'under') SpriteRenderer.browHair = browH
 // the page plays speech pre-rendered by scripts/build_demo.py (web/demo/) for the lines
 // it offers, and runs Piper itself for anything else (tts.js: the voice is downloaded
 // the first time). demo/voices.json says which voice to run for each of the server's
-// and its cue lead; demo/visemes.json holds the server's cue tables.
-const live = await fetch('/api/visemes').then((r) => r.ok && r.headers.get('content-type')?.includes('json')).catch(() => false);
+// and its cue lead; demo/visemes.json holds the server's cue tables. The server marks
+// every response (X-Talking-Head); asking for the page itself works on any host, where
+// asking for an API answered 404 on a static one.
+const live = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' })
+  .then((r) => r.headers.get('x-talking-head') === 'server').catch(() => false);
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const demo = live ? null : await getJson('demo/lines.json');
 const browserVoices = live ? null : await getJson('demo/voices.json');

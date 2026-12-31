@@ -32,7 +32,7 @@ Without the server, the page still says **anything you type**: it runs Piper its
 `scripts/build_demo.py` into `web/demo/` (the default and expressive lines, each
 avatar's persona lines, and the mouth test's words, in every voice an avatar offers).
 Everything else (the animation, avatars, expressions, the mouth test) works as live.
-The page decides by asking for `/api/visemes`: no answer, no server.
+The page decides by asking for itself (a HEAD request): the server marks its responses with an `X-Talking-Head` header, a static host doesn't.
 
 - **How**: the steps of `server/app.py`, ported. eSpeak NG, compiled to WebAssembly
   (`web/vendor/phonemizer/`), turns the text into phonemes clause by clause; Piper's id
