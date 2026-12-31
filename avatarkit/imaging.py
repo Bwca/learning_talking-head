@@ -166,6 +166,31 @@ def mouth_mid(arr: np.ndarray, geo: FaceGeometry) -> float:
     return float((lo + hi) / 2)
 
 
+NOSE_SHIFT_MIN = 4.0   # in k: a mouth drawn closer to or further from the nose than this moves
+
+
+def nose_offset(base: np.ndarray, var: np.ndarray, geo: FaceGeometry) -> int:
+    """How many pixels lower (+) or higher (-) `var` has the nose than `base`, once the
+    faces are aligned: the strip from below the eyes to above the mouth, matched up and
+    down. A generator can redraw the middle of the face shorter or longer while the eyes
+    and jaw line up; the mouth then belongs at the same distance below the nose as in
+    its own image, not where the alignment puts it."""
+    k = geo.k
+    (_, ly), (_, ry), (mx, my) = geo.lm.eye_left, geo.lm.eye_right, geo.lm.mouth
+    y0, y1 = int((ly + ry) / 2 + 28 * k), int(my - 12 * k)
+    x0, x1 = int(mx - 14 * k), int(mx + 14 * k)
+    w = np.array([0.299, 0.587, 0.114], np.float32)
+    t, v = base[y0:y1, x0:x1] @ w, var @ w
+    if y1 - y0 < 4:
+        return 0
+    best = (np.inf, 0)
+    for d in range(-int(22 * k), int(22 * k) + 1):
+        if y0 + d < 0 or y1 + d > v.shape[0]:
+            continue
+        best = min(best, (float(np.abs(v[y0 + d:y1 + d, x0:x1] - t).mean()), d), key=lambda b: (b[0], abs(b[1])))
+    return best[1]
+
+
 # ---------------------------------------------------------------- content features
 
 def iris_hue(im: Image.Image, geo: FaceGeometry) -> float | None:
@@ -743,11 +768,12 @@ def brow_zone(base: np.ndarray, al: np.ndarray, geo: FaceGeometry) -> np.ndarray
 
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
-               feather_r: float = 5.0, guard_brows: bool = True) -> Transplant:
+               feather_r: float = 5.0, guard_brows: bool = True, keep_to_nose: bool = False) -> Transplant:
     """Copy `region` of `variant` onto `base`. Returns the composite and quality metrics.
     `guard_brows`: eye regions stop under the base's brows (blinks); eye frames that
     leave out their own brows otherwise (gaze.without_own_brows) and open wider than the
-    base don't."""
+    base don't. `keep_to_nose`: a mouth moved up or down to sit as far below the nose as
+    in its own image (nose_offset), when that differs by NOSE_SHIFT_MIN or more."""
     if variant.size != base.size:
         variant = variant.resize(base.size, Image.LANCZOS)
     region_m = ellipse_mask(base.size, geo.ellipses(region))
@@ -761,10 +787,17 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     base_np = np.asarray(base, dtype=np.float32)
 
     ndx, ndy = float(nudge[0]), float(nudge[1])
-    mouth_offset = 0.0
+    mouth_offset, nose_dy = 0.0, 0
     if region == "mouth" and centre_mouth:
         mouth_offset = mouth_mid(al, geo) - mouth_mid(base_np, geo)
         ndx -= mouth_offset
+    if region == "mouth" and keep_to_nose:
+        # the mouth kept at its own distance below the nose
+        nose_dy = nose_offset(base_np, al, geo)
+        if abs(nose_dy) >= NOSE_SHIFT_MIN * geo.k:
+            ndy -= nose_dy
+        else:
+            nose_dy = 0
     if ndx or ndy:
         al = np.asarray(transform(Image.fromarray(al.astype(np.uint8)), 1.0, ndx, ndy, 0, 0), dtype=np.float32)
 
@@ -831,6 +864,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         "scale_at_limit": alignment.at_limit,
         "change_ratio": round(float((region_m * changed).sum() / max(region_px, 1)), 3),
         "mouth_offset_px": round(mouth_offset, 1),
+        "nose_offset_px": nose_dy,
         "tone_shift": round(float(np.abs(tone).max()), 1),
         "leak": round(leak, 3),
         "eye_open_ratio": round(f_var["eye_open"] / max(f_base["eye_open"], 1e-3), 2),

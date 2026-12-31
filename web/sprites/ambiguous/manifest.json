@@ -114,7 +114,7 @@
       "x": 444,
       "y": 668,
       "w": 131,
-      "h": 139
+      "h": 174
     },
     "mouth_E": {
       "file": "mouth_E.png",
@@ -153,10 +153,10 @@
     },
     "mouth_laugh": {
       "file": "mouth_laugh.png",
-      "x": 400,
+      "x": 397,
       "y": 668,
-      "w": 219,
-      "h": 155
+      "w": 225,
+      "h": 166
     },
     "mouth_o": {
       "file": "mouth_o.png",

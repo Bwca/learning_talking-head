@@ -122,6 +122,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                                   f"({metrics['change_ratio']:.0%} changed); it doesn't show '{role_name}'")
     if region == "mouth" and abs(metrics["mouth_offset_px"]) > MOUTH_OFFSET_WARN:
         add("warn", "mouth_offset", f"mouth drawn {metrics['mouth_offset_px']:+.0f}px off-centre (auto-corrected)")
+    if region == "mouth" and metrics.get("nose_offset_px"):
+        add("warn", "nose_offset", f"face drawn {abs(metrics['nose_offset_px'])}px "
+                                   f"{'longer' if metrics['nose_offset_px'] > 0 else 'shorter'} from eyes to nose; "
+                                   "the mouth moved to keep its distance below the nose (auto-corrected)")
     if TONE_SHIFT_FAIL >= metrics["tone_shift"] > TONE_SHIFT_WARN:
         add("warn", "tone", f"skin tone differs from the base by {metrics['tone_shift']:.0f} levels; "
                             "a visible patch is possible")

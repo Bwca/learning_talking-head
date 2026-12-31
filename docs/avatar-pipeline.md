@@ -206,6 +206,14 @@ The build reports what it fitted under `layered` (scales, what was left out).
 1. **Align.** Search over scale (0.90–1.12) and shift (±24 px) for the best match of edge
    maps inside the face box. The role's own region is ignored, because it is supposed to
    differ. A sub-pixel search refines the result.
+   A mouth is then centred sideways on the base's (`mouth_offset`), and kept at its own
+   distance below the nose (`nose_offset`, `imaging.nose_offset`): the strip between
+   the eyes and the mouth is matched up and down, and when the image has the nose 4 k
+   or more higher or lower than the base, the mouth moves by as much. A generator can
+   redraw the middle of the face shorter while the eyes and jaw still line up;
+   `ambiguous`'s second `mouth_D` had its nose 46 px higher, and without this its open
+   mouth sat right under the base's nose. Expression mouths don't move: their upper
+   face, nose included, comes from the same image.
 2. **Transplant.** Cut the role's region (ellipses around the landmarks) out of the aligned
    image. Only pixels that really changed are kept, then the mask is median-filtered,
    grown and feathered. This avoids grey halos. Mouth regions get two more rules:
@@ -496,6 +504,7 @@ rejected as closed.
 | `tone` | different skin tone or lighting | `tone_shift` (warn above 18, error above 28) |
 | `leak` | hands or hair over the face, a different pose | `leak` (warn above 0.45, error above 0.65) |
 | `mouth_offset` | mouth drawn off-centre (corrected automatically) | `mouth_offset_px` |
+| `nose_offset` | the face drawn shorter or longer from the eyes to the nose; the mouth moved to keep its distance below the nose (corrected automatically) | `nose_offset_px` |
 | `content` | the image doesn't show what the role says | see below |
 | `teeth` | teeth in an F mouth that couldn't be painted over | `teeth_share`, see below |
 | `shape` | the set's mouths compare wrongly (may be swapped files) | relations, above |

@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 42  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 44  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -134,7 +134,10 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
     aligned_path = cdir / f"{role_name}.{key}.aligned.png"
     for layer_key, region in outs:
         t = transplant(base, var, geo, region, alignment=alignment, nudge=nudge,
-                       guard_brows=layer_key not in GAZE_FRAMES)
+                       guard_brows=layer_key not in GAZE_FRAMES,
+                       # a mouth alone keeps its distance below the nose; an expression's
+                       # mouth goes with its upper face, from the same image
+                       keep_to_nose=r.region == "mouth")
         if layer_key == "mouth_F" and t.metrics.get("teeth_share", 0) > checks.F_TEETH_WARN:
             # F shows no teeth (Rhubarb): paint the opening dark rather than reject the image
             fixed, share = hide_teeth(np.asarray(t.image, dtype=np.float32), geo)
