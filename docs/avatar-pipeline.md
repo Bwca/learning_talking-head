@@ -179,7 +179,8 @@ them together before anything else runs, cached in `.cache/avatars/<name>/layere
   wide as the blueprint's iris (its outline fit, as `gaze.irises` finds it), centred on
   it, its bottom on the bottom of what shows, its colours moved to the blueprint's;
   each brow into the box of the blueprint's brow; the blush onto the blueprint's
-  cheeks (pinker than the forehead), softened, at half strength. The hair blueprint is
+  cheeks (pinker than the forehead), in one flat colour (unmixing its soft edge from a
+  red-pink background left a dark rim), softened, at half strength. The hair blueprint is
   laid on the face blueprint through the eyes (scale and shift); `hair_front` was drawn
   on the hair blueprint, so it follows; `hair_back` is fitted to the hair the blueprint
   shows (a search over scale and shift: covering it, not the background).
@@ -341,6 +342,12 @@ out and it seemed to change size.
   lashes reach into the brow finder's box, and its lid line was erased with them.
   Eye frames aren't cut under the base's brows either, as blinks are: a wide-open lid
   can reach higher.
+- **Blink and smiling-eye frames** (`eyes_closed`, `eyes_half`, `eyes_smile`: every
+  other eye role) are taken whole over the base's eye line work too (`lid_frame`), with
+  a lower bar for what counts as line work (18 from the skin's colour, not 40) and up to
+  38 k above the eye: the faint crease and lower lashes of the open eye stayed under
+  closed lids, as a doubled crease and a ghost of the lashes (`ambiguous`'s large eyes
+  have their outer crease above the usual box).
 - **The irises are cut from the base.** Under the lid line (its lower edge fitted as one
   curve, so a dark band at the top of the iris isn't taken for it) and inside the eye's
   outline, the white is the unsaturated part and the iris the coloured one. An ellipse is

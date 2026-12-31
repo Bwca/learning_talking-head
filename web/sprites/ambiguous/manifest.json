@@ -35,9 +35,9 @@
     "eyes_closed": {
       "file": "eyes_closed.png",
       "x": 230,
-      "y": 436,
+      "y": 434,
       "w": 560,
-      "h": 158
+      "h": 175
     },
     "eyes_empty": {
       "file": "eyes_empty.png",
@@ -49,16 +49,16 @@
     "eyes_half": {
       "file": "eyes_half.png",
       "x": 230,
-      "y": 436,
+      "y": 434,
       "w": 561,
-      "h": 158
+      "h": 175
     },
     "eyes_smile": {
       "file": "eyes_smile.png",
       "x": 226,
-      "y": 436,
+      "y": 434,
       "w": 566,
-      "h": 193
+      "h": 195
     },
     "eyes_squint": {
       "file": "eyes_squint.png",

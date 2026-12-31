@@ -21,7 +21,7 @@ from .roles import ROLES, role as lookup_role
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / ".cache" / "avatars"
-VERSION = 40  # bump when the transplant algorithm changes, to invalidate the cache
+VERSION = 42  # bump when the transplant algorithm changes, to invalidate the cache
 
 
 def _digest(*parts) -> str:
@@ -144,6 +144,8 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
         if layer_key in GAZE_FRAMES:
             t.image, measures = gaze_frame(np.asarray(base, np.float32), t, geo)
             t.metrics.update(measures)
+        elif r.region == "eyes":
+            t.image = lid_frame(np.asarray(base, np.float32), t, geo)
         if layer_key == "no_brows":
             t.image, t.metrics["brows_left"] = bare_frame(np.asarray(base, np.float32), t, geo)
         p = cdir / f"{layer_key}.{key}.png"
@@ -162,6 +164,18 @@ def process(cfg: AvatarConfig, role_name: str, file: str, nudge=(0, 0), use_cach
 
 # eye frames with blank whites, for the moving irises: at rest, wide open, squinting
 GAZE_FRAMES = ("eyes_empty", "eyes_wide", "eyes_squint")
+
+
+def lid_frame(base: np.ndarray, t, geo: FaceGeometry) -> Image.Image:
+    """A blink or smiling-eyes layer: taken whole over the base's eyes and all their line
+    work, faint creases and lower lashes included. The transplant takes only strong
+    changes, so those stayed under closed lids as a doubled crease and a ghost of the
+    lower lashes."""
+    comp = np.asarray(t.image, np.float32)
+    al = np.asarray(t.aligned, np.float32)
+    ink = gaze.eye_ink(base, geo, faint=18, reach=38)[..., None]
+    comp = comp * (1 - ink) + al * ink
+    return Image.fromarray(np.clip(comp, 0, 255).astype(np.uint8))
 
 
 def gaze_frame(base: np.ndarray, t, geo: FaceGeometry) -> tuple[Image.Image, dict]:

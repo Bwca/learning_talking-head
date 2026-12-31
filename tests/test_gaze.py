@@ -233,3 +233,26 @@ class PackAlpha(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LidFrames(unittest.TestCase):
+    def test_closed_lids_cover_the_faint_crease_and_lower_lashes(self):
+        # the transplant takes only strong changes: a faint crease above the open eye
+        # and faint lower lashes stayed under closed lids (a doubled crease, a ghost)
+        from types import SimpleNamespace
+        from avatarkit import pipeline
+        base, _, geo = face()
+        yy, xx = np.mgrid[0:400, 0:400]
+        faint = np.array(SKIN, np.float32) - 25
+        for ex in (140, 255):
+            base[(np.abs(yy - 195) <= 1) & (np.abs(xx - ex) < 22)] = faint     # crease
+            base[(np.abs(yy - 236) <= 1) & (np.abs(xx - ex) < 15)] = faint     # lower lashes
+        closed = np.zeros_like(base) + SKIN
+        for ex in (140, 255):
+            closed[(np.abs(yy - 222) <= 1) & (np.abs(xx - ex) < 26)] = INK     # the closed lid
+        t = SimpleNamespace(image=Image.fromarray(base.astype(np.uint8)), aligned=Image.fromarray(closed.astype(np.uint8)))
+        out = np.asarray(pipeline.lid_frame(base, t, geo), np.float32)
+        for ex in (140, 255):
+            self.assertLess(np.abs(out[195, ex] - SKIN).max(), 4)
+            self.assertLess(np.abs(out[236, ex] - SKIN).max(), 4)
+            self.assertLess(out[222, ex].max(), 60)

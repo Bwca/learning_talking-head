@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 3   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 4   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -346,6 +346,11 @@ def fit_blush(img: np.ndarray, neutral: np.ndarray, lm: Landmarks, notes: list) 
         p_rgb, p_a = place(rgb, a, (x0, y0, x1, y1), (X0, cy - h / 2, X1, cy + h / 2), a.shape)
         out_rgb = np.where(p_a[..., None] > out_a[..., None], p_rgb, out_rgb)
         out_a = np.maximum(out_a, p_a)
+    # one flat colour: a blush is a tint, and unmixing its soft edge from a coloured
+    # background left a dark rim
+    solid = out_a > 0.9
+    if solid.any():
+        out_rgb[:] = np.median(out_rgb[solid], axis=0)
     soft = max(1.0, 0.08 * (lm.eye_right[0] - lm.eye_left[0]))
     out_a = np.asarray(Image.fromarray((out_a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(soft)),
                        np.float32) / 255 * 0.55

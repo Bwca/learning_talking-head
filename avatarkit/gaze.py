@@ -367,20 +367,23 @@ def take_whites(composite: np.ndarray, aligned: np.ndarray, geo: FaceGeometry) -
     return composite * (1 - a) + aligned * a
 
 
-def eye_ink(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+def eye_ink(base: np.ndarray, geo: FaceGeometry, faint: float = 40, reach: float = 28) -> np.ndarray:
     """0-1 over the base's eyes and their line work (lid lines, lashes, whites, irises),
     grown a little: where an eye frame is taken whole. The diff-limited mask covered the
     base's upper lashes at partial alpha, so they showed as faint arcs above a squint's
-    lowered lids. Not the base's brows."""
+    lowered lids. Not the base's brows. `faint`: how far from the skin's colour counts
+    as ink (lower takes in faint creases and lower lashes too); `reach`: how far above
+    the eye's centre, in k (a large eye's outer crease sat above the usual box)."""
     k = geo.k
     h, w = base.shape[:2]
     skin = skin_colour(base, geo)
     brows = np.asarray(Image.fromarray((find_brows(base, geo) * 255).astype(np.uint8)).filter(
         ImageFilter.MaxFilter(int(2 * k) * 2 + 1))) > 0
-    ink = (np.abs(base - skin).max(axis=2) > 40) & ~brows
+    ink = (np.abs(base - skin).max(axis=2) > faint) & ~brows
     out = np.zeros((h, w), bool)
     for ex, ey in (geo.lm.eye_left, geo.lm.eye_right):
         x0, y0, x1, y1 = _eye_box(geo, ex, ey, base.shape)
+        y0 = max(0, min(y0, int(ey - reach * k)))
         out[y0:y1, x0:x1] = ink[y0:y1, x0:x1]
     grown = Image.fromarray((out * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(2 * k) * 2 + 1))
     return np.asarray(grown.filter(ImageFilter.GaussianBlur(0.7 * k)), np.float32) / 255

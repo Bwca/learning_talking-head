@@ -98,9 +98,9 @@
     "eyes_closed": {
       "file": "eyes_closed.png",
       "x": 152,
-      "y": 213,
+      "y": 210,
       "w": 253,
-      "h": 86
+      "h": 89
     },
     "eyes_empty": {
       "file": "eyes_empty.png",
@@ -112,9 +112,9 @@
     "eyes_half": {
       "file": "eyes_half.png",
       "x": 150,
-      "y": 213,
+      "y": 211,
       "w": 257,
-      "h": 86
+      "h": 88
     },
     "eyes_squint": {
       "file": "eyes_squint.png",
