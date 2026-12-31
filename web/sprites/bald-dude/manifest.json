@@ -177,5 +177,8 @@
       "down": 3.7,
       "tilt": 15
     }
+  },
+  "voices": {
+    "male": "en_US-norman-medium"
   }
 }

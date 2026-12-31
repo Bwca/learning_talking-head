@@ -14,7 +14,8 @@ HOST=0.0.0.0 scripts/run.sh   # reach it from the VM host's browser (audio is ea
 
 Settings, as environment variables: `HOST` (default `127.0.0.1`) and `PORT` (default `8000`)
 for `run.sh`; `VOICE`, the Piper voice for `setup.sh` to download and the server to use
-(default `en_US-ljspeech-high`). After changing the voice, check the lip-sync timing with
+(default `en_US-ljspeech-high`). An avatar can offer several voices (`voices` in its
+`avatar.json`; the page then shows a Voice picker). After changing the voice, check the lip-sync timing with
 `scripts/check_sync.py` (below).
 
 Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, and
@@ -112,7 +113,9 @@ shows exactly what speech uses. The face stays in view while you scroll.
 Timing is checked by `scripts/check_sync.py`. It correlates mouth openness with the
 audio's loudness and reports how far the cues are off. Piper's alignments ran a
 constant ~35 ms behind its audio; the server moves cues earlier by that much
-(`CUE_LEAD`), so they are now within ±10 ms. After changing the voice, run it again.
+(`CUE_LEAD`), so they are now within ±10 ms. After changing the voice, run it again
+(`--voice NAME` for one of several). The male voice, `en_US-norman-medium`, lags less:
+17 ms (`CUE_LEADS`).
 
 The speed slider (0.5–1.6×) changes how fast Piper speaks, not just playback. Moving it
 mid-sentence says the sentence again at the new speed.
@@ -220,6 +223,7 @@ Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --tes
 |---|---|
 | [piper-tts](https://github.com/OHF-voice/piper1-gpl) | GPL-3.0 |
 | Voice `en_US-ljspeech-high` (LJ Speech dataset) | public domain data |
+| Voice `en_US-norman-medium` (LibriVox recordings) | public domain data |
 | onnx / onnxruntime | Apache-2.0 / MIT |
 | FastAPI / uvicorn | MIT / BSD-3 |
 | Pillow (sprite tooling) | MIT-CMU |

@@ -3,6 +3,7 @@
   "base": "neutral.jpg",
   "landmarks": {"eye_left": [363.9, 528.1], "eye_right": [653.6, 527.1], "mouth": [508.9, 726.1]},
   "style": "anime illustration, young woman with long wavy platinum-blonde hair and brown eyes, plain light background",
+  "voices": {"female": "en_US-ljspeech-high", "male": "en_US-norman-medium"},
   "roles": {
     "mouth_B": {"file": "mouth_B.jpg"},
     "mouth_C": {"file": "mouth_C.jpg"},

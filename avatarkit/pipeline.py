@@ -571,6 +571,9 @@ def build(cfg: AvatarConfig, out_root: Path = sprites.SPRITES) -> dict:
             layers["blush"] = Image.open(info["dir"] / "blush.png")
         report["layered"] = {"ok": True, "problems": [{"level": "info", "code": "auto", "message": n}
                                                       for n in info["notes"]]}
+    if cfg.extra.get("voices"):
+        # the voices the page offers for this avatar: {label: Piper voice}, the first the default
+        extra["voices"] = cfg.extra["voices"]
     manifest = sprites.pack(cfg.name, base, layers, crop=cfg.crop, out_root=out_root, persona=cfg.persona,
                             extra=extra)
     return {"name": cfg.name, "layers": sorted(manifest["layers"]), "roles": report,

@@ -31,9 +31,9 @@ models come in, and what they did: [section 6](#6-where-ai-is-used). Everything 
 
 | element | what it is | used for |
 |---|---|---|
-| `server/app.py` | the web server | `POST /api/say`: runs Piper on the text, gets the WAV and the phoneme timings, turns them into viseme cues, returns both. `GET /api/visemes`: the sound-to-shape map, for the Mouth test. Serves `web/` with `Cache-Control: no-cache`. |
-| Piper TTS (`piper-tts`, voice `en_US-ljspeech-high`) | the speech synthesiser, run in-process on the CPU | speech audio, plus exact per-phoneme durations (alignments). Because the timings come from the synthesiser itself, there's no separate lip-sync analysis step. |
-| `CUE_LEAD` (35 ms, in `app.py`) | a constant offset | Piper's alignments run ~35 ms behind its audio; cues are moved earlier by this much. Measured by `scripts/check_sync.py`. |
+| `server/app.py` | the web server | `POST /api/say`: runs Piper on the text, gets the WAV and the phoneme timings, turns them into viseme cues, returns both. `POST /api/say` takes an optional `voice` (any Piper voice in `voices/`, loaded on first use; default `VOICE`). `GET /api/voices`: the installed voices. `GET /api/visemes`: the sound-to-shape map, for the Mouth test. Serves `web/` with `Cache-Control: no-cache`. |
+| Piper TTS (`piper-tts`, voices `en_US-ljspeech-high`, female, the default, and `en_US-norman-medium`, male) | the speech synthesiser, run in-process on the CPU | speech audio, plus exact per-phoneme durations (alignments). Because the timings come from the synthesiser itself, there's no separate lip-sync analysis step. |
+| `CUE_LEAD` (35 ms, in `app.py`) | a constant offset | Piper's alignments run ~35 ms behind its audio; cues are moved earlier by this much. Per voice where it differs (`CUE_LEADS`: Norman 17 ms). Measured by `scripts/check_sync.py --voice NAME`. |
 | `server/visemes.py` | the phoneme-to-mouth-shape table | maps espeak-ng IPA phonemes to the 9 Preston Blair / Rhubarb shapes (`A`–`H`, `X`). Tongue and throat consonants (t d k g n h ...) borrow the neighbouring vowel's shape, and when that vowel is "ah" (`D`) they take `C`, since a consonant doesn't drop the jaw all the way. The reasoning: [mouth-shapes.md](mouth-shapes.md). |
 | `server/studio.py` | the studio API | lists avatar folders, serves their source images, and saves the eye/mouth landmarks and crop into `avatar.json`, after checking they make sense (mouth below and between the eyes, crop not too small). It's the only thing the browser can write. |
 
@@ -144,7 +144,7 @@ the source folder, so the page needs neither Python nor the agent to show the av
 
 | script | used for |
 |---|---|
-| `setup.sh` | creates `.venv`, installs `requirements.txt`, downloads the Piper voice (`VOICE`) |
+| `setup.sh` | creates `.venv`, installs `requirements.txt`, downloads the Piper voices (`VOICE`, and every voice an avatar's `voices` names) |
 | `run.sh` | starts the server (`HOST`, `PORT`) |
 | `build_demo.py` | pre-renders speech for the static demo: calls the server's own `say()` for every line the demo offers and writes `web/demo/`. Rerun after changing the voice, cue code, lines or personas. |
 | `check_sync.py` | measures how far the mouth cues are from the audio on the running server (correlates mouth openness with loudness); used to set `CUE_LEAD`, and to recheck after a voice change |
@@ -169,7 +169,7 @@ is `web/`, at https://bwca.github.io/learning_talking-head/web/.
 | path | what it is |
 |---|---|
 | `.venv/` | Python environment (from `setup.sh`) |
-| `voices/` | the downloaded Piper voice (`setup.sh`) |
+| `voices/` | the downloaded Piper voices (`setup.sh`) |
 | `.cache/avatars/` | transplant cache; safe to delete, it's rebuilt |
 | `.cache/agent-logs/` | full transcripts of agent runs |
 
@@ -182,7 +182,7 @@ have been built without them, which doesn't make them less part of the system.
 | AI | what it is | what it did |
 |---|---|---|
 | Image generators | the tools the source images were made with (outside this repo) | every avatar's base face, mouth shapes, closed eyes and expressions; all of the layered `ambiguous` set's parts were made with **MAI Image 2.7 Flash** (Budget tier) |
-| **Piper** (`en_US-ljspeech-high`) | a neural text-to-speech model (VITS, ONNX) | every word the avatar says, and the per-sound timings the lip sync is built on |
+| **Piper** (`en_US-ljspeech-high`; `en_US-norman-medium` for male voices) | a neural text-to-speech model (VITS, ONNX) | every word the avatar says, and the per-sound timings the lip sync is built on |
 | **Qwen2.5-VL 7B Instruct** (Apache-2.0), on llama.cpp | a vision-language model, the agent's decision-maker through the `openai-compatible` provider | on the elf set (2026-12-18) it looked at the candidates and decided: it accepted the wide-open mouth for `mouth_D` ("wide open, fitting the role for a wide 'ah' sound"), the surprised face for `expr_surprised`, and the closed eyes. Its runs shaped the agent: the tool-calling chat template, one thread per core, and forgiving near-miss file names (it asked for `eyes_closed.jpeg` when the file was `eyes closed.jpeg`) |
 | **FLUX.1-schnell** (Apache-2.0), on stable-diffusion.cpp | an image-generation model, the agent's generator through `scripts/inpaint_crop.py` | generated **all six mouth shapes** of the `elf-gen` avatar (2026-12-18): from a copy of the elf with every mouth image removed, the agent generated, checked and accepted mouths B to G, a complete avatar in 33 minutes. The sketch-then-refine method in `inpaint_crop.py` came out of those runs |
 

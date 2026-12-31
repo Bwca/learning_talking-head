@@ -76,6 +76,11 @@ roles show the kinds of entry):
   expression. The page picks an expression from keywords in the text
   ("thank you" smiles, "sadly" looks sad, "Oh!" looks surprised, "How dare" looks angry),
   so give each expression the avatar has a line that uses it.
+- `voices` (optional): the voices the page offers for this avatar, `{label: Piper
+  voice}`, the first the default; with more than one the page shows a Voice picker.
+  `ambiguous` has `{"female": "en_US-ljspeech-high", "male": "en_US-norman-medium"}`,
+  `bald-dude` `{"male": "en_US-norman-medium"}`. Without it, the server's default voice.
+  `setup.sh` downloads every voice an avatar names; `build` copies it into `manifest.json`.
 
 ## Workflow
 
@@ -150,8 +155,8 @@ many pixels lower they sit at rest), `brows` when the brows move (`bare`, `brows
 each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
 `up` and `down` in pixels, `tilt` in degrees), `over` (a layered set's layers drawn
 over the face: the hair in front), `browsOverHair` (a layered set's brows over that hair,
-from `avatar.json`; default false, under it), and, if `avatar.json` has one,
-`persona`.
+from `avatar.json`; default false, under it), and, if `avatar.json` has them,
+`persona` and `voices`.
 Most layers get their transparency from where they differ from the base; the iris, mask,
 brow and hair layers bring their own (an iris or a brow at rest *is* the base). Every build replaces the folder's PNGs, so files from roles that were dropped
 don't linger. The page loads only these files; the source images in `avatars/` aren't

@@ -27,7 +27,10 @@ if (browHair === 'over' || browHair === 'under') SpriteRenderer.browHair = browH
 // and only those sentences can be said.
 const live = await fetch('/api/visemes').then((r) => r.ok && r.headers.get('content-type')?.includes('json')).catch(() => false);
 const demo = live ? null : await fetch('demo/lines.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const clipFor = (text, speed) => demo?.find((l) => l.text === text && l.speed === speed);
+// (a clip names its voice; `default` marks the server's default voice, used for avatars
+// that name none)
+const clipFor = (text, speed, voice) =>
+  demo?.find((l) => l.text === text && l.speed === speed && (voice ? l.voice === voice : l.default));
 
 // What the page offers to say (web/default-lines.json): neutral lines, and lines that set
 // off an automatic expression, offered when the avatar has expressions. An avatar can
@@ -83,14 +86,14 @@ async function speak(text = $('text').value.trim(), opts = {}) {
       const res = await fetch('/api/say', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, speed }),
+        body: JSON.stringify({ text, speed, voice: currentVoice() }),
       });
       if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
       data = await res.json();
       wav = b64ToBytes(data.audio);
       $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
     } else {
-      data = clipFor(text, speed);
+      data = clipFor(text, speed, currentVoice());
       if (!data) throw new Error('this demo can only say its pre-rendered lines');
       const res = await fetch('demo/' + data.file);
       if (!res.ok) throw new Error(`${res.status} demo/${data.file}`);
@@ -167,6 +170,19 @@ $('expr-select').onchange = () => {
 };
 
 // ---- avatar selection: one of the sprite sets in web/sprites/ ----
+// The avatar's voices ("voices" in its avatar.json: {label: Piper voice}); a choice is
+// offered when it has more than one. None: the server's default voice.
+function fillVoices() {
+  const voices = avatar.renderer?.m.voices || {};
+  const sel = $('voice-select');
+  const keep = sel.selectedOptions[0]?.text;
+  sel.replaceChildren(...Object.entries(voices).map(([label, v]) => new Option(label, v)));
+  const again = [...sel.options].find((o) => o.text === keep);
+  if (again) sel.value = again.value;
+  sel.parentElement.hidden = sel.options.length < 2;
+}
+const currentVoice = () => $('voice-select').value || null;
+
 async function useAvatar(name) {
   try {
     avatar.renderer = await SpriteRenderer.load($('sprite-stage'), name);
@@ -178,6 +194,7 @@ async function useAvatar(name) {
   }
   $('avatar-select').value = name;
   fillExpressions();
+  fillVoices();
   showPersona(avatar.renderer.m.persona);
   mouthTest.refresh();
   const url = new URL(location);

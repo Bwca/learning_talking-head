@@ -266,5 +266,9 @@
   "over": [
     "hair_front"
   ],
-  "browsOverHair": false
+  "browsOverHair": false,
+  "voices": {
+    "female": "en_US-ljspeech-high",
+    "male": "en_US-norman-medium"
+  }
 }
