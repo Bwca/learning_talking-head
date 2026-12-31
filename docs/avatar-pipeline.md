@@ -38,7 +38,13 @@ with a prompt describing each one.
 | `mouth_G` | mouth | no | f/v: upper teeth on the lower lip |
 | `mouth_H` | mouth | no | l: open, tongue tip raised behind the upper teeth (made from `mouth_C` when no image is accepted) |
 | `eyes_half` | eyes | no | smoother blinks (made from the base and `eyes_closed` when no image is accepted) |
-| `brows_up` | brows | automatic | questions: the base's own brows moved up (an image only sets how far) |
+| `eyes_empty` | eyes | no | moving eyes: the face with plain white eyeballs; the base's irises slide inside it (see "Moving eyes") |
+| `eyes_wide` | eyes | no | the same, opened wide: the eye frame of the "surprised" recipe, irises moving in it |
+| `eyes_squint` | eyes | no | the same, narrowed: the eye frame of the "angry" recipe, irises moving in it |
+| `eyes_smile` | eyes | no | eyes closed in a happy curve (^^): the lids of the "laugh" recipe, shown as they are |
+| `mouth_smile`, `mouth_laugh`, `mouth_frown`, `mouth_o` | mouth | no | mood mouths, shown while silent by the recipes (smile and embarrassed, laugh, sad and angry, surprised) |
+| `brows_up` | brows | automatic | how far the brows rise on questions; the brows themselves are the base's, moved by the page (an image only sets how far) |
+| `no_brows` | brows | no | moving brows: the face with no eyebrows, which they're drawn on (without it skin is painted in; see "Moving brows") |
 | `expr_<name>` | expr | no | an expression (smile, sad, surprised, thinking, angry, or your own name) |
 
 An `expr_*` image produces two layers: `expr_<name>` (eyes and brows, kept while talking)
@@ -72,6 +78,11 @@ roles show the kinds of entry):
   expression. The page picks an expression from keywords in the text
   ("thank you" smiles, "sadly" looks sad, "Oh!" looks surprised, "How dare" looks angry),
   so give each expression the avatar has a line that uses it.
+- `voices` (optional): the voices the page offers for this avatar, `{label: Piper
+  voice}`, the first the default; with more than one the page shows a Voice picker.
+  `ambiguous` has `{"female": "en_US-ljspeech-high", "male": "en_US-norman-medium"}`,
+  `bald-dude` `{"male": "en_US-norman-medium"}`. Without it, the server's default voice.
+  `setup.sh` downloads every voice an avatar names; `build` copies it into `manifest.json`.
 
 ## Workflow
 
@@ -127,24 +138,89 @@ redraw the region with an image generator than generate whole new images.
 web/sprites/<name>/
   base.png          the base image, cut to avatar.json's crop (if any)
   <layer>.png       one per layer: mouth_B..mouth_H (A and X, the closed mouth, are the
-                    base itself), eyes_closed, eyes_half, brows_up, and per expression
-                    expr_<name> (eyes and brows) and exprm_<name> (its mouth)
+                    base itself), eyes_closed, eyes_half, and per expression
+                    expr_<name> (eyes and brows) and exprm_<name> (its mouth); the
+                    moving brows brows_bare, brow_l and brow_r; with eyes_empty (and eyes_wide, eyes_squint) also
+                    those frames, iris_l, iris_r and a white_<frame> mask for each;
+                    eyes_smile and the mood mouths (mouth_smile, mouth_laugh,
+                    mouth_frown, mouth_o); a layered set's hair_front and blush
   manifest.json
 web/sprites/index.json   the list of sets, which fills the Avatar dropdown
 ```
 
 `manifest.json` holds `name`, `width` and `height` (of `base.png`), `base`, and `layers`:
 for each layer its `file` and its place on the base, `x`, `y`, `w`, `h`, since a layer is
-cropped to the area it changes. Also `noBlink` (see below) and, if `avatar.json` has one,
-`persona`. Every build replaces the folder's PNGs, so files from roles that were dropped
+cropped to the area it changes. Also `noBlink` (see below), `gaze` when the eyes move
+(`irises`, and `frames`: per eye frame its white `mask` and `range`, how many pixels
+the irises may move `left`, `right`, `up` and `down` in it, and in a squint `rest`, how
+many pixels lower they sit at rest), `brows` when the brows move (`bare`, `brows`:
+each brow's `layer` with its `inner` and `outer` end in `base.png`'s pixels, and `range`:
+`up` and `down` in pixels, `tilt` in degrees), `over` (a layered set's layers drawn
+over the face: the hair in front), `browsOverHair` (a layered set's brows over that hair,
+from `avatar.json`; default false, under it), and, if `avatar.json` has them,
+`persona` and `voices`.
+Most layers get their transparency from where they differ from the base; the iris, mask,
+brow and hair layers bring their own (an iris or a brow at rest *is* the base). Every build replaces the folder's PNGs, so files from roles that were dropped
 don't linger. The page loads only these files; the source images in `avatars/` aren't
 served to it.
+
+## Layered sets
+
+A set with `"layered": true` in `avatar.json` supplies its moving parts whole instead of
+having them cut from one picture: `face` (white eyeballs, no brows), `irises`, `brows`,
+optionally `neutral_hair` with `hair_front` and `hair_back`, and `blush`. The list, with
+prompts: [layered-avatar.md](layered-avatar.md). Files are found by name (`face.*`,
+`irises.*`, ...) or by a `"parts"` entry in `avatar.json`. `avatarkit/layered.py` puts
+them together before anything else runs, cached in `.cache/avatars/<name>/layered.<key>/`
+(keyed by the part images and `layered.VERSION`):
+
+- **Keying.** A part comes on a flat background: magenta, or whatever the generator
+  gave (a cream one came back for the irises, a red-pink one for the blush). The
+  background is the border's median colour; alpha rises with the distance from it, and
+  on the soft edge the background's share is taken back out of the colour, then what is
+  left of its tint (a purple fringe on blond hair). Specks are dropped.
+- **Landmarks** are found on the parts when `avatar.json` has none: the eyes are the
+  centres of `face`'s white eyeballs, the mouth the centre of what `mouth_D` (else
+  `mouth_C`) changes between the eyes' columns. They're saved to `avatar.json`. The one
+  manual step of other sets isn't needed.
+- **Fitting.** Generators don't keep a part's size or place (irises came 4 to 5 times
+  too big, brows 1.7 times too long). Each part is fitted to its blueprint: each iris as
+  wide as the blueprint's iris (its outline fit, as `gaze.irises` finds it), centred on
+  it, its bottom on the bottom of what shows, its colours moved to the blueprint's;
+  each brow into the box of the blueprint's brow; the blush onto the blueprint's
+  cheeks (pinker than the forehead), in one flat colour (unmixing its soft edge from a
+  red-pink background left a dark rim), softened, at half strength. The hair blueprint is
+  laid on the face blueprint through the eyes (scale and shift); `hair_front` was drawn
+  on the hair blueprint, so it follows; `hair_back` is fitted to the hair the blueprint
+  shows (a search over scale and shift: covering it, not the background).
+- **The face put together**: `face` with the irises at rest inside its whites and the
+  brows: the image every role image is aligned to and transplanted into (without hair:
+  generated images are bald, and hair would throw off the alignment). The built base
+  adds `hair_back` behind the head; every layer gets it where it didn't change
+  anything. `hair_front` is a layer over the face (`over`). The brows go under it unless
+  `avatar.json` has `"browsOverHair": true` (the page's `?browhair=over|under` overrides
+  this, to compare). With the hair its own layer, nothing needs them over it; only
+  anime's convention does: a brow raised under a fringe hides behind it, as `ambiguous`'s
+  outer ends do in "surprised".
+- **The rest is the ordinary build**: `face.jpg` as `eyes_empty`, the eye frames, the
+  blink frames, the mouths. The moving irises are the supplied ones, the moving brows
+  the supplied ones over the face without them.
+
+The build reports what it fitted under `layered` (scales, what was left out).
 
 ## How a candidate is processed
 
 1. **Align.** Search over scale (0.90–1.12) and shift (±24 px) for the best match of edge
    maps inside the face box. The role's own region is ignored, because it is supposed to
    differ. A sub-pixel search refines the result.
+   A mouth is then centred sideways on the base's (`mouth_offset`), and kept at its own
+   distance below the nose (`nose_offset`, `imaging.nose_offset`): the strip between
+   the eyes and the mouth is matched up and down, and when the image has the nose 4 k
+   or more higher or lower than the base, the mouth moves by as much. A generator can
+   redraw the middle of the face shorter while the eyes and jaw still line up;
+   `ambiguous`'s second `mouth_D` had its nose 46 px higher, and without this its open
+   mouth sat right under the base's nose. Expression mouths don't move: their upper
+   face, nose included, comes from the same image.
 2. **Transplant.** Cut the role's region (ellipses around the landmarks) out of the aligned
    image. Only pixels that really changed are kept, then the mask is median-filtered,
    grown and feathered. This avoids grey halos. Mouth regions get two more rules:
@@ -164,6 +240,13 @@ served to it.
    and the top lashes can be only ~6 px apart. Otherwise brows drawn a little differently
    in the blink image (thinner, grey instead of brown, in the `female` set) swapped in
    with every blink.
+   Expression layers (`expr_*`, the upper face) do the opposite: over the brows of both
+   images, grown by 3 k, the image is taken whole (`brow_zone`). The zone also takes in
+   the base's dark pixels within 8 k of the brows wherever the image changed them. This
+   catches thin outer tips drawn low, which the brow finder misses. Before, the feathered
+   mask covered the base's brows with an alpha of only 0.86–0.97, and the region ellipses
+   missed the outer ends of wide brows. So the old brows showed faintly beside the
+   expression's own: doubled brows on both sets.
 3. **Match colours.** Shift the patch's colours towards the base's skin colour. The
    shift is the median difference over pixels that are skin in both images, in and
    around the region. A plain mean over a ring took in hair and overstated it by up to 10
@@ -180,8 +263,7 @@ served to it.
 `build` also lists in the manifest, as `noBlink`, the expressions the blink frames
 would damage: those whose brows or lids reach into the area just above the eyes where the
 blink layer paints (angry, sad and surprised in the `female` set). The page doesn't blink
-during those. `brows_up` is shown whole or not at all: fading it in part-way showed both
-pairs of brows.
+during those.
 
 ### Normalising to the base
 
@@ -192,22 +274,56 @@ its own part of the face, and everything else always comes from the base:
 |---|---|---|
 | mouths | lips, teeth, jaw opening | nose (nose guard), eyes, brows |
 | blinks | lids, lashes | brows (cut per column under them) |
-| `brows_up` | nothing is copied | made from the base: its brows moved up |
+| moving brows | the skin where the brows were (`no_brows`'s, or painted) | the brows themselves (completed across hair) and the hair |
 | `mouth_H` without an image | inside of C's opening | everything else, as C |
 | `mouth_F` with teeth showing | the teeth, painted dark | everything else, as drawn |
 | `eyes_half` without an image | the upper lid's line work, lowered | everything else, as the base |
-| expressions | brows, eyes, mouth | everything outside those regions |
+| `eyes_empty`, `eyes_wide`, `eyes_squint` | lids, lashes, the whites (taken whole) | brows, including the image's own |
+| irises (with those frames) | nothing is copied | cut from the base |
+| expressions | brows (taken whole over both images' brows), eyes, mouth | everything outside those regions |
 
-**`brows_up` is made, not copied.** Image editors redraw brows (thinner, greyer, lower),
-so a "brows raised" image never matched the rest of the set. `find_brows` locates the
-base's brows: dark-by-colour shapes above each eye (brow shading can be as bright as skin,
-but not the same colour), dropping shapes that come down from above (hair, whose colour is
-learnt from the top of the search box) or reach the lashes; a brow joined to hair is
-found by mirroring the other one across the face. `lift_brows` moves them up, filling
-where they were with skin interpolated between above and below. The lift is measured on a
-`brows_up` image (the assigned one, or one named `brows_up.*`) when it shows a plausible
-raise (2–14 k); otherwise 6 k is used. The `female` set's `brows_up.jpg` lowers the brows
-by 11 px, so it gets the default, with a note saying so.
+**Moving brows** (`avatarkit/brows.py`). The page draws, over the base, the face without
+brows (`brows_bare`) and the base's two brows (`brow_l`, `brow_r`), raised and turned by
+code. This replaced a whole "raised brows" frame, which could only be on or off.
+
+The brows are drawn **over the hair**, as anime does so expressions read in every pose
+(in a layered set, whose hair is its own layer, under it unless it asks; see "Layered sets").
+At first the hair was redrawn on top, keeping the base exactly as drawn; but the part of
+a brow under a strand was never drawn, so a moved brow showed a gap where the strand had
+crossed it. Now each brow is completed across the strands (`bridge`), and at rest the
+`female` set's left brow sits on top of the strand that crossed it.
+
+- **Finding the brows.** `find_brows` locates them: dark-by-colour shapes above each eye
+  (brow shading can be as bright as skin, but not the same colour), dropping shapes that
+  come down from above (hair, whose colour is learnt from the top of the search box) or
+  reach the lashes; a brow joined to hair is found by mirroring the other one across the
+  face. `brow_mask` adds thin dark tips just past their ends, which the search box misses
+  (bald-dude's outer ends, drawn low): they stayed behind as specks when the brow moved.
+- **The face without brows** comes from a `no_brows` image when the set has one: its
+  brow area, aligned and colour-matched, is taken whole over the base's brows (grown by
+  3 k), except where hair is. Without one, `fill_brows` paints skin in, interpolating each
+  column between the skin above and below the brow, and the hair is kept. Where a strand
+  crosses a brow, painted skin can't know what's under the strand, so the build warns
+  (`hair`) that a `no_brows` image gives a clean result.
+- **The hair** (where a brow is bridged, and what the face without brows keeps) is learnt
+  from the top of the area above each brow (only hair can be there
+  that isn't skin, as on `female`'s fringe): pixels of that colour, or of its saturation
+  and no lighter, connected to that top band, plus the strands' dark outlines beside them
+  (not the brow). Only above the lashes, since the eye's whites can be as grey. A bald
+  face has none.
+- **The brows** are what the base has and the bare face doesn't, near the brows, without
+  the hair over them, then bridged across it. In each column the brow is its main run of
+  pixels; a column is clean when no hair touches that run. Between clean columns, the
+  run's top and bottom edges are interpolated and its colour carried at the same depth
+  from both sides. An end hidden under hair isn't extended, since the brow may end there.
+  Each brow comes with its inner and outer end: the page turns it about the outer end.
+- **The range.** Up is the lift measured on a `brows_up` image (the assigned one, or one
+  named `brows_up.*`) when it shows a plausible raise (2–14 k), otherwise 6 k. Down is
+  0.6 of that (a third barely showed in the angry recipe), and the turn is up to 15°. The `female` set's `brows_up.jpg` lowers the
+  brows by 11 px, so it gets the default, with a note saying so.
+
+The page raises the brows on questions (now and then one more than the other), a little
+with loudness, and hides them while an image expression shows, since it brings its own.
 
 **`mouth_H` is made from C when there's no image for it.** Image editors asked for an "l"
 draw the tongue sticking out, and generators change the style. So `raise_tongue` takes
@@ -231,6 +347,129 @@ points off it, such as a pupil touching the lid). It then moves the lid's line w
 half the eye's height: the lid line, the lashes above it, and the flicks past the corners,
 with their soft edges. Behind the lowered lid, the `eyes_closed` layer's lid skin shows,
 faded in from above so its edge doesn't show. The strip that moves stops under the brows.
+
+**Moving eyes** (`avatarkit/gaze.py`), with an `eyes_empty` image. The page draws the
+empty eye over the base's and the irises on top, shifted by the gaze, through a mask of
+the empty eye's whites, so they slide under the lids rather than over them. The shift is
+in whole source pixels: moved by fractions of one, the iris's sharp rim blurred in and
+out and it seemed to change size.
+
+- **The empty eye** is the role's transplant with two changes: inside the aligned image's
+  whites, its pixels are taken whole (the transplant takes only strong changes, which
+  left a pale ring of the old iris), and over the base's eyes and their line work
+  (`eye_ink`: the base's partly covered upper lashes showed as faint arcs above a
+  squint's lowered lids). The image's own brows are left out (an angry
+  squint's brows sit lower than where the base's are guarded). The lid line and lashes,
+  within 16 k above the frame's whites, are never taken for brows: a wide-open eye's
+  lashes reach into the brow finder's box, and its lid line was erased with them.
+  Eye frames aren't cut under the base's brows either, as blinks are: a wide-open lid
+  can reach higher.
+- **Blink and smiling-eye frames** (`eyes_closed`, `eyes_half`, `eyes_smile`: every
+  other eye role) are taken whole over the base's eye line work too (`lid_frame`), with
+  a lower bar for what counts as line work (18 from the skin's colour, not 40) and up to
+  38 k above the eye: the faint crease and lower lashes of the open eye stayed under
+  closed lids, as a doubled crease and a ghost of the lashes (`ambiguous`'s large eyes
+  have their outer crease above the usual box).
+- **The irises are cut from the base.** Under the lid line (its lower edge fitted as one
+  curve, so a dark band at the top of the iris isn't taken for it) and inside the eye's
+  outline, the white is the unsaturated part and the iris the coloured one. An ellipse is
+  fitted to the iris, which brings its outline and highlights along: first from the
+  colour's widest rows plus 2 k for the outline, then refined to where the drawn outline
+  meets the white (rays inwards from the white to the first pixel that isn't; the
+  height held to the width in the first fit's ratio, since the lid hides the top, and
+  outliers dropped). The first fit alone was a few pixels too wide where the outline
+  was drawn thicker, and the filled-out iris showed that outline as a dark arc inside
+  a flattened oval. Its top, hidden under the lid, reaches 3 k past the lid line. Wide-open
+  eyes show the whole iris, and what the base shows of its upper half isn't usable
+  either: the lid casts a shadow over it whose edge, an arc following the lid, reads as
+  a line once the lid is raised, and the lid's line and reddish shading reach into it.
+  So the upper half is drawn anew: per column (smoothed sideways), a gradient from the
+  iris's colour just under the middle up to its own top colour, darkened (anime irises
+  are darkest at the top), with the base's highlights and pupil put back with a pixel of
+  their own anti-aliasing. The lower half is the base's, minus the eye's white where the
+  drawing is narrower than the ellipse and any reddish strokes, filled from the clean
+  iris around them. The outline is drawn round it all in the dark shade it has where it
+  shows, its inner edge anti-aliased, and the seam at the middle is blurred. The whole
+  ellipse is the layer; its rim is soft over a pixel. No separate iris image is needed:
+  one drawn apart never matched the base's style.
+- **The masks** the irises are drawn through are each frame's whites, grown (up to 2 k)
+  over the pale anti-aliased pixels between them and the lid's line, not over the line.
+  Faded there, the iris was half transparent over the eye's grey edge: a pale line
+  between the iris and the lid.
+- **The range** comes from the white beside the irises: 0.65 of the roomier eye's, so an
+  iris close to an inner corner slides partly under it. It's measured across the middle
+  of the iris's height, or, for a squint whose slit sits lower (white in fewer than half
+  of those rows), on the rows of the iris's height that have white. Up is a fifth of the iris's
+  height; down stays small (5 %), since it would show the made-up top.
+- **Resting lower in a squint** (`gaze.rest`). Where a frame's upper lid comes down past
+  the iris's centre (the squint of "angry"), the irises at rest drop so their centre, the
+  pupil, sits in the middle of the slit (`rest` in the frame's entry); else only the
+  iris's bottom edge showed under the lid and the eyes looked blank. The lower lid hides
+  the rest. `ambiguous`'s squint: 41 px.
+- **Other eye frames.** `eyes_wide` and `eyes_squint` are made the same way, each with
+  its own white mask and range, so the irises move inside wide-open or narrowed eyes
+  too. The page shows one frame at a time: the empty eye, or the frame of the recipe
+  showing (see "Expression recipes").
+- The build's `gaze` entry gets an `auto` note with the ranges; `female` has 6.3 px left,
+  3.7 px right, 5.2 px up in `eyes_empty`, and 10.5 / 9.9 / 5.2 px in `eyes_wide`.
+  Without an eye frame, or if no iris is found, the eyes stay still.
+
+Making `eyes_empty` in a first, automatic version (painting the iris out with the
+white's colour, row by row) left stripes and stark patches; a real empty eye is what
+makes it clean.
+
+**Expression recipes** (on the page, `RECIPES` in `web/sprite-renderer.js`): expressions
+made from the moving parts, an eye frame, a brow pose and a gaze:
+
+| recipe | eye frame | brows | gaze |
+|---|---|---|---|
+| surprised | `eyes_wide` | raised | — |
+| sad | — | a little up, inner ends up | — |
+| angry | `eyes_squint` | down, inner ends down | — |
+| thinking | — | a little up, the right one more | up and to the side |
+
+A recipe is offered when the set has its parts. One with an eye frame replaces the
+expression image's eyes and brows, which would freeze the eyes; the image's mouth
+still shows while the avatar is silent. Brows alone looked much weaker than a drawn
+expression (`female`'s sad), so a recipe without an eye frame is used only where there's
+no image. `?faces=images` shows the images anyway, for comparison. On `female` today:
+surprised and angry are recipes; sad and thinking are the images.
+
+**Eye expressions** are recipes of the irises alone (`eyes` in a recipe), offered on any
+set with moving eyes (`eyes_empty`). Each eye can move on its own, and the irises can
+shrink:
+
+| recipe | the irises | brows | auto mode, on |
+|---|---|---|---|
+| eyeroll | up to one side, over the top, down the other (1.1 s), then a little up; no blinks while it plays | up, one side more | ugh, seriously, whatever, yeah right |
+| crosseyed | each toward the nose, by a fifth of the iris's width; 75 % size | up, inner ends up | derp, cross-eyed, my brain hurts |
+| dazed | apart, drifting slowly; 80 % size | inner ends up | dizzy, dazed, my head is spinning |
+| shifty | quick looks to one side and the other, held a moment each | down, inner ends down | act natural, nobody saw, nothing to see, I didn't do it |
+| sideeye | hard to one side, kept there | one raised, inner ends down | suspicious, uh-huh, sure you did, if you say so |
+| stare | straight ahead, 72 % size, no blinks | up | oh no, I can't even, speechless |
+
+- They own the gaze: the idle glances fade out under them. A path's clock starts when
+  the expression reaches half its weight, and the eye motion is at full strength from
+  there (expressions fade in over about a second, which made a roll start feeble).
+- They reach past the usual range, up to 1.6 times it, into the corners and upward:
+  the iris slides under the lids. Not downward, which would show the made-up top of an
+  iris cut from the base. The usual range (`ambiguous`: about 8 px sideways for irises
+  about 98 px wide) barely showed crossed eyes; crossing is measured in the iris's width.
+- The eye rules come after the others in auto mode: "Ugh, this is unacceptable!" is
+  angry.
+
+**Idle eye gestures** (`web/avatar.js`). Between the small saccades, while the avatar is
+silent with no expression, every 7 to 16 s the eyes do something on purpose: a glance
+aside, a look around (one side, the other, back), a look up as if thinking, or a glance
+down. Each is a few timed holds; the saccades wait while one plays.
+
+`female`'s first `eyes_squint.jpg` had lowered grey brows drawn right onto the lids,
+below where the brow finder looks, so angry showed two pairs of brows. Painting them out
+left blocks and faint lashes of the base, and a squint made by lowering the empty eye's
+lid (as for `eyes_half`) read as sleepy, not angry. A squint drawn with **no brows** at
+all solved it: above its lids there's only skin, and the moving brows are drawn on top.
+That image is a regenerated picture (no fringe, smaller head), but around the eyes it
+aligns like the other edits (error 218).
 
 **Brows drawn low** (bald-dude's reach 20 k above the eye) used to be missed:
 `find_brows` threw out any shape touching the bottom of its search box, as lashes. Now a
@@ -287,6 +526,10 @@ runs it after filling roles (see [agent.md](agent.md)).
 Teeth count as open too. On pale skin (the `female` set) teeth are close to the skin
 colour, so a smile with teeth measured as closed and `mouth_B`/`mouth_G` were rejected
 with "mouth looks closed". Those two roles now skip that error when they show teeth.
+Likewise `mouth_F` when it is much narrower than the closed mouth (under 0.7 of its
+width): `ambiguous`'s closed mouth is a long line, which covers as much of the mouth
+region as its F's small round opening (0.097 against 0.092), so a clear pucker was
+rejected as closed.
 
 | code | catches | metric |
 |---|---|---|
@@ -296,17 +539,31 @@ with "mouth looks closed". Those two roles now skip that error when they show te
 | `tone` | different skin tone or lighting | `tone_shift` (warn above 18, error above 28) |
 | `leak` | hands or hair over the face, a different pose | `leak` (warn above 0.45, error above 0.65) |
 | `mouth_offset` | mouth drawn off-centre (corrected automatically) | `mouth_offset_px` |
+| `nose_offset` | the face drawn shorter or longer from the eyes to the nose; the mouth moved to keep its distance below the nose (corrected automatically) | `nose_offset_px` |
 | `content` | the image doesn't show what the role says | see below |
 | `teeth` | teeth in an F mouth that couldn't be painted over | `teeth_share`, see below |
 | `shape` | the set's mouths compare wrongly (may be swapped files) | relations, above |
 | `proportion` | E more open than C (not a swap sign) | relations, above |
 | `locked` (info) | what was ignored outside the role's region | `locked_change` |
 | `auto` (info) | what the pipeline made or painted itself | — |
+| `hair` (warn) | hair crosses the brows and there's no `no_brows`: painted skin under it shows when they move | the build's `brows` entry |
 
 The **content** checks are colour heuristics, not image understanding:
 
 - `eye_open_ratio`: how much eye white and iris is visible, relative to the base.
+  Iris colour is green to blue, plus the base's own iris hue (saturated pixels round the
+  eyes' centres): brown irises weren't counted, so `ambiguous`'s base looked barely
+  open and its blink frames were rejected as open.
   `eyes_closed` must be below 0.25. `eyes_half` must be at most 0.88 (warn above 0.7).
+- `iris_left`: for the eye frames, how much of the base's iris colour is still there,
+  where its iris is (lid shading and lashes don't match it). Above 0.3 is an error (the
+  eyes still show irises). `female`'s frames: 0.00–0.05; the base itself: 1.0.
+- `open_area`: an eye frame's opening (its whites) over the base's (whites and iris).
+  `eyes_wide` must be at least 1.15; `eyes_squint` between 0.25 and 0.85 (narrower, but
+  not closed). `female`'s: empty 1.12, wide 1.49, squint 0.68.
+- `brows_left`: for `no_brows`, how much brow the brow finder still sees in the image,
+  as a share of the base's. Above 0.3 is an error (the brows are still there).
+  `female`'s: 0.0; the base itself: 1.0.
 - `mouth_open`: the share of the mouth region that isn't skin; checks use `open_delta`,
   its difference from the base. `OPEN_DELTA` holds the gross limits: for example a
   `mouth_D` opening less than 0.15 is an error, and so is a `mouth_F` opening more than 0.25.

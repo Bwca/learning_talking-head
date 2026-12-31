@@ -4,46 +4,60 @@
   "height": 672,
   "base": "base.png",
   "layers": {
-    "brows_up": {
-      "file": "brows_up.png",
-      "x": 151,
-      "y": 180,
-      "w": 252,
-      "h": 59
+    "brow_l": {
+      "file": "brow_l.png",
+      "x": 156,
+      "y": 196,
+      "w": 98,
+      "h": 37
+    },
+    "brow_r": {
+      "file": "brow_r.png",
+      "x": 302,
+      "y": 198,
+      "w": 94,
+      "h": 31
+    },
+    "brows_bare": {
+      "file": "brows_bare.png",
+      "x": 147,
+      "y": 187,
+      "w": 255,
+      "h": 54
     },
     "expr_angry": {
       "file": "expr_angry.png",
-      "x": 150,
+      "x": 143,
       "y": 160,
-      "w": 256,
+      "w": 263,
       "h": 139
     },
     "expr_sad": {
       "file": "expr_sad.png",
-      "x": 151,
+      "x": 142,
       "y": 157,
-      "w": 253,
+      "w": 262,
       "h": 142
     },
     "expr_smile": {
       "file": "expr_smile.png",
-      "x": 148,
+      "x": 136,
       "y": 157,
-      "w": 259,
+      "w": 285,
       "h": 155
     },
     "expr_surprised": {
       "file": "expr_surprised.png",
-      "x": 150,
+      "x": 147,
       "y": 164,
-      "w": 254,
+      "w": 257,
       "h": 149
     },
     "expr_thinking": {
       "file": "expr_thinking.png",
-      "x": 154,
+      "x": 146,
       "y": 162,
-      "w": 247,
+      "w": 255,
       "h": 131
     },
     "exprm_angry": {
@@ -84,16 +98,51 @@
     "eyes_closed": {
       "file": "eyes_closed.png",
       "x": 152,
-      "y": 213,
+      "y": 210,
       "w": 253,
-      "h": 86
+      "h": 89
+    },
+    "eyes_empty": {
+      "file": "eyes_empty.png",
+      "x": 153,
+      "y": 216,
+      "w": 249,
+      "h": 83
     },
     "eyes_half": {
       "file": "eyes_half.png",
       "x": 150,
-      "y": 213,
+      "y": 211,
       "w": 257,
-      "h": 86
+      "h": 88
+    },
+    "eyes_squint": {
+      "file": "eyes_squint.png",
+      "x": 147,
+      "y": 209,
+      "w": 264,
+      "h": 90
+    },
+    "eyes_wide": {
+      "file": "eyes_wide.png",
+      "x": 145,
+      "y": 207,
+      "w": 267,
+      "h": 98
+    },
+    "iris_l": {
+      "file": "iris_l.png",
+      "x": 193,
+      "y": 238,
+      "w": 40,
+      "h": 45
+    },
+    "iris_r": {
+      "file": "iris_r.png",
+      "x": 324,
+      "y": 235,
+      "w": 41,
+      "h": 45
     },
     "mouth_B": {
       "file": "mouth_B.png",
@@ -143,11 +192,100 @@
       "y": 343,
       "w": 81,
       "h": 57
+    },
+    "white_eyes_empty": {
+      "file": "white_eyes_empty.png",
+      "x": 176,
+      "y": 238,
+      "w": 201,
+      "h": 51
+    },
+    "white_eyes_squint": {
+      "file": "white_eyes_squint.png",
+      "x": 176,
+      "y": 262,
+      "w": 206,
+      "h": 22
+    },
+    "white_eyes_wide": {
+      "file": "white_eyes_wide.png",
+      "x": 174,
+      "y": 230,
+      "w": 210,
+      "h": 63
     }
   },
   "noBlink": [
     "angry",
     "sad",
     "surprised"
-  ]
+  ],
+  "gaze": {
+    "frames": {
+      "eyes_empty": {
+        "mask": "white_eyes_empty",
+        "range": {
+          "left": 7.4,
+          "right": 5.0,
+          "up": 4.5,
+          "down": 1.1
+        }
+      },
+      "eyes_wide": {
+        "mask": "white_eyes_wide",
+        "range": {
+          "left": 10.0,
+          "right": 10.2,
+          "up": 4.5,
+          "down": 1.1
+        }
+      },
+      "eyes_squint": {
+        "mask": "white_eyes_squint",
+        "range": {
+          "left": 4.8,
+          "right": 4.4,
+          "up": 4.5,
+          "down": 1.1
+        },
+        "rest": 15
+      }
+    },
+    "irises": [
+      "iris_l",
+      "iris_r"
+    ]
+  },
+  "brows": {
+    "bare": "brows_bare",
+    "brows": [
+      {
+        "layer": "brow_l",
+        "inner": [
+          251.0,
+          224.0
+        ],
+        "outer": [
+          157.0,
+          228.0
+        ]
+      },
+      {
+        "layer": "brow_r",
+        "inner": [
+          304.0,
+          221.0
+        ],
+        "outer": [
+          392.0,
+          214.0
+        ]
+      }
+    ],
+    "range": {
+      "up": 6.9,
+      "down": 4.1,
+      "tilt": 15
+    }
+  }
 }

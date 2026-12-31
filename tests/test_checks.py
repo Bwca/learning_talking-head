@@ -64,6 +64,12 @@ class PerImage(unittest.TestCase):
         v = checks.evaluate("mouth_G", "mouth", self.metrics(**mouth(0.09, 0.67, 0.02)))
         self.assertTrue(v["ok"], v)
 
+    def test_a_narrow_pucker_is_not_closed(self):
+        # a long closed line covers as much of the mouth region as a small round opening:
+        # an F much narrower than the closed mouth is a pucker; one as wide is closed
+        self.assertTrue(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.092, 0.37, base=0.097)))["ok"])
+        self.assertFalse(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.092, 0.9, base=0.097)))["ok"])
+
     def test_openness_is_relative_to_the_base(self):
         # 0.30 is wide open for a base of 0.08 but only slightly open for 0.23
         self.assertFalse(checks.evaluate("mouth_F", "mouth", self.metrics(**mouth(0.40, 0.3)))["ok"])

@@ -36,7 +36,12 @@ OPEN_DELTA = {             # role: (error below, error above), in open_delta
     "mouth_H": (0.05, None),
 }
 NEEDS_TEETH = {"mouth_B", "mouth_G"}
+F_PUCKER_W = 0.7          # mouth_F narrower than this share of the closed mouth: a pucker, not closed
 F_TEETH_WARN = 0.10        # share of mouth_F's opening that is teeth (0.05 drawn without, 0.16 with)
+IRIS_LEFT_MAX = 0.3     # eye frames (eyes_empty, eyes_wide, eyes_squint): iris colour left
+WIDE_OPEN_MIN = 1.15    # eyes_wide: eye opening over the base's
+SQUINT_OPEN = (0.25, 0.85)   # eyes_squint: narrower than the base, still open
+BROWS_LEFT_MAX = 0.3    # no_brows: brow left in it, as a share of the base's brows
 OPEN_TOL = 0.02            # openness differences below this count as equal
 WIDTH_TOL = 0.03
 
@@ -117,6 +122,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                                   f"({metrics['change_ratio']:.0%} changed); it doesn't show '{role_name}'")
     if region == "mouth" and abs(metrics["mouth_offset_px"]) > MOUTH_OFFSET_WARN:
         add("warn", "mouth_offset", f"mouth drawn {metrics['mouth_offset_px']:+.0f}px off-centre (auto-corrected)")
+    if region == "mouth" and metrics.get("nose_offset_px"):
+        add("warn", "nose_offset", f"face drawn {abs(metrics['nose_offset_px'])}px "
+                                   f"{'longer' if metrics['nose_offset_px'] > 0 else 'shorter'} from eyes to nose; "
+                                   "the mouth moved to keep its distance below the nose (auto-corrected)")
     if TONE_SHIFT_FAIL >= metrics["tone_shift"] > TONE_SHIFT_WARN:
         add("warn", "tone", f"skin tone differs from the base by {metrics['tone_shift']:.0f} levels; "
                             "a visible patch is possible")
@@ -131,6 +140,20 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
                              "face (hands, hair) or the pose is different")
 
     # content: does the image show what the role says?
+    iris = metrics.get("iris_left")
+    if iris is not None and iris > IRIS_LEFT_MAX:
+        add("error", "content", f"the eyes still show their irises ({iris:.0%} of the base's iris colour); "
+                                f"{role_name} needs plain white eyeballs")
+    opening = metrics.get("open_area")
+    if opening is not None and role_name == "eyes_wide" and opening < WIDE_OPEN_MIN:
+        add("error", "content", f"the eyes aren't wider than the base's (opening {opening:.0%} of it)")
+    if opening is not None and role_name == "eyes_squint" and not SQUINT_OPEN[0] <= opening <= SQUINT_OPEN[1]:
+        shown = "closed" if opening < SQUINT_OPEN[0] else "not narrower than the base's"
+        add("error", "content", f"the eyes are {shown} (opening {opening:.0%} of the base's); a squint narrows them")
+    left = metrics.get("brows_left")
+    if role_name == "no_brows" and left is not None and left > BROWS_LEFT_MAX:
+        add("error", "content", f"the brows are still there ({left:.0%} of the base's); no_brows needs "
+                                "plain skin where the brows were")
     eyes = metrics.get("eye_open_ratio")
     if eyes is not None:
         if role_name == "eyes_closed" and eyes > 0.25:
@@ -154,7 +177,10 @@ def evaluate(role_name: str, region: str, metrics: dict) -> dict:
         if hi is not None and d > hi:
             add("error", "content", f"mouth is too open for {role_name} (opening {d:.2f} beyond the closed mouth)")
         shows_teeth = role_name in NEEDS_TEETH and metrics.get("teeth", 0) >= 0.015
-        if d < 0.015 and not shows_teeth:
+        # a pucker much narrower than the closed mouth isn't the closed mouth, even when
+        # it covers as much (a long closed line counts as much as a small round opening)
+        pucker = role_name == "mouth_F" and metrics.get("mouth_w_ratio", 1) < F_PUCKER_W
+        if d < 0.015 and not shows_teeth and not pucker:
             # (f/v is nearly closed by design; its teeth are what set it apart)
             add("error", "content", "mouth looks closed, like the base")
         if role_name in NEEDS_TEETH and metrics.get("teeth", 1) < 0.015:

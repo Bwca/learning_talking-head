@@ -7,13 +7,30 @@ const $ = (id) => document.getElementById(id);
 
 // ?pose=D freezes the mouth on one viseme, handy for tuning shapes.
 avatar.pose = new URLSearchParams(location.search).get('pose');
+// ?gaze=x,y holds the eyes looking one way (-1..1 each; x right, y down), for tuning.
+const gazeParam = new URLSearchParams(location.search).get('gaze');
+if (gazeParam) avatar.gazeHold = gazeParam.split(',').map(Number).map((v) => Math.max(-1, Math.min(1, v || 0)));
+// ?brows=raise,tilt,side holds the brows (-1..1 each: raise up, inner ends up, the right
+// brow higher than the left), for tuning.
+const browParam = new URLSearchParams(location.search).get('brows');
+if (browParam) {
+  const v = browParam.split(',').map(Number).map((x) => Math.max(-1, Math.min(1, x || 0)));
+  avatar.browHold = [v[0] || 0, v[1] || 0, v[2] || 0];
+}
+// ?browhair=over|under puts the brows over or under a layered set's hair, to compare
+// (by default, as the set's avatar.json says: under unless "browsOverHair": true).
+const browHair = new URLSearchParams(location.search).get('browhair');
+if (browHair === 'over' || browHair === 'under') SpriteRenderer.browHair = browHair;
 
 // Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
 // server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),
 // and only those sentences can be said.
 const live = await fetch('/api/visemes').then((r) => r.ok && r.headers.get('content-type')?.includes('json')).catch(() => false);
 const demo = live ? null : await fetch('demo/lines.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const clipFor = (text, speed) => demo?.find((l) => l.text === text && l.speed === speed);
+// (a clip names its voice; `default` marks the server's default voice, used for avatars
+// that name none)
+const clipFor = (text, speed, voice) =>
+  demo?.find((l) => l.text === text && l.speed === speed && (voice ? l.voice === voice : l.default));
 
 // What the page offers to say (web/default-lines.json): neutral lines, and lines that set
 // off an automatic expression, offered when the avatar has expressions. An avatar can
@@ -69,14 +86,14 @@ async function speak(text = $('text').value.trim(), opts = {}) {
       const res = await fetch('/api/say', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, speed }),
+        body: JSON.stringify({ text, speed, voice: currentVoice() }),
       });
       if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
       data = await res.json();
       wav = b64ToBytes(data.audio);
       $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
     } else {
-      data = clipFor(text, speed);
+      data = clipFor(text, speed, currentVoice());
       if (!data) throw new Error('this demo can only say its pre-rendered lines');
       const res = await fetch('demo/' + data.file);
       if (!res.ok) throw new Error(`${res.status} demo/${data.file}`);
@@ -116,11 +133,20 @@ $('speak').onclick = () => speak();
 // ---- expressions ----
 // Until an LLM picks expressions, "auto" guesses one from keywords in the text.
 const EXPR_RULES = [
+  ['laugh', /\b(ha(ha)+|lol|hilarious|so funny)\b/i],
+  ['embarrassed', /\b(oops|embarrass\w*|you flatter me|blush\w*)\b/i],
   ['smile', /\b(thanks?|thank you|brilliant|great|glad|welcome|wonderful|nice|excellent|pleasure|congrat\w*)\b/i],
   ['sad', /\b(sorry|unfortunately|regret|sadly)\b/i],
   // (no \b after ! or ?: there is no word boundary between "!" and a space)
   ['surprised', /\b(wow|impressive|amazing)\b|\b(really\?|oh!)/i],
   ['angry', /\b(how dare|outrageous|furious|unacceptable|not acceptable)\b|\benough!/i],
+  // the eye expressions, after the others (a sentence with both reads as the other)
+  ['eyeroll', /\b(ugh|seriously|whatever|yeah,? right)\b/i],
+  ['shifty', /\b(act natural|nobody saw|nothing to see|i didn'?t do it)\b/i],
+  ['sideeye', /\b(suspicious|uh-huh|sure you did|if you say so)\b/i],
+  ['stare', /\b(oh no|i can'?t even|speechless)\b/i],
+  ['crosseyed', /\b(derp|cross-eyed|my brain hurts)\b/i],
+  ['dazed', /\b(dizzy|dazed|my head is spinning)\b/i],
 ];
 function guessExpression(text) {
   const have = avatar.renderer?.expressions || [];
@@ -144,15 +170,31 @@ $('expr-select').onchange = () => {
 };
 
 // ---- avatar selection: one of the sprite sets in web/sprites/ ----
+// The avatar's voices ("voices" in its avatar.json: {label: Piper voice}); a choice is
+// offered when it has more than one. None: the server's default voice.
+function fillVoices() {
+  const voices = avatar.renderer?.m.voices || {};
+  const sel = $('voice-select');
+  const keep = sel.selectedOptions[0]?.text;
+  sel.replaceChildren(...Object.entries(voices).map(([label, v]) => new Option(label, v)));
+  const again = [...sel.options].find((o) => o.text === keep);
+  if (again) sel.value = again.value;
+  sel.parentElement.hidden = sel.options.length < 2;
+}
+const currentVoice = () => $('voice-select').value || null;
+
 async function useAvatar(name) {
   try {
     avatar.renderer = await SpriteRenderer.load($('sprite-stage'), name);
+    // ?faces=images: show expression images even where moving parts could make them
+    avatar.renderer.imagesOnly = new URLSearchParams(location.search).get('faces') === 'images';
   } catch (err) {
     $('status').textContent = `Error: ${err.message}`;
     return;
   }
   $('avatar-select').value = name;
   fillExpressions();
+  fillVoices();
   showPersona(avatar.renderer.m.persona);
   mouthTest.refresh();
   const url = new URL(location);

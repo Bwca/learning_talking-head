@@ -37,8 +37,27 @@ ROLES: dict[str, Role] = {r.name: r for r in [
          "teeth, as when saying 'l'", visemes=("H",)),
     Role("eyes_closed", "eyes", "eyes fully closed, relaxed", required=True),
     Role("eyes_half", "eyes", "eyes half closed, mid-blink"),
-    # made by moving the base's own brows up; an image of it only sets how far
+    # the empty eye the irises move in (avatarkit/gaze.py); without it the eyes stay still
+    Role("eyes_empty", "eyes", "the same face with plain white eyeballs: no iris, no pupil, no highlights; "
+         "eyelids and lashes unchanged"),
+    # the same, wide open and squinting: lid frames for emotions, the irises move in them too
+    Role("eyes_wide", "eyes", "eyes opened wide, with plain white eyeballs: no iris, no pupil, no highlights; "
+         "brows unchanged"),
+    Role("eyes_squint", "eyes", "eyes narrowed in a squint, with plain white eyeballs: no iris, no pupil, "
+         "no highlights; brows unchanged"),
+    # eyes closed in a happy curve (^^): the lids of the laugh recipe
+    Role("eyes_smile", "eyes", "eyes closed in a happy upward curve, as when smiling with the eyes"),
+    # mood mouths: shown while silent by the expression recipes (speech mouths take over
+    # while talking); with these, expressions need no whole-face images
+    Role("mouth_smile", "mouth", "a gentle closed-mouth smile, corners of the mouth raised"),
+    Role("mouth_laugh", "mouth", "an open, laughing smile, upper teeth showing, corners raised"),
+    Role("mouth_frown", "mouth", "mouth closed, corners turned down, as when sad or displeased"),
+    Role("mouth_o", "mouth", "a small round open mouth, as when surprised ('oh!'), not puckered"),
+    # the base's own brows are moved by the page; an image of raised brows only sets how far
     Role("brows_up", "brows", "eyebrows raised slightly, everything else unchanged", auto=True),
+    # the face the moving brows are drawn on (avatarkit/brows.py); without it skin is painted in
+    Role("no_brows", "brows", "the same face with no eyebrows: plain skin where the brows were; "
+         "hair, eyes and everything else unchanged"),
     Role("expr_smile", "expr", "friendly smile, closed or slightly open mouth, happy eyes"),
     Role("expr_sad", "expr", "sad, sympathetic expression, brows tilted up in the middle"),
     Role("expr_surprised", "expr", "pleasantly surprised, brows raised, small open mouth"),

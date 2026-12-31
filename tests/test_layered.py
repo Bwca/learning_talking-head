@@ -1,0 +1,103 @@
+import unittest
+
+import numpy as np
+
+from avatarkit import layered
+from avatarkit.config import Landmarks
+
+MAGENTA = (255, 0, 255)
+CREAM = (253, 251, 244)
+SKIN = (250, 220, 200)
+
+
+def canvas(colour, size=200):
+    return np.zeros((size, size, 3), np.float32) + colour
+
+
+class KeyOut(unittest.TestCase):
+    def test_part_comes_off_its_background_without_a_fringe(self):
+        img = canvas(MAGENTA)
+        yy, xx = np.mgrid[0:200, 0:200]
+        r = np.hypot(xx - 100, yy - 100)
+        a = np.clip(30.5 - r, 0, 1)[..., None]                      # a soft-edged disc
+        img = img * (1 - a) + np.array([240.0, 225, 200]) * a        # blond on magenta
+        rgb, alpha = layered.key_out(img)
+        self.assertGreater(alpha[100, 100], 0.99)
+        self.assertEqual(alpha[5, 5], 0)
+        # the soft edge: unmixed back to the part's colour, not purple
+        edge = (alpha > 0.1) & (alpha < 0.9)
+        self.assertTrue(edge.any())
+        px = rgb[edge]
+        purple = (px[:, 0] + px[:, 2]) / 2 - px[:, 1]               # magenta-ness
+        self.assertLess(purple.max(), (240 + 200) / 2 - 225 + 10)
+        self.assertLess(np.abs(px - [240, 225, 200]).max(), 40)
+
+    def test_specks_are_dropped(self):
+        img = canvas(MAGENTA)
+        img[50, 50] = (30, 30, 30)                                   # a JPEG speck
+        img[100:140, 100:140] = (30, 30, 30)
+        _, alpha = layered.key_out(img)
+        self.assertEqual(alpha[50, 50], 0)
+        self.assertEqual(alpha[120, 120], 1)
+
+
+class Fitting(unittest.TestCase):
+    def test_place_scales_a_box_into_another(self):
+        rgb = canvas((0, 0, 0))
+        a = np.zeros((200, 200), np.float32)
+        a[20:60, 20:100] = 1                                         # 80 x 40
+        _, out = layered.place(rgb, a, (20, 20, 100, 60), (110, 150, 150, 170), a.shape)
+        ys, xs = np.nonzero(out > 0.5)
+        self.assertLessEqual(abs(xs.min() - 110), 1)
+        self.assertLessEqual(abs(xs.max() - 149), 1)
+        self.assertLessEqual(abs(ys.min() - 150), 1)
+        self.assertLessEqual(abs(ys.max() - 169), 1)
+
+    def test_fit_to_finds_scale_and_shift(self):
+        a = np.zeros((256, 256), np.float32)
+        a[40:120, 60:140] = 1
+        target = np.zeros((256, 256), bool)
+        target[90:186, 100:196] = True                               # 1.2 times, moved
+        s, tx, ty = layered.fit_to(a, target, ~target)
+        self.assertAlmostEqual(s, 1.2, delta=0.05)
+        moved = layered.similarity(a, s, tx, ty, a.shape) > 0.5
+        overlap = (moved & target).sum() / target.sum()
+        self.assertGreater(overlap, 0.85)
+
+
+class Landmarks_(unittest.TestCase):
+    def face(self):
+        img = canvas(CREAM, 400)
+        yy, xx = np.mgrid[0:400, 0:400]
+        img[((xx - 200) / 120) ** 2 + ((yy - 200) / 160) ** 2 <= 1] = SKIN      # the head
+        for ex in (150, 250):
+            img[((xx - ex) / 25) ** 2 + ((yy - 180) / 14) ** 2 <= 1] = (255, 255, 255)
+        mouth_open = img.copy()
+        mouth_open[((xx - 200) / 18) ** 2 + ((yy - 270) / 12) ** 2 <= 1] = (90, 30, 30)
+        return img, mouth_open
+
+    def test_eyes_and_mouth_found_on_the_parts(self):
+        face, mouth_open = self.face()
+        lm = layered.landmarks(face, mouth_open)
+        self.assertIsNotNone(lm)
+        self.assertLess(abs(lm.eye_left[0] - 150), 1.5)
+        self.assertLess(abs(lm.eye_right[0] - 250), 1.5)
+        self.assertLess(abs(lm.eye_left[1] - 180), 1.5)
+        self.assertLess(abs(lm.mouth[0] - 200), 1.5)
+        self.assertLess(abs(lm.mouth[1] - 270), 1.5)
+
+    def test_cheeks_where_the_blueprint_is_pinker(self):
+        face, _ = self.face()
+        yy, xx = np.mgrid[0:400, 0:400]
+        lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))
+        for cx in (140, 260):
+            face[((xx - cx) / 20) ** 2 + ((yy - 225) / 12) ** 2 <= 1] = (250, 195, 190)
+        boxes = layered.cheeks(face, lm)
+        self.assertEqual(len(boxes), 2)
+        for (x0, y0, x1, y1), cx in zip(boxes, (140, 260)):
+            self.assertLess(abs((x0 + x1) / 2 - cx), 2)
+            self.assertLess(abs((y0 + y1) / 2 - 225), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

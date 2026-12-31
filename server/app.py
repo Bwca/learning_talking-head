@@ -27,9 +27,31 @@ SENTENCE_PAUSE = 0.3  # seconds of silence between sentences
 # median 35, no drift within a sentence). Cues are moved earlier by this much; the
 # page then adds its own small lead, as animators do.
 CUE_LEAD = 0.035
+# per voice where it differs (scripts/check_sync.py --voice NAME measures it): Norman's
+# cues lag less (with 35 ms they came 18 ms early, median of 6 sentences: 0-30)
+CUE_LEADS: dict[str, float] = {"en_US-norman-medium": 0.017}
 
-voice = PiperVoice.load(str(ROOT / "voices" / f"{VOICE}.onnx"), include_alignments=True)
-voice_lock = threading.Lock()  # onnxruntime session is shared; serialise requests
+VOICES_DIR = ROOT / "voices"
+_voices: dict[str, PiperVoice] = {}
+voice_lock = threading.Lock()  # onnxruntime sessions are shared; serialise requests
+
+
+def installed_voices() -> list[str]:
+    """The Piper voices in voices/ (an avatar can offer several, "voices" in avatar.json)."""
+    return sorted(p.name[:-5] for p in VOICES_DIR.glob("*.onnx"))
+
+
+def get_voice(name: str | None) -> tuple[str, PiperVoice]:
+    """A voice by name (None: VOICE), loaded on first use."""
+    name = name or VOICE
+    if name not in installed_voices():
+        raise HTTPException(400, f"no such voice: {name} (installed: {', '.join(installed_voices())})")
+    if name not in _voices:
+        _voices[name] = PiperVoice.load(str(VOICES_DIR / f"{name}.onnx"), include_alignments=True)
+    return name, _voices[name]
+
+
+get_voice(VOICE)  # the default, loaded at start
 
 app = FastAPI(title="just-a-talking-head")
 
@@ -37,6 +59,7 @@ app = FastAPI(title="just-a-talking-head")
 class SayRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
     speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    voice: str | None = Field(default=None, max_length=100)   # a Piper voice in voices/; None: VOICE
 
 
 @app.get("/api/visemes")
@@ -45,9 +68,18 @@ def visemes():
     return {"map": PHONEME_TO_VISEME, "neutral": sorted(NEUTRAL), "softer": SOFTER}
 
 
+@app.get("/api/voices")
+def voices():
+    """The installed voices, and the default one."""
+    return {"voices": installed_voices(), "default": VOICE}
+
+
 @app.post("/api/say")
 def say(req: SayRequest):
     t0 = time.perf_counter()
+    with voice_lock:
+        name, voice = get_voice(req.voice)
+    lead = CUE_LEADS.get(name, CUE_LEAD)
     cfg = SynthesisConfig(length_scale=1.0 / req.speed)
     rate = voice.config.sample_rate
     pause = np.zeros(int(SENTENCE_PAUSE * rate), dtype=np.float32)
@@ -62,7 +94,7 @@ def say(req: SayRequest):
                 offset += SENTENCE_PAUSE
             audio = chunk.audio_float_array.astype(np.float32)
             if chunk.phoneme_alignments:
-                cues += alignments_to_cues(chunk.phoneme_alignments, rate, offset - CUE_LEAD)
+                cues += alignments_to_cues(chunk.phoneme_alignments, rate, offset - lead)
             pieces.append(audio)
             offset += len(audio) / rate
 
@@ -82,6 +114,7 @@ def say(req: SayRequest):
 
     return {
         "text": req.text,
+        "voice": name,
         "duration": round(len(pcm) / rate, 3),
         "cues": cues,
         "audio": base64.b64encode(buf.getvalue()).decode("ascii"),

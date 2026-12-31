@@ -166,13 +166,52 @@ def mouth_mid(arr: np.ndarray, geo: FaceGeometry) -> float:
     return float((lo + hi) / 2)
 
 
+NOSE_SHIFT_MIN = 4.0   # in k: a mouth drawn closer to or further from the nose than this moves
+
+
+def nose_offset(base: np.ndarray, var: np.ndarray, geo: FaceGeometry) -> int:
+    """How many pixels lower (+) or higher (-) `var` has the nose than `base`, once the
+    faces are aligned: the strip from below the eyes to above the mouth, matched up and
+    down. A generator can redraw the middle of the face shorter or longer while the eyes
+    and jaw line up; the mouth then belongs at the same distance below the nose as in
+    its own image, not where the alignment puts it."""
+    k = geo.k
+    (_, ly), (_, ry), (mx, my) = geo.lm.eye_left, geo.lm.eye_right, geo.lm.mouth
+    y0, y1 = int((ly + ry) / 2 + 28 * k), int(my - 12 * k)
+    x0, x1 = int(mx - 14 * k), int(mx + 14 * k)
+    w = np.array([0.299, 0.587, 0.114], np.float32)
+    t, v = base[y0:y1, x0:x1] @ w, var @ w
+    if y1 - y0 < 4:
+        return 0
+    best = (np.inf, 0)
+    for d in range(-int(22 * k), int(22 * k) + 1):
+        if y0 + d < 0 or y1 + d > v.shape[0]:
+            continue
+        best = min(best, (float(np.abs(v[y0 + d:y1 + d, x0:x1] - t).mean()), d), key=lambda b: (b[0], abs(b[1])))
+    return best[1]
+
+
 # ---------------------------------------------------------------- content features
 
-def features(im: Image.Image, geo: FaceGeometry) -> dict:
+def iris_hue(im: Image.Image, geo: FaceGeometry) -> float | None:
+    """The hue (PIL's 0-255) of the irises: saturated pixels close round the eyes'
+    centres. None when there are too few."""
+    hsv = np.asarray(im.convert("HSV"), dtype=np.float32)
+    k = geo.k
+    near = ellipse_mask(im.size, [(x, y, 8 * k, 8 * k) for x, y in (geo.lm.eye_left, geo.lm.eye_right)]) > 0
+    sel = near & (hsv[..., 1] > 110) & (hsv[..., 2] > 60)
+    if sel.sum() < 20:
+        return None
+    ang = hsv[..., 0][sel] / 256 * 2 * np.pi
+    return float(np.angle(np.exp(1j * ang).mean()) % (2 * np.pi) / (2 * np.pi) * 256)
+
+
+def features(im: Image.Image, geo: FaceGeometry, hue: float | None = None) -> dict:
     """Cheap content measures of an (aligned) face, used to check that an image shows
     what its role says (eyes closed? mouth open?). Fractions of the region's area.
 
-    eye_open:   share of the eye region that is eye white or iris colour
+    eye_open:   share of the eye region that is eye white or iris colour (green to blue,
+                and `hue`: the base's own, from iris_hue)
     mouth_open: share of the mouth region that clearly isn't skin (opening, teeth, lips)
     teeth:      share of the mouth region that is bright, unsaturated (teeth)
     mouth_w:    width of the mouth's line work, in eye-distance/115 units
@@ -187,6 +226,10 @@ def features(im: Image.Image, geo: FaceGeometry) -> dict:
     eyes = ellipse_mask(im.size, [(lx, ly, 30 * k, 18 * k), (rx, ry, 30 * k, 18 * k)]) > 0
     white = (v > 215) & (s < 40)
     iris = (s > 110) & (v > 60) & (h > 90) & (h < 160)   # green/cyan/blue irises (PIL hue 0-255)
+    if hue is not None:
+        # and the base's own iris colour (brown irises weren't counted, so a brown-eyed
+        # base looked barely open and its blink frames as open)
+        iris |= (s > 110) & (v > 60) & (np.abs((h - hue + 128) % 256 - 128) < 14)
     mouth = ellipse_mask(im.size, [(mx, my + 6 * k, 26 * k, 22 * k)]) > 0
     ring = (ellipse_mask(im.size, [(mx, my + 6 * k, 40 * k, 34 * k)]) > 0) & ~mouth
     skin = np.median(a[ring], axis=0)
@@ -356,19 +399,20 @@ def skin_colour(arr: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     return np.median(patch.reshape(-1, 3), axis=0)
 
 
-def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
-    """The base with its own brows moved up by `lift` px (the raised-brow frame).
+def fill_brows(base: np.ndarray, geo: FaceGeometry, brows: np.ndarray | None = None
+               ) -> tuple[np.ndarray, np.ndarray]:
+    """The base with its brows painted out, and the (grown, 0-1) area painted.
 
-    Made from the base rather than copied from a "brows raised" image, so the brows
-    keep exactly their look: image editors redraw brows thinner, greyer or lower.
-    Where the brows were, skin is filled in by interpolating each column between the
-    skin just above and just below them.
+    Skin is filled in by interpolating each column between the skin just above and
+    just below the brows. The brow-less face the moving brows are drawn on, for sets
+    without a no_brows image.
     """
     k = geo.k
-    brows = find_brows(base, geo)
+    if brows is None:
+        brows = find_brows(base, geo)
     out = base.copy()
     if not brows.any():
-        return out
+        return out, np.zeros(brows.shape, np.float32)
     grown = np.asarray(Image.fromarray((brows * 255).astype(np.uint8)).filter(
         ImageFilter.MaxFilter(int(2 * k) * 2 + 1)), dtype=np.float32) / 255.0
     pad = int(2 * k) + 2
@@ -412,12 +456,7 @@ def lift_brows(base: np.ndarray, geo: FaceGeometry, lift: float) -> np.ndarray:
         for (x, top, bot), (above, below) in zip(spans, ends_a):
             t = np.linspace(0, 1, bot - top + 1)[:, None]
             out[top:bot + 1, x] = above * (1 - t) + below * t
-    # paste the brows (soft-edged) moved up
-    soft = feather(grown, 0.8 * k)
-    dy = int(round(lift))
-    shifted_rgb = np.roll(base, -dy, axis=0)
-    shifted_a = np.roll(soft, -dy, axis=0)[..., None]
-    return out * (1 - shifted_a) + shifted_rgb * shifted_a
+    return out, grown
 
 
 def mouth_opening(arr: np.ndarray, geo: FaceGeometry) -> tuple[np.ndarray, np.ndarray]:
@@ -703,10 +742,38 @@ def brow_guard(base: np.ndarray, geo: FaceGeometry) -> np.ndarray:
     return guard
 
 
+def brow_zone(base: np.ndarray, al: np.ndarray, geo: FaceGeometry) -> np.ndarray:
+    """1 over the brows of both images (grown a little), softened by a pixel: where an
+    expression's upper face is taken whole.
+
+    The diff-limited mask is feathered, and its region ellipses don't reach the outer
+    ends of wide brows, so the base's brows showed faintly beside the expression's own
+    (alpha 0.86-0.97 over them): doubled brows.
+    """
+    k = geo.k
+    both = find_brows(base, geo) | find_brows(al, geo)
+    if not both.any():
+        return np.zeros(both.shape, np.float32)
+    # the brow finder stops short of a thin tip drawn low at the outer end (bald-dude):
+    # take in the base's dark pixels near the brows wherever the image changed them
+    skin = skin_colour(base, geo)
+    dark = (np.abs(base - skin).max(axis=2) > 25) & (base.mean(axis=2) < skin.mean())
+    changed = np.abs(al - base).max(axis=2) > 28
+    near = np.asarray(Image.fromarray((both * 255).astype(np.uint8)).filter(
+        ImageFilter.MaxFilter(int(8 * k) * 2 + 1))) > 0
+    both |= near & dark & changed
+    im = Image.fromarray((both * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(3 * k) * 2 + 1))
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(max(1.0, k))), np.float32) / 255.0
+
+
 def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, region: str,
                alignment: Alignment | None = None, nudge=(0.0, 0.0), centre_mouth: bool = True,
-               feather_r: float = 5.0) -> Transplant:
-    """Copy `region` of `variant` onto `base`. Returns the composite and quality metrics."""
+               feather_r: float = 5.0, guard_brows: bool = True, keep_to_nose: bool = False) -> Transplant:
+    """Copy `region` of `variant` onto `base`. Returns the composite and quality metrics.
+    `guard_brows`: eye regions stop under the base's brows (blinks); eye frames that
+    leave out their own brows otherwise (gaze.without_own_brows) and open wider than the
+    base don't. `keep_to_nose`: a mouth moved up or down to sit as far below the nose as
+    in its own image (nose_offset), when that differs by NOSE_SHIFT_MIN or more."""
     if variant.size != base.size:
         variant = variant.resize(base.size, Image.LANCZOS)
     region_m = ellipse_mask(base.size, geo.ellipses(region))
@@ -720,10 +787,17 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     base_np = np.asarray(base, dtype=np.float32)
 
     ndx, ndy = float(nudge[0]), float(nudge[1])
-    mouth_offset = 0.0
+    mouth_offset, nose_dy = 0.0, 0
     if region == "mouth" and centre_mouth:
         mouth_offset = mouth_mid(al, geo) - mouth_mid(base_np, geo)
         ndx -= mouth_offset
+    if region == "mouth" and keep_to_nose:
+        # the mouth kept at its own distance below the nose
+        nose_dy = nose_offset(base_np, al, geo)
+        if abs(nose_dy) >= NOSE_SHIFT_MIN * geo.k:
+            ndy -= nose_dy
+        else:
+            nose_dy = 0
     if ndx or ndy:
         al = np.asarray(transform(Image.fromarray(al.astype(np.uint8)), 1.0, ndx, ndy, 0, 0), dtype=np.float32)
 
@@ -752,8 +826,10 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
     m = feather(region_m * changed, feather_r * k)
     if region == "mouth":
         m = mouth_layer_mask(m, geo, base_np, al)
-    elif region == "eyes":
+    elif region == "eyes" and guard_brows:
         m = m * brow_guard(base_np, geo)
+    elif region == "upper":
+        m = np.maximum(m, brow_zone(base_np, al, geo))
     m = m[..., None]
     out = base_np * (1 - m) + al * m
 
@@ -779,7 +855,8 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
             locked_change = round(float((diff[zone] > 40).mean()), 3)
 
     region_px = float(region_m.sum())
-    f_base, f_var = features(base, geo), features(al_img, geo)
+    hue = iris_hue(base, geo)
+    f_base, f_var = features(base, geo, hue), features(al_img, geo, hue)
     metrics = {
         "align_error": round(alignment.error, 1),
         "scale": round(alignment.scale, 3),
@@ -787,6 +864,7 @@ def transplant(base: Image.Image, variant: Image.Image, geo: FaceGeometry, regio
         "scale_at_limit": alignment.at_limit,
         "change_ratio": round(float((region_m * changed).sum() / max(region_px, 1)), 3),
         "mouth_offset_px": round(mouth_offset, 1),
+        "nose_offset_px": nose_dy,
         "tone_shift": round(float(np.abs(tone).max()), 1),
         "leak": round(leak, 3),
         "eye_open_ratio": round(f_var["eye_open"] / max(f_base["eye_open"], 1e-3), 2),

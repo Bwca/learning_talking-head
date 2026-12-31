@@ -50,6 +50,8 @@ main {
   transform-origin: 50% 100%;
 }
 .sprite-rig img { position: absolute; display: block; user-select: none; }
+.sprite-irises { position: absolute; mask-size: 100% 100%; -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
 
 #debug {
   position: absolute;

@@ -6,8 +6,11 @@ avatar's persona lines, and the mouth test's example words (at its slow speed). 
 becomes a WAV plus the cues /api/say would have returned, made by the server's own code,
 so the timing is the same as live.
 
+Every line is rendered in each voice an avatar offers ("voices" in its avatar.json),
+and in the server's default voice.
+
 Output, in web/demo/ (committed, so the Pages build needs no Python or voice):
-  lines.json      [{text, speed, duration, file, cues}]
+  lines.json      [{text, speed, voice, default, duration, file, cues}]
   visemes.json    what GET /api/visemes returns, for the mouth test
   audio/NN.wav
 
@@ -26,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from server.app import SayRequest, say, visemes  # noqa: E402  (loads the voice)
+from server.app import VOICE, SayRequest, say, visemes  # noqa: E402  (loads the voice)
 
 WEB = ROOT / "web"
 OUT = WEB / "demo"
@@ -45,9 +48,11 @@ def mouth_test() -> tuple[list[str], float]:
 def main() -> None:
     default = json.loads((WEB / "default-lines.json").read_text())
     wanted: list[tuple[str, float]] = [(t, 1.0) for t in default["lines"] + default.get("expressive", [])]
+    voices = [VOICE]
     for name in json.loads((WEB / "sprites" / "index.json").read_text()):
-        persona = json.loads((WEB / "sprites" / name / "manifest.json").read_text()).get("persona") or {}
-        wanted += [(t, 1.0) for t in persona.get("lines", [])]
+        manifest = json.loads((WEB / "sprites" / name / "manifest.json").read_text())
+        wanted += [(t, 1.0) for t in (manifest.get("persona") or {}).get("lines", [])]
+        voices += [v for v in (manifest.get("voices") or {}).values() if v not in voices]
     words, slow = mouth_test()
     wanted += [(w, slow) for w in words]
 
@@ -55,15 +60,17 @@ def main() -> None:
     for old in (OUT / "audio").glob("*.wav"):
         old.unlink()
     lines, seen = [], set()
-    for text, speed in wanted:
-        if (text, speed) in seen:
-            continue
-        seen.add((text, speed))
-        r = say(SayRequest(text=text, speed=speed))
-        file = f"audio/{len(lines):02d}.wav"
-        (OUT / file).write_bytes(base64.b64decode(r["audio"]))
-        lines.append({"text": text, "speed": speed, "duration": r["duration"], "file": file, "cues": r["cues"]})
-        print(f"{file}  {r['duration']:5.2f}s  {speed}x  {text[:60]}")
+    for voice in voices:
+        for text, speed in wanted:
+            if (text, speed, voice) in seen:
+                continue
+            seen.add((text, speed, voice))
+            r = say(SayRequest(text=text, speed=speed, voice=voice))
+            file = f"audio/{len(lines):02d}.wav"
+            (OUT / file).write_bytes(base64.b64decode(r["audio"]))
+            lines.append({"text": text, "speed": speed, "voice": voice, "default": voice == VOICE,
+                          "duration": r["duration"], "file": file, "cues": r["cues"]})
+            print(f"{file}  {r['duration']:5.2f}s  {speed}x  {voice}  {text[:50]}")
     (OUT / "lines.json").write_text(json.dumps(lines, ensure_ascii=False, separators=(",", ":")) + "\n")
     (OUT / "visemes.json").write_text(json.dumps(visemes(), ensure_ascii=False, indent=1) + "\n")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())

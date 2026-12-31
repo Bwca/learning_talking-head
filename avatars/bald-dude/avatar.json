@@ -2,6 +2,7 @@
   "name": "bald-dude",
   "base": "neutral.jpeg",
   "landmarks": {"eye_left": [323, 257], "eye_right": [439, 256], "mouth": [383, 373]},
+  "voices": {"male": "en_US-norman-medium"},
   "roles": {
     "mouth_B": {
       "file": "mouth_B.png",

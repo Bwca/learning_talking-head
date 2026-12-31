@@ -128,14 +128,18 @@ test("imagePrompt removes sounds and quoted words that image models would draw a
 test("madeLayers: layers the build made, with how", async () => {
   const { madeLayers } = await import("../src/avatar/orchestrator.js");
   const built = {
-    layers: ["mouth_C", "mouth_H", "brows_up"],
+    layers: ["mouth_C", "mouth_H", "brow_l", "brow_r", "brows_bare", "iris_l", "iris_r", "white_eyes_empty"],
     roles: {
       mouth_C: { ok: true, problems: [] },
       mouth_H: { ok: true, problems: [{ level: "info", code: "auto", message: "made from mouth_C" }] },
+      // sets a value, makes no layer of its own
       brows_up: { ok: true, problems: [{ level: "info", code: "auto", message: "default lift" }] },
+      brows: { ok: true, made: ["brow_l", "brow_r", "brows_bare"], problems: [{ level: "info", code: "auto", message: "brows move" }] },
       eyes_half: { ok: false, problems: [{ level: "info", code: "auto", message: "not built" }] },
+      // not a layer itself: the layers it made are listed
+      gaze: { ok: true, made: ["iris_l", "iris_r", "white_eyes_empty"], problems: [{ level: "info", code: "auto", message: "irises move" }] },
     },
   };
-  assert.deepEqual(madeLayers(built), { mouth_H: "made from mouth_C", brows_up: "default lift" });
+  assert.deepEqual(madeLayers(built), { mouth_H: "made from mouth_C", brows: "brows move", gaze: "irises move" });
   assert.deepEqual(madeLayers(undefined), {});
 });

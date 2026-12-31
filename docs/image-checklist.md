@@ -5,6 +5,9 @@ easy for the pipeline. The mouth shapes follow the reference in
 [mouth-shapes.md](mouth-shapes.md), after Rhubarb Lip Sync's
 [illustrated chart](https://github.com/DanielSWolf/rhubarb-lip-sync#mouth-shapes).
 
+A layered set (parts supplied whole: irises, brows, a face without them) is an
+experiment with its own list and prompts: [layered-avatar.md](layered-avatar.md).
+
 ## Rules for every image
 
 The pipeline aligns each image to the base and copies only the mouth, the eyes or the
@@ -83,7 +86,13 @@ extension; spaces are fine but underscores are safer).
 
 | file | what it shows | used for |
 |---|---|---|
-| `brows_up.png` | Not needed: the pipeline makes it by moving the base's own brows up. An image of brows **raised** only sets how far. | questions |
+| `eyes_empty.png` | **Plain white eyeballs**: no iris, no pupil, no highlights. Eyelids and lashes unchanged. Easiest as an edit of the base: paint the irises white in GIMP or Krita, or mask them in an image editor with "plain white eyeballs, no iris or pupil, eyelids and lashes unchanged". | **moving eyes**: the irises are cut from the base and slide inside it. Without it the eyes stay still. |
+| `eyes_wide.png` | Like `eyes_empty`, but the eyes **opened wide**. Brows unchanged. | the "surprised" recipe: wide eyes with moving irises. |
+| `eyes_squint.png` | Like `eyes_empty`, but the eyes **narrowed**. Best with **no brows** at all (start from `no_brows`): editors tend to draw lowered brows onto the lids, and those can't be told from lid shading (`female`'s first was skipped for it). | the "angry" recipe: narrowed eyes with moving irises (they rest lower in it, the pupils in the slit). |
+| `eyes_smile.png` | Eyes **closed in a happy upward curve** (^^), no brows. | the "laugh" recipe |
+| `mouth_smile.png`, `mouth_laugh.png`, `mouth_frown.png`, `mouth_o.png` | Mood mouths: a closed smile, an open laughing smile with upper teeth, corners turned down, a small round "oh". Only the mouth changes; keep the nose where it is. | shown while silent by the recipes (smile, laugh, sad and angry, surprised), so expressions need no whole-face image |
+| `no_brows.png` | **No eyebrows**: plain skin where the brows were; hair, eyes and everything else unchanged. Easiest as an edit of the base (mask the brows: "no eyebrows, plain skin"). Worth it when hair crosses the brows: without it skin is painted in, and that can't know what's under a strand. | **moving brows**: the base's brows are drawn on it, raised and turned by the page. |
+| `brows_up.png` | Not needed: the page moves the base's own brows. An image of brows **raised** only sets how far. | questions |
 | `expr_smile.png` | Friendly smile, closed or slightly open mouth, happy eyes. | "thank you", "welcome"... |
 | `expr_sad.png` | Sad, sympathetic: brows tilted up in the middle. | "sadly", "sorry"... |
 | `expr_surprised.png` | Pleasantly surprised: brows raised, small open mouth. | "Oh!", "impressive"... |

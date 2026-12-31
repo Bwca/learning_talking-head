@@ -68,7 +68,9 @@ export function madeLayers(built) {
   const out = {};
   for (const [role, r] of Object.entries(built?.roles ?? {})) {
     const note = (/** @type {any} */ (r).problems ?? []).find((/** @type {any} */ p) => p.code === "auto");
-    if (note && built.layers?.includes(role)) out[role] = note.message;
+    // a role's own layer, or (gaze) the layers an entry says it made
+    const made = /** @type {any} */ (r).made ?? [role];
+    if (note && made.some((/** @type {string} */ l) => built.layers?.includes(l))) out[role] = note.message;
   }
   return out;
 }

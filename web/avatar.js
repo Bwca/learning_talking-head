@@ -23,8 +23,9 @@ export class Avatar {
     this.exprW = {};
     this.renderer = null; // the SpriteRenderer that draws the state; nothing is drawn without one
     this.state = {
-      brow: 0, level: 0,
+      brow: 0, browTilt: 0, browSide: 0, browSideT: 0, level: 0,
       gazeX: 0, gazeY: 0, gazeTX: 0, gazeTY: 0, nextGaze: 0,
+      gesture: null, nextGesture: 6,
       blinkStart: -1, nextBlink: 1.5, doubleBlink: false,
       speakAmt: 0,
     };
@@ -124,7 +125,12 @@ export class Avatar {
         dbg = `${cue.viseme}  ${cue.ph}`;
       }
       for (const q of this.speech.questions) {
-        if (st > q.start + (q.end - q.start) * 0.45 && st < q.end + 0.4) browTarget = 1;
+        if (st > q.start + (q.end - q.start) * 0.45 && st < q.end + 0.4) {
+          browTarget = 1;
+          // each question picks how lopsided its raise is: mostly even, now and then one brow
+          if (q.side === undefined) q.side = Math.random() < 0.35 ? rand(-0.5, 0.5) : 0;
+          s.browSideT = q.side;
+        }
       }
     }
     if (this.expression && !(this.expression in this.exprW)) this.exprW[this.expression] = 0;
@@ -135,7 +141,13 @@ export class Avatar {
     if (this.debug) this.debug.textContent = dbg || '·';
 
     // ---- brows: up on questions, a little with loudness ----
-    s.brow = approach(s.brow, browTarget + s.level * 0.25 * s.speakAmt, 6, dt);
+    // (the sprite set moves its brows by code: raise, tilt of the inner ends, one side more)
+    if (!browTarget) s.browSideT = 0;
+    let tiltT = 0;
+    if (this.browHold) [browTarget, tiltT, s.browSideT] = this.browHold; // ?brows=raise,tilt,side
+    s.brow = approach(s.brow, browTarget + (this.browHold ? 0 : s.level * 0.25 * s.speakAmt), 6, dt);
+    s.browTilt = approach(s.browTilt, tiltT, 6, dt);
+    s.browSide = approach(s.browSide, s.browSideT, 4, dt);
 
     // ---- blinking ----
     if (s.blinkStart < 0 && t >= s.nextBlink) {
@@ -155,8 +167,31 @@ export class Avatar {
       }
     }
 
-    // ---- gaze (saccades) ----
-    if (t >= s.nextGaze) {
+    // ---- gaze (saccades, and now and then an idle eye gesture) ----
+    // Idle, the eyes now and then do something on purpose rather than drift: a glance
+    // aside, a look around the room, a look up as if thinking, a glance down. Each is a
+    // list of [x, y, seconds] holds; the saccades wait while one plays.
+    const idle = !this.speech && !this.expression && !this.gazeHold;
+    if (!idle) s.gesture = null;
+    else if (!s.gesture && t >= s.nextGesture) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const gestures = [
+        [[0.85 * side, 0.05, 0.55], [0, 0, 0.3]],                          // glance aside
+        [[-0.75, -0.1, 0.8], [0.75, -0.1, 0.9], [0, 0, 0.3]],              // look around
+        [[0.5 * side, -0.75, 1.4], [0.15 * side, -0.2, 0.4]],              // look up, thinking
+        [[0.2 * side, 0.65, 0.9], [0, 0, 0.3]],                            // glance down
+      ];
+      s.gesture = { steps: gestures[Math.floor(Math.random() * gestures.length)], i: 0, until: t };
+      s.gesture.until = t + s.gesture.steps[0][2];
+    }
+    if (s.gesture) {
+      const g = s.gesture;
+      [s.gazeTX, s.gazeTY] = g.steps[g.i];
+      if (t >= g.until) {
+        if (++g.i < g.steps.length) g.until = t + g.steps[g.i][2];
+        else { s.gesture = null; s.nextGesture = t + rand(7, 16); s.nextGaze = t + rand(0.8, 2); }
+      }
+    } else if (t >= s.nextGaze) {
       if (this.speech) {
         // Mostly hold eye contact, occasionally glance away as if thinking.
         const away = Math.random() < 0.2;
@@ -169,6 +204,7 @@ export class Avatar {
         s.nextGaze = t + rand(0.8, 3.2);
       }
     }
+    if (this.gazeHold) [s.gazeTX, s.gazeTY] = this.gazeHold; // ?gaze=x,y holds it, for tuning
     s.gazeX = approach(s.gazeX, s.gazeTX, 35, dt);
     s.gazeY = approach(s.gazeY, s.gazeTY, 35, dt);
 
@@ -179,7 +215,8 @@ export class Avatar {
     const hx = noise(t * 0.7, 5) * 2 * amp + s.gazeX * 2;
     const hy = breath * 1.2 + noise(t, 9) * 1.2 * amp + s.level * 3 * s.speakAmt - s.brow * 1.2;
     this.renderer?.render({ visW: this.visW, expr: this.exprW, speaking: !!this.speech, blink, brow: s.brow,
-      level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy });
+      browTilt: s.browTilt, browSide: s.browSide,
+      level: s.level, speakAmt: s.speakAmt, breath, roll, hx, hy, gazeX: s.gazeX, gazeY: s.gazeY });
     requestAnimationFrame(this.frame);
   };
 }

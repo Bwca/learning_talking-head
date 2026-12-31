@@ -159,7 +159,8 @@ results instead of images:
    Images named after another role (`expr_surprised.jpg`, `mouth_D.jpg`) are left to
    that role.
 5. Expressions and raised brows need a file name hint ("grin.png", "sad.jpg"),
-   because rules can't tell a smile from a frown.
+   because rules can't tell a smile from a frown. So does `no_brows` ("no_brows.jpg",
+   "browless.png"); its check then rejects an image that still shows brows.
 
 On the elf images (removed on 2026-12-23), the rules provider reproduced the hand-picked set. With all files
 renamed to `img00.jpeg` … `img17.jpeg`, it still filled all eight mouth and eye roles
