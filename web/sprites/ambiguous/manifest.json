@@ -69,10 +69,10 @@
     },
     "eyes_wide": {
       "file": "eyes_wide.png",
-      "x": 226,
+      "x": 230,
       "y": 407,
-      "w": 566,
-      "h": 203
+      "w": 560,
+      "h": 202
     },
     "hair_front": {
       "file": "hair_front.png",
@@ -188,10 +188,10 @@
     },
     "white_eyes_wide": {
       "file": "white_eyes_wide.png",
-      "x": 288,
-      "y": 450,
-      "w": 439,
-      "h": 117
+      "x": 292,
+      "y": 449,
+      "w": 432,
+      "h": 118
     }
   },
   "noBlink": [],
@@ -209,8 +209,8 @@
       "eyes_wide": {
         "mask": "white_eyes_wide",
         "range": {
-          "left": 13.8,
-          "right": 14.8,
+          "left": 11.2,
+          "right": 12.9,
           "up": 14.3,
           "down": 3.6
         }
