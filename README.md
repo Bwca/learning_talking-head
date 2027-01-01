@@ -22,16 +22,41 @@ Page parameters: `?avatar=NAME` picks a sprite set, `?expr=NAME` an expression, 
 `?pose=D` freezes the mouth on one shape, `?gaze=X,Y` holds the eyes looking one way
 (each −1 to 1; X right, Y down), and `?brows=R,T,S` holds the brows (each −1 to 1: raised,
 inner ends up, the right one higher), all handy for tuning. `?faces=images` shows the
-expression images even where moving parts could make the expression, and
-`?browhair=over|under` puts a layered set's brows over or under its hair, to compare.
+expression images even where moving parts could make the expression,
+`?browhair=over|under` puts a layered set's brows over or under its hair, to compare, and
+`?speech=page|clips` (without the server) makes every line in the browser or uses the
+pre-rendered clips where there are some.
 
-### Static demo (GitHub Pages)
+### Static demo (GitHub Pages): Piper in the browser
 
-Without the server, the page runs as a **demo**: it plays speech pre-rendered by
-`scripts/build_demo.py` into `web/demo/` (the default and expressive lines, each avatar's
-persona lines, and the mouth test's words, in every voice an avatar offers), greys out the text box and the speed slider,
-and says why. Everything else (the animation, avatars, expressions, the mouth test) works
-as live. The page decides by asking for `/api/visemes`: no answer, demo.
+Without the server, the page still says **anything you type**: it runs Piper itself
+(`web/tts.js`). The lines it offers play instantly from speech pre-rendered by
+`scripts/build_demo.py` into `web/demo/` (the default and expressive lines, each
+avatar's persona lines, and the mouth test's words, in every voice an avatar offers).
+Everything else (the animation, avatars, expressions, the mouth test) works as live.
+The page decides by asking for itself (a HEAD request): the server marks its responses with an `X-Talking-Head` header, a static host doesn't.
+
+- **How**: the steps of `server/app.py`, ported. eSpeak NG, compiled to WebAssembly
+  (`web/vendor/phonemizer/`), turns the text into phonemes clause by clause; Piper's id
+  map turns them into ids; the voice model runs in ONNX Runtime Web (`web/vendor/ort/`,
+  in a worker, so the face keeps moving). The model is patched in memory, as Piper's
+  `include_alignments` does (one more graph output, added to the protobuf bytes), so it
+  also gives each phoneme's length: the same exact lip-sync timings as the server.
+  `web/cues.js` turns them into cues with the server's own tables (`demo/visemes.json`).
+  `tests/test_browser_tts.py` checks both give the same phonemes and, with the sampling
+  noise off, the same cues.
+- **The voice** is downloaded from Piper's voice repository on Hugging Face the first
+  time (63 MB; at 114 MB, over GitHub's file limit, it couldn't be committed anyway) and
+  kept in the browser's cache. On the dev VM: about 5 s to load, then speech three to
+  four times faster than it plays (one thread; GitHub Pages can't enable threads).
+- **Medium voices**: the default `en_US-ljspeech-high` took twice as long as it speaks
+  in the page, so the page runs `en_US-ljspeech-medium`, the same speaker (public
+  domain). Norman is a medium voice already. `BROWSER_VOICES` in `server/app.py` maps
+  them, and the medium voice has its own cue lead (53 ms, `CUE_LEADS`).
+- **Speech** (shown only without the server) switches between the pre-rendered clips
+  (the default; anything without a clip is still made in the page) and **in the browser**,
+  every line made in the page, to compare; `?speech=page` sets it.
+- Without WebAssembly, the page falls back to the pre-rendered lines only.
 
 - GitHub Pages serves the repository from the `master` branch, so the demo is at
   https://bwca.github.io/learning_talking-head/web/ (`?avatar=female`, `?avatar=bald-dude`,
@@ -40,6 +65,8 @@ as live. The page decides by asking for `/api/visemes`: no answer, demo.
 - Re-render after changing the voice, the cue code, a persona, `web/default-lines.json`
   or the mouth test's words: `.venv/bin/python scripts/build_demo.py` (about 7 MB of
   WAV for two voices; WAV rather than MP3, whose encoder padding would shift the lip sync).
+  After changing only the cue tables, a cue lead or `BROWSER_VOICES`: `--tables`, which
+  rewrites `visemes.json` and `voices.json` and leaves the clips alone.
 - Try it locally without the server: `cd web && python3 -m http.server 8090`.
 - Piper samples randomly, so live speech differs slightly every time (about ±0.1 s per
   sentence); each demo clip is one such take.
@@ -85,7 +112,7 @@ browser ─► Web Audio playback + animation state from the cues (web/avatar.js
 |---|---|
 | `POST /api/say` `{"text", "speed", "voice"?}` | speech: `text` up to 1000 characters, `speed` 0.5–2.0 (default 1), `voice` a Piper voice in `voices/` (default `VOICE`). Returns `{text, voice, duration, cues: [{start, end, viseme, ph}], audio, synth_ms}`; `audio` is a base64 WAV, times are in seconds. |
 | `GET /api/voices` | the installed voices and the default: `{voices, default}` |
-| `GET /api/visemes` | the phoneme-to-shape mapping speech uses: `{map, neutral, softer}` (for the Mouth test) |
+| `GET /api/visemes` | the phoneme-to-shape mapping speech uses: `{map, neutral, softer, vowel_shapes, rest, merge_next, merge_prev}` (for the Mouth test, and the page's own cues) |
 | `GET /api/studio/avatars` | the folders in `avatars/` that have an `avatar.json` |
 | `GET /api/studio/{folder}` | that folder's `avatar.json`, plus its image files |
 | `GET /api/studio/{folder}/image/{file}` | one of its images |
@@ -209,15 +236,17 @@ FLUX.1-schnell generated all six mouths of `elf-gen`. The current sets were buil
 ```
 server/        FastAPI app: speech and cues (app.py, visemes.py), studio API (studio.py)
 web/           the page (index.html, main.js, avatar.js, sprite-renderer.js, mouth-test.js,
-               default-lines.json), studio.html, guide/ (slides),
-               sprites/ (built avatars + index.json), demo/ (pre-rendered speech)
+               tts.js and cues.js (Piper in the page), default-lines.json), studio.html,
+               guide/ (slides), sprites/ (built avatars + index.json), demo/ (pre-rendered
+               speech), vendor/ (ONNX Runtime Web, eSpeak NG in WebAssembly)
 avatars/       one folder per image set: source images, avatar.json, agent-runs.jsonl
 avatarkit/     image pipeline, python -m avatarkit (docs/avatar-pipeline.md)
 agent/         the avatar agent, Node.js (docs/agent.md)
 scripts/       setup.sh, run.sh, check_sync.py, build_demo.py (the static demo's speech),
                inpaint_crop.py and vision-server.sh (the agent's image generator and vision model)
 tests/         Python tests: visemes, checks, brows (moving ones too), eyes, tongue and teeth, gaze,
-               layered sets, alignment helpers (imaging)
+               layered sets, alignment helpers (imaging), Piper in the page against the
+               server (tests/web/say.mjs; needs node and voices/en_US-ljspeech-medium)
 ```
 
 Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --test`.
@@ -241,6 +270,9 @@ Tests: `.venv/bin/python -m unittest discover tests` and `cd agent && node --tes
 | Voice `en_US-ljspeech-high` (LJ Speech dataset) | public domain data |
 | Voice `en_US-norman-medium` (LibriVox recordings) | public domain data |
 | onnx / onnxruntime | Apache-2.0 / MIT |
+| Voice `en_US-ljspeech-medium` (the page's, without the server; LJ Speech) | public domain data |
+| ONNX Runtime Web 1.31.1 (`web/vendor/ort/`) | MIT |
+| phonemizer.js 1.2.1 (`web/vendor/phonemizer/`) / eSpeak NG inside it | Apache-2.0 / GPL-3.0-or-later |
 | FastAPI / uvicorn | MIT / BSD-3 |
 | Pillow (sprite tooling) | MIT-CMU |
 | numpy (sprite tooling) | BSD-3-Clause |

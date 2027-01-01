@@ -22,11 +22,21 @@ if (browParam) {
 const browHair = new URLSearchParams(location.search).get('browhair');
 if (browHair === 'over' || browHair === 'under') SpriteRenderer.browHair = browHair;
 
-// Live: the server synthesises any text. Demo (a static copy, e.g. GitHub Pages): no
-// server, so the page plays speech pre-rendered by scripts/build_demo.py (web/demo/),
-// and only those sentences can be said.
-const live = await fetch('/api/visemes').then((r) => r.ok && r.headers.get('content-type')?.includes('json')).catch(() => false);
-const demo = live ? null : await fetch('demo/lines.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+// Live: the server synthesises any text. Without it (a static copy, e.g. GitHub Pages)
+// the page plays speech pre-rendered by scripts/build_demo.py (web/demo/) for the lines
+// it offers, and runs Piper itself for anything else (tts.js: the voice is downloaded
+// the first time). demo/voices.json says which voice to run for each of the server's
+// and its cue lead; demo/visemes.json holds the server's cue tables. The server marks
+// every response (X-Talking-Head); asking for the page itself works on any host, where
+// asking for an API answered 404 on a static one.
+const live = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' })
+  .then((r) => r.headers.get('x-talking-head') === 'server').catch(() => false);
+const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const demo = live ? null : await getJson('demo/lines.json');
+const browserVoices = live ? null : await getJson('demo/voices.json');
+const tables = browserVoices ? await getJson('demo/visemes.json') : null;
+const tts = browserVoices && tables ? await import('./tts.js').catch(() => null) : null;
+const inPage = !!tts?.supported();
 // (a clip names its voice; `default` marks the server's default voice, used for avatars
 // that name none)
 const clipFor = (text, speed, voice) =>
@@ -52,11 +62,49 @@ function showPersona(persona) {
   $('text').value = lines[0] || '';
 }
 
+// Without the server, a choice: the pre-rendered clips where there's one (instant), or
+// every line made in the page (?speech=page).
+const speechParam = new URLSearchParams(location.search).get('speech');
+if (!live && inPage && demo) {
+  $('speech-select').parentElement.hidden = false;
+  if (speechParam === 'page' || speechParam === 'clips') $('speech-select').value = speechParam;
+  $('speech-select').onchange = () => {
+    const url = new URL(location);
+    url.searchParams.set('speech', $('speech-select').value);
+    history.replaceState(null, '', url);
+  };
+}
+const useClips = () => !inPage || $('speech-select').value !== 'page';
+
 if (!live) {
   $('demo-note').hidden = false;
-  $('text').readOnly = true;
-  $('speed').disabled = true;
-  if (!demo) $('demo-note').textContent = 'No speech server and no pre-rendered speech (web/demo/) found: run scripts/run.sh.';
+  if (!inPage) {
+    // only the pre-rendered lines
+    $('demo-note-any').hidden = true;
+    $('demo-note-fixed').hidden = false;
+    $('text').readOnly = true;
+    $('speed').disabled = true;
+  }
+  if (!demo && !inPage) $('demo-note').textContent = 'No speech server and no pre-rendered speech (web/demo/) found: run scripts/run.sh.';
+}
+
+// Speech made in the page: the voice the page runs for the chosen one (a smaller one of
+// the same speaker where the server's is too slow there), downloaded once.
+async function sayInPage(text, speed) {
+  const want = currentVoice() || browserVoices.default;
+  const v = browserVoices.voices[want] || { browser: want, lead: browserVoices.lead };
+  const t0 = performance.now();
+  const first = !(await tts.isCached(v.browser));
+  if (first) $('status').textContent = 'Downloading the voice (once; the browser keeps it)…';
+  const voice = await tts.loadVoice(v.browser, (done, total) => {
+    $('status').textContent = `Downloading the voice (once; the browser keeps it): ${(done / 1e6).toFixed(0)}` +
+      (total ? ` / ${(total / 1e6).toFixed(0)} MB` : ' MB');
+  });
+  $('status').textContent = 'Synthesising in the page…';
+  const tSynth = performance.now();
+  const r = await voice.say(text, { speed, tables, lead: v.lead });
+  return { data: { duration: r.duration, cues: r.cues, synth_ms: Math.round(performance.now() - tSynth),
+    load_ms: first ? Math.round(tSynth - t0) : 0 }, wav: r.wav };
 }
 
 $('show-debug').onchange = (e) => {
@@ -92,13 +140,17 @@ async function speak(text = $('text').value.trim(), opts = {}) {
       data = await res.json();
       wav = b64ToBytes(data.audio);
       $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised in ${data.synth_ms} ms)`;
-    } else {
-      data = clipFor(text, speed, currentVoice());
-      if (!data) throw new Error('this demo can only say its pre-rendered lines');
+    } else if (useClips() && (data = clipFor(text, speed, currentVoice()))) {
       const res = await fetch('demo/' + data.file);
       if (!res.ok) throw new Error(`${res.status} demo/${data.file}`);
       wav = await res.arrayBuffer();
       $('status').textContent = `Speaking (${data.duration.toFixed(1)}s, pre-rendered)`;
+    } else if (inPage) {
+      ({ data, wav } = await sayInPage(text, speed));
+      $('status').textContent = `Speaking at ${speed.toFixed(2)}× (${data.duration.toFixed(1)}s audio, synthesised ` +
+        `in the page in ${data.synth_ms} ms${data.load_ms ? `, the voice loaded in ${(data.load_ms / 1000).toFixed(1)} s` : ''})`;
+    } else {
+      throw new Error('this demo can only say its pre-rendered lines');
     }
     $('speak').disabled = false;
     mouthTest.showCues(data.cues, opts.expect);
