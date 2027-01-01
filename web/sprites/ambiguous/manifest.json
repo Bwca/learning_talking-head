@@ -76,9 +76,9 @@
     },
     "hair_front": {
       "file": "hair_front.png",
-      "x": 52,
+      "x": 66,
       "y": 0,
-      "w": 906,
+      "w": 890,
       "h": 1024
     },
     "iris_l": {

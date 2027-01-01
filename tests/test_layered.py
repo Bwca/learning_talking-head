@@ -98,6 +98,28 @@ class Landmarks_(unittest.TestCase):
             self.assertLess(abs((x0 + x1) / 2 - cx), 2)
             self.assertLess(abs((y0 + y1) / 2 - 225), 2)
 
+    def test_ears_beside_the_eyes_behind_their_line(self):
+        face, _ = self.face()
+        yy, xx = np.mgrid[0:400, 0:400]
+        lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))
+        head = np.sqrt(((xx - 200) / 120) ** 2 + ((yy - 200) / 160) ** 2)
+        for cx in (72, 328):
+            ear = ((xx - cx) / 16) ** 2 + ((yy - 200) / 26) ** 2 <= 1
+            face[ear & (head > 1)] = SKIN
+            face[ear & (np.abs(head - 1) < 0.025)] = (40, 30, 30)      # the line closing it off
+        m = layered.ears(face, lm)
+        for cx, side in ((72, xx < 200), (328, xx >= 200)):
+            ys, xs = np.nonzero(m & side)
+            self.assertGreater(len(xs), 100)
+            self.assertLess(abs(xs.mean() - cx), 6)
+            self.assertLess(abs(ys.mean() - 200), 6)
+        self.assertFalse(m[180, 150] or m[270, 200])                    # not the face
+
+    def test_no_ears_no_mask(self):
+        face, _ = self.face()
+        lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))
+        self.assertEqual(layered.ears(face, lm).sum(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
