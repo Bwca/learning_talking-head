@@ -124,6 +124,18 @@ class Landmarks_(unittest.TestCase):
         self.assertGreater(out[120, 200], 0.95)     # the forehead: bangs stay
         self.assertGreater(out[250, 30], 0.95)      # beside the head
 
+    def test_irises_on_a_magenta_background(self):
+        face, _ = self.face()
+        face[np.all(face == CREAM, axis=2)] = (255, 0, 200)
+        yy, xx = np.mgrid[0:400, 0:400]
+        for ex in (150, 250):
+            face[((xx - ex) / 10) ** 2 + ((yy - 180) / 10) ** 2 <= 1] = (140, 70, 30)
+        band = np.ones((400, 400), bool)
+        c = layered.iris_centres(face, band)
+        self.assertEqual(len(c), 2)
+        self.assertLess(abs(c[0][0] - 150), 1.5)
+        self.assertLess(abs(c[1][0] - 250), 1.5)
+
     def test_no_ears_no_mask(self):
         face, _ = self.face()
         lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))

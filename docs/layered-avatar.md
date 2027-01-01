@@ -144,7 +144,8 @@ under the mouths, whose corners cross it in a smile.
   blueprint's (clipped to its outline), ears covered where the blueprint shows them (the
   ears are taken from `neutral_hair`; the notes say "ears taken from the hair
   blueprint") and front hair over the cheeks and jaw line (taken off the face below the
-  eyes, so side locks hanging over the cheeks can't be kept).
+  eyes, so side locks hanging over the cheeks can't be kept). The hair blueprint's background can be
+  any flat colour (light or magenta).
 
 Notes:
 

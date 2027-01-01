@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 7   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 9   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -152,9 +152,9 @@ def similarity(img: np.ndarray, s: float, tx: float, ty: float, shape, resample=
 
 def iris_centres(img: np.ndarray, region: np.ndarray) -> list[tuple[float, float]]:
     """Centres of the two irises a face shows: its two biggest saturated, darker
-    blobs inside `region`."""
+    blobs inside `region`, on the figure (a saturated background, as magenta, is neither)."""
     lum = img.mean(axis=2)
-    m = region & (_sat(img) > 0.3) & (lum < 200)
+    m = region & silhouette(img) & (_sat(img) > 0.3) & (lum < 200)
     return [(float(c[:, 1].mean()), float(c[:, 0].mean())) for c in blobs(m, 300)]
 
 
@@ -498,16 +498,19 @@ def assemble(cfg: AvatarConfig) -> dict:
         if frame is not None:
             s, tx, ty = frame
             nh_on = similarity(nh, s, tx, ty, nh.shape)
-            hair_target = silhouette(nh_on) & ~silhouette(face)
+            # its figure found before it's moved: scaled down, the moved image has an
+            # empty margin, which cuts its background off from the border
+            nh_fig = similarity(silhouette(nh).astype(np.float32), s, tx, ty, nh.shape[:2]) > 0.5
+            hair_target = nh_fig & ~silhouette(face)
             body = silhouette(face)
             # nothing of the hair outside the blueprint's hair (grown a little): generated
             # parts drew it wider, a second outline beside the first
             k = geo.k
-            outline = _grown(silhouette(nh_on), 12 * k, 3 * k)
+            outline = _grown(nh_fig, 12 * k, 3 * k)
             hb = load(cfg, "hair_back", size)
             if hb is not None:
                 rgb, a = key_out(hb)
-                fs, fx, fy = fit_to(a, hair_target, ~silhouette(nh_on))
+                fs, fx, fy = fit_to(a, hair_target, ~nh_fig)
                 rgb, a = similarity(rgb, fs, fx, fy, rgb.shape), np.clip(similarity(a, fs, fx, fy, a.shape), 0, 1)
                 a = a * outline
                 bgc = background(face)
