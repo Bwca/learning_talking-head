@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 9   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 10   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -503,10 +503,19 @@ def assemble(cfg: AvatarConfig) -> dict:
             nh_fig = similarity(silhouette(nh).astype(np.float32), s, tx, ty, nh.shape[:2]) > 0.5
             hair_target = nh_fig & ~silhouette(face)
             body = silhouette(face)
-            # nothing of the hair outside the blueprint's hair (grown a little): generated
-            # parts drew it wider, a second outline beside the first
             k = geo.k
-            outline = _grown(nh_fig, 12 * k, 3 * k)
+            hf = load(cfg, "hair_front", size)
+            front_a = np.zeros(nh_fig.shape, np.float32)
+            if hf is not None:
+                frgb, front_a = key_out(hf)
+                # drawn on the hair blueprint: the same similarity
+                frgb = similarity(frgb, s, tx, ty, frgb.shape)
+                front_a = np.clip(similarity(front_a, s, tx, ty, front_a.shape), 0, 1)
+            # nothing of hair_back outside the blueprint's hair and hair_front (grown a
+            # little): it came out wider, a second outline beside the front's. hair_front
+            # itself isn't clipped: its curls reach out past the blueprint's, and cut
+            # there they faded out
+            outline = np.maximum(_grown(nh_fig, 12 * k, 3 * k), _grown(front_a > 0.5, 4 * k, 2 * k))
             hb = load(cfg, "hair_back", size)
             if hb is not None:
                 rgb, a = key_out(hb)
@@ -519,12 +528,8 @@ def assemble(cfg: AvatarConfig) -> dict:
                                 np.float32)[..., None] / 255
                 base = back * (1 - bm) + bald * bm
                 notes.append(f"hair_back fitted: scale {fs:.2f}")
-            hf = load(cfg, "hair_front", size)
             if hf is not None:
-                rgb, a = key_out(hf)
-                # drawn on the hair blueprint: the same similarity
-                rgb, a = similarity(rgb, s, tx, ty, rgb.shape), np.clip(similarity(a, s, tx, ty, a.shape), 0, 1)
-                a = a * outline
+                rgb, a = frgb, front_a
                 a = show_face(a, neutral, lm, notes)
                 rgb, a = show_ears(rgb, a, nh_on, bald, neutral, lm, notes)
                 front = np.zeros((*a.shape, 4), np.float32)

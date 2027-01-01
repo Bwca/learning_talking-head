@@ -140,8 +140,8 @@ under the mouths, whose corners cross it in a smile.
 - Row 25's hidden part (behind the head) only shows when the hair moves against the
   head (sway, turns). For a still back it can be left as it comes.
 - `hair_front` laid over the bald face should match `neutral_hair`: that's the hair's
-  check. Three differences the build fixes by itself: hair drawn wider than the
-  blueprint's (clipped to its outline), ears covered where the blueprint shows them (the
+  check. Three differences the build fixes by itself: back hair drawn wider than
+  the blueprint's (clipped to its outline and the front hair's), ears covered where the blueprint shows them (the
   ears are taken from `neutral_hair`; the notes say "ears taken from the hair
   blueprint") and front hair over the cheeks and jaw line (taken off the face below the
   eyes, so side locks hanging over the cheeks can't be kept). The hair blueprint's background can be
