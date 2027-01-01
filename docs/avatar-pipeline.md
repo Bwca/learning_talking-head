@@ -199,7 +199,10 @@ them together before anything else runs, cached in `.cache/avatars/<name>/layere
   closed off by the ear's line); where `hair_front` covers them, the front layer takes
   the hair blueprint's own pixels there, moved to the face's skin tone, soft-edged: the
   ear with the strands across it as the blueprint drew it. (The generator asked for only
-  the front hair drew it over the ears.)
+  the front hair drew it over the ears.) Below the eyes, `hair_front` is taken off the
+  face (inside its line work, and the line itself): the hair blueprint's face is
+  narrower, so front hair drawn beside its jaw lay over the face's cheeks and hid the
+  jaw line. The limit: hair the blueprint hangs over the cheeks goes too.
 - **The face put together**: `face` with the irises at rest inside its whites and the
   brows: the image every role image is aligned to and transplanted into (without hair:
   generated images are bald, and hair would throw off the alignment). The built base

@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 5   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 6   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -320,6 +320,18 @@ def _grown(mask: np.ndarray, px: float, blur: float = 0) -> np.ndarray:
     return np.asarray(im, np.float32) / 255
 
 
+def face_fill(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
+    """The face inside its line work: what a fill from below the eyes' middle reaches."""
+    k = FaceGeometry(lm).k
+    open_ = (neutral.mean(axis=2) > 120) & silhouette(neutral)
+    cx, cy = int(lm.mouth[0]), int((lm.eye_left[1] + lm.eye_right[1]) / 2 + 20 * k)
+    inside = np.zeros(open_.shape, bool)
+    for comp in _components(open_):
+        if ((comp[:, 0] == cy) & (np.abs(comp[:, 1] - cx) < 3)).any():
+            inside[comp[:, 0], comp[:, 1]] = True
+    return inside
+
+
 def ears(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
     """The ears of the (bald) face blueprint: the parts of the head beside the eyes that
     a fill from the face's middle doesn't reach (the ear's line work closes them off)."""
@@ -328,11 +340,7 @@ def ears(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
     body = silhouette(neutral)
     open_ = neutral.mean(axis=2) > 120          # not line work
     h, w = body.shape
-    cx, cy = int(lm.mouth[0]), int((lm.eye_left[1] + lm.eye_right[1]) / 2 + 20 * k)
-    inside = np.zeros((h, w), bool)
-    for comp in _components(open_ & body):
-        if ((comp[:, 0] == cy) & (np.abs(comp[:, 1] - cx) < 3)).any():
-            inside[comp[:, 0], comp[:, 1]] = True
+    inside = face_fill(neutral, lm)
     ey = (lm.eye_left[1] + lm.eye_right[1]) / 2
     band = np.zeros((h, w), bool)
     band[max(0, int(ey - 25 * k)):int(ey + 45 * k)] = True
@@ -342,6 +350,24 @@ def ears(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
     for c in sorted(found, key=len)[-2:]:
         out[c[:, 0], c[:, 1]] = True
     return (_grown(out, 2 * k) > 0.5) & body
+
+
+def show_face(a: np.ndarray, neutral: np.ndarray, lm: Landmarks, notes: list) -> np.ndarray:
+    """hair_front off the face below the eyes. The hair blueprint shows the jaw line with
+    the hair behind it, but its face is narrower than the face blueprint's: generated
+    front hair, drawn beside that narrower jaw, lay over the face's cheeks (and its jaw
+    line, traced in, as a line across the cheek). Inside the face's line work (and on
+    the line), from a little above the eyes' middle down, fading in over the eyes, the
+    front layer goes. Hair the blueprint hangs over the cheeks goes with it: a limit."""
+    k = FaceGeometry(lm).k
+    ey = (lm.eye_left[1] + lm.eye_right[1]) / 2
+    inside = _grown(face_fill(neutral, lm), 2.5 * k, k)
+    rows = np.clip((np.arange(a.shape[0], dtype=np.float32) - (ey - 10 * k)) / (20 * k), 0, 1)
+    cut = inside * rows[:, None]
+    covered = float((a * cut).sum())
+    if covered > 50 * k * k:
+        notes.append(f"hair_front taken off the face below the eyes ({int(covered)} px)")
+    return a * (1 - cut)
 
 
 def show_ears(rgb: np.ndarray, a: np.ndarray, nh_on: np.ndarray, bald: np.ndarray, neutral: np.ndarray,
@@ -492,6 +518,7 @@ def assemble(cfg: AvatarConfig) -> dict:
                 # drawn on the hair blueprint: the same similarity
                 rgb, a = similarity(rgb, s, tx, ty, rgb.shape), np.clip(similarity(a, s, tx, ty, a.shape), 0, 1)
                 a = a * outline
+                a = show_face(a, neutral, lm, notes)
                 rgb, a = show_ears(rgb, a, nh_on, bald, neutral, lm, notes)
                 front = np.zeros((*a.shape, 4), np.float32)
                 front[..., :3] = rgb

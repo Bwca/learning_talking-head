@@ -115,6 +115,15 @@ class Landmarks_(unittest.TestCase):
             self.assertLess(abs(ys.mean() - 200), 6)
         self.assertFalse(m[180, 150] or m[270, 200])                    # not the face
 
+    def test_front_hair_off_the_face_below_the_eyes(self):
+        face, _ = self.face()
+        lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))
+        a = np.ones((400, 400), np.float32)
+        out = layered.show_face(a, face, lm, [])
+        self.assertLess(out[250, 200], 0.05)        # the cheek, under the eyes
+        self.assertGreater(out[120, 200], 0.95)     # the forehead: bangs stay
+        self.assertGreater(out[250, 30], 0.95)      # beside the head
+
     def test_no_ears_no_mask(self):
         face, _ = self.face()
         lm = Landmarks((150.0, 180.0), (250.0, 180.0), (200.0, 270.0))
