@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 6   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 7   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -382,7 +382,11 @@ def show_ears(rgb: np.ndarray, a: np.ndarray, nh_on: np.ndarray, bald: np.ndarra
         return rgb, a
     k = FaceGeometry(lm).k
     region = _grown(ear, 3 * k) > 0.5
-    soft = _grown(region, 1, 1.5 * k)
+    # wide around the ear (the blueprint's ear sits a little off ours, its lobe down to
+    # the jaw), up to the face's line: inside it, the face stays
+    face = _grown(face_fill(neutral, lm), 1.5 * k) > 0.5
+    wide = (_grown(ear, 8 * k) > 0.5) & ~face
+    soft = np.minimum(_grown(wide, 1, 2 * k), 1 - _grown(face, 1, 0.7 * k))
     # the tone: the blueprint's skin against the face's, just around the ears
     ring = (_grown(region, 8 * k) > 0.5) & ~region & silhouette(neutral)
     skin = ring & (np.abs(nh_on - bald).max(axis=2) < 30)
@@ -499,7 +503,7 @@ def assemble(cfg: AvatarConfig) -> dict:
             # nothing of the hair outside the blueprint's hair (grown a little): generated
             # parts drew it wider, a second outline beside the first
             k = geo.k
-            outline = _grown(silhouette(nh_on), 3 * k, k)
+            outline = _grown(silhouette(nh_on), 12 * k, 3 * k)
             hb = load(cfg, "hair_back", size)
             if hb is not None:
                 rgb, a = key_out(hb)

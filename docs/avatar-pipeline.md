@@ -193,12 +193,12 @@ them together before anything else runs, cached in `.cache/avatars/<name>/layere
   laid on the face blueprint through the eyes (scale and shift); `hair_front` was drawn
   on the hair blueprint, so it follows; `hair_back` is fitted to the hair the blueprint
   shows (a search over scale and shift: covering it, not the background). Both are
-  clipped to the blueprint's hair outline (grown 3 px per unit, soft): generated hair
+  clipped to the blueprint's hair outline (grown 12 px per unit, soft: pale strand ends fall outside its silhouette): generated hair
   came out wider, a second outline beside the first. The ears are found on the bald
   blueprint (the head beside the eyes that a fill from the face's middle doesn't reach,
   closed off by the ear's line); where `hair_front` covers them, the front layer takes
-  the hair blueprint's own pixels there, moved to the face's skin tone, soft-edged: the
-  ear with the strands across it as the blueprint drew it. (The generator asked for only
+  the hair blueprint's own pixels there, moved to the face's skin tone, soft-edged, from well around the ear up to the
+  face's line (the blueprint's ear sits a little off ours): the ear with the strands across it as the blueprint drew it. (The generator asked for only
   the front hair drew it over the ears.) Below the eyes, `hair_front` is taken off the
   face (inside its line work, and the line itself): the hair blueprint's face is
   narrower, so front hair drawn beside its jaw lay over the face's cheeks and hid the
