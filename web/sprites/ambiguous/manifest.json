@@ -76,10 +76,10 @@
     },
     "hair_front": {
       "file": "hair_front.png",
-      "x": 52,
-      "y": 0,
-      "w": 906,
-      "h": 1024
+      "x": 87,
+      "y": 17,
+      "w": 822,
+      "h": 974
     },
     "iris_l": {
       "file": "iris_l.png",

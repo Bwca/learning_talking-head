@@ -29,7 +29,7 @@ from .config import AvatarConfig, Landmarks
 from .gaze import _sat, irises as cut_irises
 from .imaging import FaceGeometry, _components, find_brows
 
-VERSION = 4   # bump when the fitting changes: assembled parts are cached by it
+VERSION = 10   # bump when the fitting changes: assembled parts are cached by it
 
 PARTS = ("neutral", "face", "irises", "brows", "neutral_hair", "hair_front", "hair_back", "highlights", "blush")
 
@@ -152,9 +152,9 @@ def similarity(img: np.ndarray, s: float, tx: float, ty: float, shape, resample=
 
 def iris_centres(img: np.ndarray, region: np.ndarray) -> list[tuple[float, float]]:
     """Centres of the two irises a face shows: its two biggest saturated, darker
-    blobs inside `region`."""
+    blobs inside `region`, on the figure (a saturated background, as magenta, is neither)."""
     lum = img.mean(axis=2)
-    m = region & (_sat(img) > 0.3) & (lum < 200)
+    m = region & silhouette(img) & (_sat(img) > 0.3) & (lum < 200)
     return [(float(c[:, 1].mean()), float(c[:, 0].mean())) for c in blobs(m, 300)]
 
 
@@ -313,6 +313,89 @@ def fit_to(alpha: np.ndarray, target: np.ndarray, outside: np.ndarray,
     return float(s), float(tx / f), float(ty / f)
 
 
+def _grown(mask: np.ndarray, px: float, blur: float = 0) -> np.ndarray:
+    im = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(int(px) | 1))
+    if blur:
+        im = im.filter(ImageFilter.GaussianBlur(blur))
+    return np.asarray(im, np.float32) / 255
+
+
+def face_fill(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
+    """The face inside its line work: what a fill from below the eyes' middle reaches."""
+    k = FaceGeometry(lm).k
+    open_ = (neutral.mean(axis=2) > 120) & silhouette(neutral)
+    cx, cy = int(lm.mouth[0]), int((lm.eye_left[1] + lm.eye_right[1]) / 2 + 20 * k)
+    inside = np.zeros(open_.shape, bool)
+    for comp in _components(open_):
+        if ((comp[:, 0] == cy) & (np.abs(comp[:, 1] - cx) < 3)).any():
+            inside[comp[:, 0], comp[:, 1]] = True
+    return inside
+
+
+def ears(neutral: np.ndarray, lm: Landmarks) -> np.ndarray:
+    """The ears of the (bald) face blueprint: the parts of the head beside the eyes that
+    a fill from the face's middle doesn't reach (the ear's line work closes them off)."""
+    geo = FaceGeometry(lm)
+    k = geo.k
+    body = silhouette(neutral)
+    open_ = neutral.mean(axis=2) > 120          # not line work
+    h, w = body.shape
+    inside = face_fill(neutral, lm)
+    ey = (lm.eye_left[1] + lm.eye_right[1]) / 2
+    band = np.zeros((h, w), bool)
+    band[max(0, int(ey - 25 * k)):int(ey + 45 * k)] = True
+    found = [c for c in _components(body & ~inside & band & open_)
+             if len(c) > 300 * k and (c[:, 1].mean() < lm.eye_left[0] - 20 * k or c[:, 1].mean() > lm.eye_right[0] + 20 * k)]
+    out = np.zeros((h, w), bool)
+    for c in sorted(found, key=len)[-2:]:
+        out[c[:, 0], c[:, 1]] = True
+    return (_grown(out, 2 * k) > 0.5) & body
+
+
+def show_face(a: np.ndarray, neutral: np.ndarray, lm: Landmarks, notes: list) -> np.ndarray:
+    """hair_front off the face below the eyes. The hair blueprint shows the jaw line with
+    the hair behind it, but its face is narrower than the face blueprint's: generated
+    front hair, drawn beside that narrower jaw, lay over the face's cheeks (and its jaw
+    line, traced in, as a line across the cheek). Inside the face's line work (and on
+    the line), from a little above the eyes' middle down, fading in over the eyes, the
+    front layer goes. Hair the blueprint hangs over the cheeks goes with it: a limit."""
+    k = FaceGeometry(lm).k
+    ey = (lm.eye_left[1] + lm.eye_right[1]) / 2
+    inside = _grown(face_fill(neutral, lm), 2.5 * k, k)
+    rows = np.clip((np.arange(a.shape[0], dtype=np.float32) - (ey - 10 * k)) / (20 * k), 0, 1)
+    cut = inside * rows[:, None]
+    covered = float((a * cut).sum())
+    if covered > 50 * k * k:
+        notes.append(f"hair_front taken off the face below the eyes ({int(covered)} px)")
+    return a * (1 - cut)
+
+
+def show_ears(rgb: np.ndarray, a: np.ndarray, nh_on: np.ndarray, bald: np.ndarray, neutral: np.ndarray,
+              lm: Landmarks, notes: list) -> tuple[np.ndarray, np.ndarray]:
+    """hair_front with the ears as the hair blueprint shows them. A generator asked for
+    the hair in front drew it over the ears, where the blueprint has them showing, a
+    few strands across. Over the ears (where hair_front covers them), the front layer
+    takes the blueprint's pixels, moved to the face's skin tone, soft-edged: the ear
+    and the strands on it exactly as drawn."""
+    ear = ears(neutral, lm)
+    if ear.sum() == 0 or a[ear].mean() < 0.3:
+        return rgb, a
+    k = FaceGeometry(lm).k
+    region = _grown(ear, 3 * k) > 0.5
+    # wide around the ear (the blueprint's ear sits a little off ours, its lobe down to
+    # the jaw), up to the face's line: inside it, the face stays
+    face = _grown(face_fill(neutral, lm), 1.5 * k) > 0.5
+    wide = (_grown(ear, 8 * k) > 0.5) & ~face
+    soft = np.minimum(_grown(wide, 1, 2 * k), 1 - _grown(face, 1, 0.7 * k))
+    # the tone: the blueprint's skin against the face's, just around the ears
+    ring = (_grown(region, 8 * k) > 0.5) & ~region & silhouette(neutral)
+    skin = ring & (np.abs(nh_on - bald).max(axis=2) < 30)
+    tone = np.median(bald[skin] - nh_on[skin], axis=0) if skin.sum() > 200 else np.zeros(3, np.float32)
+    ref = np.clip(nh_on + tone, 0, 255)
+    notes.append(f"ears taken from the hair blueprint (hair_front covered {a[ear].mean():.0%} of them)")
+    return rgb * (1 - soft[..., None]) + ref * soft[..., None], np.maximum(a * (1 - soft), soft)
+
+
 def cheeks(neutral: np.ndarray, lm: Landmarks) -> list[tuple[float, float, float, float]]:
     """Boxes of the blueprint's cheeks: under each eye, where the skin is pinker than
     the forehead's. Without a visible blush, a box under each eye."""
@@ -415,24 +498,40 @@ def assemble(cfg: AvatarConfig) -> dict:
         if frame is not None:
             s, tx, ty = frame
             nh_on = similarity(nh, s, tx, ty, nh.shape)
-            hair_target = silhouette(nh_on) & ~silhouette(face)
+            # its figure found before it's moved: scaled down, the moved image has an
+            # empty margin, which cuts its background off from the border
+            nh_fig = similarity(silhouette(nh).astype(np.float32), s, tx, ty, nh.shape[:2]) > 0.5
+            hair_target = nh_fig & ~silhouette(face)
             body = silhouette(face)
+            k = geo.k
+            hf = load(cfg, "hair_front", size)
+            front_a = np.zeros(nh_fig.shape, np.float32)
+            if hf is not None:
+                frgb, front_a = key_out(hf)
+                # drawn on the hair blueprint: the same similarity
+                frgb = similarity(frgb, s, tx, ty, frgb.shape)
+                front_a = np.clip(similarity(front_a, s, tx, ty, front_a.shape), 0, 1)
+            # nothing of hair_back outside the blueprint's hair and hair_front (grown a
+            # little): it came out wider, a second outline beside the front's. hair_front
+            # itself isn't clipped: its curls reach out past the blueprint's, and cut
+            # there they faded out
+            outline = np.maximum(_grown(nh_fig, 12 * k, 3 * k), _grown(front_a > 0.5, 4 * k, 2 * k))
             hb = load(cfg, "hair_back", size)
             if hb is not None:
                 rgb, a = key_out(hb)
-                fs, fx, fy = fit_to(a, hair_target, ~silhouette(nh_on))
+                fs, fx, fy = fit_to(a, hair_target, ~nh_fig)
                 rgb, a = similarity(rgb, fs, fx, fy, rgb.shape), np.clip(similarity(a, fs, fx, fy, a.shape), 0, 1)
+                a = a * outline
                 bgc = background(face)
                 back = bgc[None, None, :] * (1 - a[..., None]) + rgb * a[..., None]
                 bm = np.asarray(Image.fromarray((body * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1)),
                                 np.float32)[..., None] / 255
                 base = back * (1 - bm) + bald * bm
                 notes.append(f"hair_back fitted: scale {fs:.2f}")
-            hf = load(cfg, "hair_front", size)
             if hf is not None:
-                rgb, a = key_out(hf)
-                # drawn on the hair blueprint: the same similarity
-                rgb, a = similarity(rgb, s, tx, ty, rgb.shape), np.clip(similarity(a, s, tx, ty, a.shape), 0, 1)
+                rgb, a = frgb, front_a
+                a = show_face(a, neutral, lm, notes)
+                rgb, a = show_ears(rgb, a, nh_on, bald, neutral, lm, notes)
                 front = np.zeros((*a.shape, 4), np.float32)
                 front[..., :3] = rgb
                 front[..., 3] = a * 255
